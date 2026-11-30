@@ -6,7 +6,7 @@ import { iconFromNote } from './entryIcon'
 export type Picture = { kind: 'icon'; name: string } | { kind: 'brand'; key: string } | { kind: 'gallery'; id: string }
 
 const NAME = /^[a-z0-9-]{1,40}$/
-const UUID = /^[0-9a-f-]{36}$/
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export function parsePicture(v?: string | null): Picture | null {
   if (!v) return null

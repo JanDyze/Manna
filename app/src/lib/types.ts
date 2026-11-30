@@ -87,8 +87,9 @@ export type Tx = {
   /** where it was spent or came from */
   place_id?: string | null
   /** the total broken down into items */
-  picture?: string | null
   items?: TxItem[] | null
+  /** the entry's own picture (see picture.ts) */
+  picture?: string | null
   /** false = history only: a past entry the balances already reflect. Counted in totals, budgets and the tithe, not in balances. */
   affects_balance?: boolean
   /** where it sits within its day once arranged in Activity (1 = top); null = never arranged, shown first, newest first */

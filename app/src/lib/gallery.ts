@@ -10,8 +10,9 @@ type Store = ReturnType<typeof useStore>
 export async function addToGallery(store: Store, photo: Photo, label?: string | null): Promise<GalleryImage> {
   const path = await keepPhoto(store.current().settings.user_id, photo)
   const existing = store.current().gallery.find((g) => g.path === path)
-  if (existing) return existing
-  return store.insert('gallery', { path, label: label?.trim() ? label.trim().slice(0, 80) : null })
+  const clean = label?.trim() ? label.trim().slice(0, 80) : null
+  if (existing) return existing.label || !clean ? existing : store.update('gallery', existing.id, { label: clean })
+  return store.insert('gallery', { path, label: clean })
 }
 
 export async function renameGallery(store: Store, id: string, label: string) {

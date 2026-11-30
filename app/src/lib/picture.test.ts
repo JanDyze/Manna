@@ -9,6 +9,16 @@ describe('picture values', () => {
     expect(parsePicture('gallery:6f1c2b0e-1d2a-4c3b-9f00-1234567890ab')).toEqual({ kind: 'gallery', id: '6f1c2b0e-1d2a-4c3b-9f00-1234567890ab' })
     for (const bad of [null, undefined, '', 'rice', 'icon:', 'icon:Rice', 'http://x', 'gallery:nope']) expect(parsePicture(bad)).toBeNull()
   })
+  it('is strict about the shape', () => {
+    expect(parsePicture('gallery:' + '-'.repeat(36))).toBeNull()
+    expect(parsePicture('gallery:' + 'a'.repeat(36))).toBeNull()
+    expect(parsePicture('iconrice')).toBeNull()
+  })
+  it('is strict about the shape', () => {
+    expect(parsePicture('gallery:' + '-'.repeat(36))).toBeNull()
+    expect(parsePicture('gallery:' + 'a'.repeat(36))).toBeNull()
+    expect(parsePicture('iconrice')).toBeNull()
+  })
   it('formats back', () => {
     expect(formatPicture({ kind: 'brand', key: 'shell' })).toBe('brand:shell')
   })
@@ -40,6 +50,33 @@ describe('brands', () => {
     expect(brandFor('Lola’s sari-sari')).toBeUndefined()
     expect(brandFor('BDO')?.logo).toBeTruthy()
   })
+  it('prefers a store over the mall it is in', () => {
+    expect(brandFor('Starbucks SM Megamall')?.key).toBe('starbucks')
+    expect(brandFor('SM North Edsa')?.key).toBe('sm')
+    expect(brandFor('Mercury Drug Robinsons Galleria')?.key).toBe('mercury-drug')
+  })
+  it('ignores common words unless they start the name', () => {
+    expect(brandFor('Aling Maya')).toBeUndefined()
+    expect(brandFor('Maya')?.key).toBe('maya')
+    expect(brandFor('my pal’s carinderia')).toBeUndefined()
+    expect(brandFor('Grab to the office')?.key).toBe('grab')
+    expect(brandFor('Lola’s Smart load')).toBeUndefined()
+    expect(brandFor('Smart store')?.key).toBe('smart')
+    expect(brandFor('Petron EDSA')?.key).toBe('petron')
+  })
+  it('keeps tile text readable (contrast at least 3)', () => {
+    const lum = (h: string) => {
+      const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    }
+    const bad = BRANDS.filter((b) => !b.logo)
+      .filter((b) => {
+        const [hi, lo] = [lum(b.bg), lum(b.fg)].sort((x, y) => y - x)
+        return (hi + 0.05) / (lo + 0.05) < 3
+      })
+      .map((b) => b.key)
+    expect(bad).toEqual([])
+  })
 })
 
 describe('autoPicture', () => {
@@ -48,5 +85,7 @@ describe('autoPicture', () => {
     expect(autoPicture('place', 'Aling Nena')).toBeNull()
     expect(autoPicture('item', 'Rice 5kg')).toBe('icon:rice')
     expect(autoPicture('item', null)).toBeNull()
+    expect(autoPicture('entry', 'Jollibee')).toBe('icon:chicken')
+    expect(autoPicture('entry', 'Jollibee')).toBe('icon:chicken')
   })
 })
