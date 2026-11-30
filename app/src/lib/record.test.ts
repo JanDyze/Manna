@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest'
+import { checkReady, findDuplicate, recordEntry, undoRecord } from './record'
+import { ACC, BILL_ID, CAT, baseData, fakeStore } from './testing'
+import type { KatyEntry } from './katy'
+
+const ON = '2026-11-30'
+const ready = (e: Partial<KatyEntry>): KatyEntry => ({ ref: 'e1', status: 'ready', kind: 'expense', amount: 180, category_id: CAT.food, account_id: ACC.gcash, occurred_on: ON, ...e })
+
+describe('checkReady', () => {
+  it('asks for a missing amount', () => {
+    const r = checkReady(ready({ amount: null }), baseData(), ON)
+    expect(r).toMatchObject({ status: 'needs', missing: 'amount' })
+  })
+  it('assumes the usual account', () => {
+    const r = checkReady(ready({ account_id: undefined }), baseData(), ON)
+    expect(r).toMatchObject({ status: 'ready', account_id: ACC.wallet, account_assumed: true })
+  })
+  it('never assumes a transfer account', () => {
+    const r = checkReady(ready({ kind: 'transfer', account_id: ACC.bdo, category_id: undefined }), baseData(), ON)
+    expect(r).toMatchObject({ status: 'needs', missing: 'to_account' })
+    expect(r.choices?.map((c) => c.value)).toEqual([`to_account_id:${ACC.wallet}`, `to_account_id:${ACC.gcash}`])
+  })
+  it('gives spending without a category the Other category', () => {
+    expect(checkReady(ready({ category_id: undefined }), baseData(), ON).category_id).toBe(CAT.other)
+  })
+  it('refuses items that add up to more than the total', () => {
+    const r = checkReady(ready({ amount: 100, items: [{ name: 'a', amount: 80, category_id: null }, { name: 'b', amount: 40, category_id: null }] }), baseData(), ON)
+    expect(r).toMatchObject({ status: 'needs', missing: 'amount' })
+    expect(r.choices?.map((c) => c.value)).toEqual(['amount:120', 'items:clear'])
+  })
+  it('refuses a date in the future', () => {
+    expect(checkReady(ready({ occurred_on: '2026-12-05' }), baseData(), ON)).toMatchObject({ status: 'needs', missing: 'date' })
+  })
+  it('catches a duplicate, unless confirmed', () => {
+    const d = baseData()
+    d.transactions = [{ id: 't1', kind: 'expense', amount: 180, occurred_on: ON, account_id: ACC.gcash, to_account_id: null, category_id: CAT.food, debt_id: null, recurring_id: null, note: null, created_at: new Date(Date.now() - 60_000).toISOString() }]
+    expect(checkReady(ready({}), d, ON)).toMatchObject({ status: 'needs', missing: 'duplicate' })
+    expect(checkReady(ready({ confirmed: true }), d, ON).status).toBe('ready')
+    expect(findDuplicate(d, ready({}), Date.now() + 11 * 60_000)).toBeUndefined()
+  })
+  it('leaves KATY’s own questions alone', () => {
+    const e = ready({ status: 'needs', missing: 'grouping', question: 'One receipt?' })
+    expect(checkReady(e, baseData(), ON)).toBe(e)
+  })
+  it('needs a name for a loan', () => {
+    expect(checkReady(ready({ kind: 'lend', category_id: undefined }), baseData(), ON)).toMatchObject({ status: 'needs', missing: 'what' })
+  })
+})
+
+describe('recordEntry and undoRecord', () => {
+  it('saves spending with a new place, person and items, and undo removes all of it', async () => {
+    const s = fakeStore(baseData())
+    const rec = await recordEntry(s, ready({ place: 'Jollibee', person: 'Mama', items: [{ name: 'Chickenjoy', amount: 105, category_id: null }] }))
+    const tx = s.data.transactions[0]
+    expect(tx).toMatchObject({ amount: 180, place_id: s.data.places[0].id, person_id: s.data.people[0].id, items: [{ name: 'Chickenjoy', amount: 105, category_id: null }] })
+    expect(rec.createdPlace?.id).toBe(s.data.places[0].id)
+    await undoRecord(s, rec)
+    expect(s.data.transactions).toHaveLength(0)
+    expect(s.data.places).toHaveLength(0)
+    expect(s.data.people).toHaveLength(0)
+  })
+  it('never removes a place that already existed', async () => {
+    const d = baseData()
+    d.places = [{ id: 'p1', name: 'Puregold', note: null }]
+    const s = fakeStore(d)
+    const rec = await recordEntry(s, ready({ place: 'puregold' }))
+    expect(s.data.transactions[0].place_id).toBe('p1')
+    expect(rec.createdPlace).toBeUndefined()
+    await undoRecord(s, rec)
+    expect(s.data.places).toHaveLength(1)
+  })
+  it('records a loan, and undo removes the loan, its money and the new person', async () => {
+    const s = fakeStore(baseData())
+    const rec = await recordEntry(s, ready({ kind: 'lend', person: 'Ana', category_id: undefined, amount: 500 }))
+    expect(s.data.debts).toHaveLength(1)
+    expect(s.data.transactions[0]).toMatchObject({ kind: 'debt_out', amount: 500 })
+    await undoRecord(s, rec)
+    expect(s.data.debts).toHaveLength(0)
+    expect(s.data.transactions).toHaveLength(0)
+    expect(s.data.people).toHaveLength(0)
+  })
+  it('pays a bill, and undo puts the bill back', async () => {
+    const s = fakeStore(baseData())
+    const rec = await recordEntry(s, ready({ kind: 'bill_paid', bill_id: BILL_ID, amount: 1850, category_id: undefined }))
+    expect(s.data.recurring[0].next_due).toBe('2027-01-06')
+    expect(s.data.transactions[0]).toMatchObject({ recurring_id: BILL_ID, amount: 1850 })
+    await undoRecord(s, rec)
+    expect(s.data.recurring[0].next_due).toBe('2026-12-06')
+    expect(s.data.transactions).toHaveLength(0)
+  })
+  it('keeps a note, and undo removes it', async () => {
+    const s = fakeStore(baseData())
+    const rec = await recordEntry(s, ready({ kind: 'note', note: 'Jonathan asked for help', amount: null, category_id: undefined, account_id: undefined }))
+    expect(s.data.notes[0].body).toBe('Jonathan asked for help')
+    await undoRecord(s, rec)
+    expect(s.data.notes).toHaveLength(0)
+  })
+  it('marks a past entry as history only', async () => {
+    const s = fakeStore(baseData())
+    await recordEntry(s, ready({}), [], [], { affectsBalance: false })
+    expect(s.data.transactions[0].affects_balance).toBe(false)
+  })
+})

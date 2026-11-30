@@ -28,12 +28,13 @@ export function findByName(list: (Person | Place)[], name: string) {
 }
 
 /**
- * Turn a draft into an id: the existing person or place, or a new one added now. A new photo is kept with it
- * (replacing an old one). Empty → null.
+ * Turn a draft into a person or place: the existing one, or a new one added now. A new photo is kept with it
+ * (replacing an old one). Says whether it was created, and the photo path it was created with, so a save can
+ * be undone. Empty → null.
  */
-export async function resolveParty(store: ReturnType<typeof useStore>, k: PartyKind, d: PartyDraft): Promise<string | null> {
+export async function ensureParty(store: ReturnType<typeof useStore>, k: PartyKind, d: PartyDraft): Promise<{ id: string | null; created: boolean; photoPath: string | null }> {
   const name = d.name.trim()
-  if (!name) return null
+  if (!name) return { id: null, created: false, photoPath: null }
   const table = partyTable(k)
   const list = partyList(store.data, k)
   const existing = (d.id ? list.find((p) => p.id === d.id && same(p.name, name)) : undefined) ?? findByName(list, name)
@@ -43,10 +44,15 @@ export async function resolveParty(store: ReturnType<typeof useStore>, k: PartyK
       await store.update(table, existing.id, { photo_path: photo })
       if (existing.photo_path) void removePhoto(existing.photo_path)
     }
-    return existing.id
+    return { id: existing.id, created: false, photoPath: null }
   }
   const row = await store.insert(table, { name: name.slice(0, k === 'place' ? 80 : 60), note: null, ...(photo && { photo_path: photo }) })
-  return row.id
+  return { id: row.id, created: true, photoPath: photo }
+}
+
+/** Turn a draft into an id (see ensureParty). */
+export async function resolveParty(store: ReturnType<typeof useStore>, k: PartyKind, d: PartyDraft): Promise<string | null> {
+  return (await ensureParty(store, k, d)).id
 }
 
 /** What counts toward "where the money goes": spending and giving. Income counts toward "where it comes from". */
