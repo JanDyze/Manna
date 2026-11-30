@@ -12,7 +12,7 @@ const MISSING_WORD: Record<NonNullable<KatyEntry['missing']>, string> = {
 }
 
 /** An entry KATY couldn't save yet: what's missing, her question, and chips to answer. */
-export function DraftCard({ entry, offline, busy, error, onChoose, onSave, onSkip }: { entry: KatyEntry; offline: boolean; busy: boolean; error?: string; onChoose: (value: string) => void; onSave: () => void; onSkip: () => void }) {
+export function DraftCard({ entry, offline, busy, error, onChoose, onSave, onSkip }: { entry: KatyEntry; offline: boolean; busy: boolean; error?: string; onChoose: (value: string, label: string) => void; onSave: () => void; onSkip: () => void }) {
   const words = useEntryWords()(entry)
   const askOnly = !!entry.missing
   return (
@@ -35,7 +35,7 @@ export function DraftCard({ entry, offline, busy, error, onChoose, onSave, onSki
       {!!entry.choices?.length && (
         <div className="chips kcard-choices">
           {entry.choices.map((c) => (
-            <button key={c.value} type="button" className="chip" disabled={busy} onClick={() => onChoose(c.value)}>
+            <button key={c.value} type="button" className="chip" disabled={busy} onClick={() => onChoose(c.value, c.label)}>
               {c.label}
             </button>
           ))}

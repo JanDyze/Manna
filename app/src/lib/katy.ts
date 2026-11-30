@@ -126,16 +126,18 @@ export function fromLocal(e: Entry, i: number): KatyEntry {
   }
 }
 
+const ALIASES: Record<string, string> = { account: 'account_id', to_account: 'to_account_id', category: 'category_id', date: 'occurred_on' }
 const FIELDS = ['account_id', 'to_account_id', 'category_id', 'occurred_on', 'amount'] as const
 const answered = (e: KatyEntry): KatyEntry => ({ ...e, status: 'ready', missing: undefined, question: undefined, choices: undefined })
 
 /** A tapped chip: fill a field here (no Claude call), confirm or skip a duplicate, or send words back to KATY. */
-export function applyChoice(e: KatyEntry, value: string): { entry?: KatyEntry; send?: string; skip?: boolean } {
+export function applyChoice(e: KatyEntry, value: string, label?: string): { entry?: KatyEntry; send?: string; skip?: boolean } {
   if (value === 'confirm:no') return { skip: true }
   if (value === 'confirm:yes') return { entry: { ...answered(e), confirmed: true } }
   if (value === 'items:clear') return { entry: answered({ ...e, items: undefined }) }
   const i = value.indexOf(':')
-  const field = value.slice(0, i)
+  const raw = value.slice(0, i)
+  const field = ALIASES[raw] ?? raw
   if (i > 0 && (FIELDS as readonly string[]).includes(field)) {
     const v = value.slice(i + 1)
     const n = Number(v)
@@ -143,7 +145,8 @@ export function applyChoice(e: KatyEntry, value: string): { entry?: KatyEntry; s
     const patch: Partial<KatyEntry> = field === 'amount' ? { amount: cents(n) } : { [field]: v, ...(field === 'account_id' && { account_assumed: false }) }
     return { entry: answered({ ...e, ...patch }) }
   }
-  return { send: value.startsWith('say:') ? value.slice(4) : value }
+  if (value.startsWith('say:')) return { send: value.slice(4) }
+  return { send: label && /^[a-z_]+:/.test(value) ? label : value }
 }
 
 // set when the function isn't there or has no key, so later messages go straight to the phone's reader

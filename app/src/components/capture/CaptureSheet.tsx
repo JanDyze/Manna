@@ -127,10 +127,10 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
     setMood(saved ? 'happy' : order.length ? 'think' : 'nod')
   }
 
-  async function choose(key: string, value: string) {
+  async function choose(key: string, value: string, label: string) {
     const c = cardsRef.current[key]
     if (!c) return
-    const r = applyChoice(c.entry, value)
+    const r = applyChoice(c.entry, value, label)
     if (r.skip) return patch(key, { state: 'skipped' })
     if (r.send != null) return send(r.send, [])
     const entry = checkReady(r.entry!, storeRef.current.current())
@@ -234,7 +234,7 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
                   if (!c || c.state === 'skipped') return null
                   if (c.state === 'saved' || c.state === 'undone' || (c.state === 'saving' && c.undo))
                     return <SavedCard key={k} entry={c.entry} undone={c.state === 'undone'} busy={c.state === 'saving'} onUndo={() => void undo(k)} onChange={c.undo?.txIds.length && TX_KINDS.includes(c.entry.kind) ? () => change(k) : undefined} />
-                  return <DraftCard key={k} entry={c.entry} offline={c.offline} busy={c.state === 'saving' || busy} error={c.error} onChoose={(v) => void choose(k, v)} onSave={() => void saveDraft(k)} onSkip={() => patch(k, { state: 'skipped' })} />
+                  return <DraftCard key={k} entry={c.entry} offline={c.offline} busy={c.state === 'saving' || busy} error={c.error} onChoose={(v, l) => void choose(k, v, l)} onSave={() => void saveDraft(k)} onSkip={() => patch(k, { state: 'skipped' })} />
                 })}
               </div>
             )}

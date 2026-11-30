@@ -85,6 +85,16 @@ describe('applyChoice', () => {
     expect(r.entry).toMatchObject({ to_account_id: ACC.gcash, status: 'ready' })
     expect(r.entry?.missing).toBeUndefined()
   })
+  it('accepts field-name aliases', () => {
+    expect(applyChoice(draft, `to_account:${ACC.gcash}`).entry).toMatchObject({ to_account_id: ACC.gcash, status: 'ready' })
+    expect(applyChoice(draft, `account:${ACC.gcash}`).entry?.account_id).toBe(ACC.gcash)
+    expect(applyChoice(draft, 'category:c1').entry?.category_id).toBe('c1')
+    expect(applyChoice(draft, 'date:2026-01-02').entry?.occurred_on).toBe('2026-01-02')
+  })
+  it('sends the label when an unknown machine value must go as words', () => {
+    expect(applyChoice(draft, 'mystery:abc', 'Wallet').send).toBe('Wallet')
+    expect(applyChoice(draft, 'Wallet', 'Wallet').send).toBe('Wallet')
+  })
   it('parses amounts', () => {
     expect(applyChoice(draft, 'amount:250.5').entry?.amount).toBe(250.5)
   })
