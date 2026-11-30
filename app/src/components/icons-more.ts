@@ -96,7 +96,57 @@ export const MORE_MARKUP: Record<string, string> = {
   "pin": "<path d=\"M12 21.2s-6.6-6-6.6-11.2a6.6 6.6 0 0 1 13.2 0c0 5.2-6.6 11.2-6.6 11.2Z\"/>\n<circle class=\"ic-af\" cx=\"12\" cy=\"10\" r=\"2.4\"/>",
   "flag": "<path d=\"M5 21V3.6\"/>\n<path class=\"ic-af fg\" d=\"M5 4.4c2.4-1.4 4.6-.6 7 .6s4.6 1.8 7 .4v8c-2.4 1.4-4.6.8-7-.4s-4.6-2-7-.6Z\"/>",
   "thumbs": "<rect class=\"ic-a\" x=\"3.4\" y=\"10.4\" width=\"3.6\" height=\"10\" rx=\"1\"/>\n<path d=\"M7 10.4v10H4.4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1ZM7 10.4 10.6 3.4a2.2 2.2 0 0 1 2.4 2.4l-.6 3.6h5.6a2 2 0 0 1 2 2.4l-1.4 6.8a2 2 0 0 1-2 1.6H7\"/>",
-  "sparkles": "<path class=\"ic-af s\" d=\"M10 3.6l1.4 4.4 4.4 1.4-4.4 1.4L10 15.2l-1.4-4.4-4.4-1.4 4.4-1.4Z\"/>\n<path class=\"s\" d=\"M18 12.4l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z\"/>\n<path class=\"ic-a s\" d=\"M6 16.4l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6Z\"/>"
+  "sparkles": "<path class=\"ic-af s\" d=\"M10 3.6l1.4 4.4 4.4 1.4-4.4 1.4L10 15.2l-1.4-4.4-4.4-1.4 4.4-1.4Z\"/>\n<path class=\"s\" d=\"M18 12.4l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z\"/>\n<path class=\"ic-a s\" d=\"M6 16.4l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6Z\"/>",
+  "ricesack": "<path class=\"ic-a\" d=\"M7.2 8.2c.8-2.4 2.6-3.8 4.8-3.8s4 1.4 4.8 3.8c-1.4.6-3 .9-4.8.9s-3.4-.3-4.8-.9Z\"/>\n<path d=\"M5.4 8.4c1.4.8 3.8 1.2 6.6 1.2s5.2-.4 6.6-1.2c.7 3.6 1.1 7.2.7 10.2a2 2 0 0 1-2 1.8H6.7a2 2 0 0 1-2-1.8c-.4-3 0-6.6.7-10.2Z\"/>\n<path d=\"M5.2 13.4c4.4 1 9.2 1 13.6 0M5 16.6c4.6 1 9.4 1 14 0\"/>",
+  "milk": "<path class=\"ic-a\" d=\"M6.6 12.4h10.8v4.4H6.6Z\"/>\n<path d=\"M6.6 9.6 9.2 5.4h5.6l2.6 4.2V20a1.2 1.2 0 0 1-1.2 1.2H7.8A1.2 1.2 0 0 1 6.6 20ZM6.6 9.6h10.8M9.2 5.4V3h5.6v2.4\"/>",
+  "canned": "<path class=\"ic-a\" d=\"M5.4 10.6c0 1.3 3 2.4 6.6 2.4s6.6-1.1 6.6-2.4v4.6c0 1.3-3 2.4-6.6 2.4s-6.6-1.1-6.6-2.4Z\"/>\n<ellipse cx=\"12\" cy=\"6.8\" rx=\"6.6\" ry=\"2.4\"/>\n<path d=\"M5.4 6.8v11c0 1.3 3 2.4 6.6 2.4s6.6-1.1 6.6-2.4v-11\"/>\n<path class=\"tab\" d=\"M10.4 7.2l3.2-.9\"/>",
+  "oil": "<path class=\"ic-a fill\" d=\"M7.4 12.4h9.2v7.2a1.6 1.6 0 0 1-1.6 1.6H9a1.6 1.6 0 0 1-1.6-1.6Z\"/>\n<path d=\"M10 5.4 7.4 9.4v10.2A1.6 1.6 0 0 0 9 21.2h6a1.6 1.6 0 0 0 1.6-1.6V9.4L14 5.4Z\"/>\n<rect x=\"9.6\" y=\"2.6\" width=\"4.8\" height=\"2.8\" rx=\".8\"/>\n<path d=\"M12 14.6s-1.5 1.7-1.5 2.7a1.5 1.5 0 0 0 3 0c0-1-1.5-2.7-1.5-2.7Z\"/>",
+  "sugar": "<rect x=\"3.6\" y=\"12.6\" width=\"7.6\" height=\"7.6\" rx=\"1.6\"/>\n<rect x=\"12.8\" y=\"12.6\" width=\"7.6\" height=\"7.6\" rx=\"1.6\"/>\n<rect class=\"ic-af top\" x=\"8.2\" y=\"3.8\" width=\"7.6\" height=\"7.6\" rx=\"1.6\" transform=\"rotate(10 12 7.6)\"/>\n<path class=\"ic-a tw\" d=\"M19 3l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6Z\"/>",
+  "coffeepack": "<path d=\"M6.4 2.8h11.2l-.6 2.2.6 2.2v9.6l-.6 2.2.6 2.2H6.4l.6-2.2-.6-2.2V7.2l.6-2.2Z\"/>\n<path d=\"M6.8 6h10.4M6.8 18h10.4\"/>\n<g class=\"bean\"><ellipse class=\"ic-af\" cx=\"12\" cy=\"12\" rx=\"2.5\" ry=\"3.4\" transform=\"rotate(28 12 12)\"/><path d=\"M10.9 9.6c1.4 1.2.6 3.6 2.2 4.8\"/></g>",
+  "noodlepack": "<path d=\"M2.8 6.4h18.4v11.2H2.8ZM5.4 6.4v11.2M18.6 6.4v11.2\"/>\n<rect class=\"ic-a\" x=\"7.6\" y=\"9\" width=\"8.8\" height=\"6\" rx=\"1.4\"/>\n<path class=\"wv\" d=\"M8.8 11c.7-.8 1.4.8 2.1 0s1.4.8 2.1 0 1.4.8 2.1 0M8.8 13.2c.7-.8 1.4.8 2.1 0s1.4.8 2.1 0 1.4.8 2.1 0\"/>",
+  "chips": "<path d=\"M5.6 3.4h12.8l-1.2 3c1.4 3.6 1.4 7.6 0 11.2l1.2 3H5.6l1.2-3c-1.4-3.6-1.4-7.6 0-11.2Z\"/>\n<path d=\"M6.8 6.4h10.4M6.8 17.6h10.4\"/>\n<path class=\"ic-af chip\" d=\"M12 9.2l3 5.6c-1.8 1-4.2 1-6 0Z\"/>",
+  "softdrink": "<rect class=\"ic-a\" x=\"9.4\" y=\"15.4\" width=\"5.2\" height=\"3.2\" rx=\".6\"/>\n<path d=\"M10.4 2.8h3.2v3.4c0 1.4 2 2.2 2 4.6 0 1.4-.8 2.2-.8 3.4s.8 2 .8 3.4v1.8a1.6 1.6 0 0 1-1.6 1.6H10a1.6 1.6 0 0 1-1.6-1.6v-1.8c0-1.4.8-2.2.8-3.4s-.8-2-.8-3.4c0-2.4 2-3.2 2-4.6Z\"/>\n<circle class=\"ic-a b1\" cx=\"18.2\" cy=\"8.6\" r=\"1.1\"/><circle class=\"ic-a b2\" cx=\"19.6\" cy=\"4.8\" r=\".9\"/><circle class=\"ic-a b3\" cx=\"5.4\" cy=\"6.4\" r=\"1\"/>",
+  "waterjug": "<path class=\"ic-a slosh\" d=\"M6.4 13.4c1.3-.9 2.6.9 3.9 0s2.6-.9 3.9 0 2.6.9 3.4 0v5.6a1.6 1.6 0 0 1-1.6 1.6H8a1.6 1.6 0 0 1-1.6-1.6Z\"/>\n<path d=\"M10 7.6V5.4h4v2.2c3 .4 5 2.2 5 4.8v6.6a2.2 2.2 0 0 1-2.2 2.2H7.2A2.2 2.2 0 0 1 5 19V12.4c0-2.6 2-4.4 5-4.8Z\"/>\n<rect x=\"9.2\" y=\"2.6\" width=\"5.6\" height=\"2.8\" rx=\".8\"/>",
+  "ice": "<rect class=\"c1\" x=\"3.4\" y=\"10.4\" width=\"9.4\" height=\"9.4\" rx=\"2.2\" transform=\"rotate(-10 8.1 15.1)\"/>\n<rect class=\"ic-af c2\" x=\"11.6\" y=\"6.2\" width=\"8.6\" height=\"8.6\" rx=\"2.2\" transform=\"rotate(12 15.9 10.5)\"/>\n<path d=\"M6.2 14.6c.1-.8.6-1.3 1.4-1.5\"/>\n<path class=\"ic-a tw\" d=\"M6 2.6l.6 1.6 1.6.6-1.6.6L6 7l-.6-1.6-1.6-.6 1.6-.6Z\"/>",
+  "condiments": "<path class=\"ic-a\" d=\"M4.8 14.4h5v3.6h-5Z\"/>\n<path d=\"M4.8 20.8V11.6c0-1.4 1.2-2.2 1.2-3.6V5.4h2.6V8c0 1.4 1.2 2.2 1.2 3.6v9.2ZM6 3.4h2.6\"/>\n<g class=\"sq\"><path class=\"ic-af\" d=\"M14.2 9.2 16.2 3.4l2 5.8Z\"/><path d=\"M12.6 20.8V10.6a1.4 1.4 0 0 1 1.4-1.4h4.4a1.4 1.4 0 0 1 1.4 1.4v10.2Z\"/></g>",
+  "veggies": "<path class=\"ic-af\" d=\"M16.2 7.8c-2-2-5-1.6-6.8.6L3.4 20.6l12.2-6c2.2-1.8 2.6-4.8.6-6.8Z\"/>\n<path d=\"M9.2 12.4l1.6 1.4M7.2 15.8l1.6 1.4M12.2 10.8l1 .9\"/>\n<g class=\"lv\"><path d=\"M16.2 7.8c.4-2 1.6-3.4 3.2-4.2M16.2 7.8c1.6-.6 3.2-.4 4.4.6M16.2 7.8c-.4-1.8-.2-3.4.8-4.8\"/></g>",
+  "meat": "<g class=\"mt\"><path d=\"M7.4 16.6 4.8 19.2M16.6 7.4l2.6-2.6\"/>\n<circle cx=\"3.8\" cy=\"18.4\" r=\"1.3\"/><circle cx=\"5.6\" cy=\"20.2\" r=\"1.3\"/><circle cx=\"18.4\" cy=\"3.8\" r=\"1.3\"/><circle cx=\"20.2\" cy=\"5.6\" r=\"1.3\"/>\n<ellipse class=\"ic-af\" cx=\"12\" cy=\"12\" rx=\"7\" ry=\"5\" transform=\"rotate(-45 12 12)\"/>\n<path d=\"M9.6 11.2c.6-1 1.4-1.8 2.4-2.4\"/></g>",
+  "frozen": "<rect x=\"3.6\" y=\"3.4\" width=\"16.8\" height=\"17.2\" rx=\"2.4\"/>\n<path d=\"M3.6 7.2h16.8\"/>\n<g class=\"flake\"><path class=\"ic-s\" d=\"M12 9.8v8.4M8.4 11.9l7.2 4.2M8.4 16.1l7.2-4.2M10.6 9.8 12 11l1.4-1.2M10.6 18.2 12 17l1.4 1.2\"/></g>",
+  "eggtray": "<path class=\"ic-af e1\" d=\"M4.4 12.6a2.6 3.6 0 0 1 5.2 0Z\"/>\n<path class=\"ic-af e2\" d=\"M9.4 12.6a2.6 3.6 0 0 1 5.2 0Z\"/>\n<path class=\"ic-af e3\" d=\"M14.4 12.6a2.6 3.6 0 0 1 5.2 0Z\"/>\n<path d=\"M2.8 12.6h18.4l-1.6 6.6a1.4 1.4 0 0 1-1.4 1.2H5.8a1.4 1.4 0 0 1-1.4-1.2ZM7 15.6c1.6 1.2 3.4 1.2 5 0 1.6 1.2 3.4 1.2 5 0\"/>",
+  "formula": "<path class=\"ic-a\" d=\"M3.8 13.8c0 1.1 2.4 2 5.4 2s5.4-.9 5.4-2v3c0 1.1-2.4 2-5.4 2s-5.4-.9-5.4-2Z\"/>\n<ellipse cx=\"9.2\" cy=\"10.6\" rx=\"5.4\" ry=\"2\"/>\n<path d=\"M3.8 10.6v8.2c0 1.1 2.4 2 5.4 2s5.4-.9 5.4-2v-8.2\"/>\n<g class=\"scoop\"><path class=\"ic-af\" d=\"M13.6 4.4h5.4l-.5 3a1.6 1.6 0 0 1-1.6 1.4h-1.2a1.6 1.6 0 0 1-1.6-1.4Z\"/><path d=\"M19 5.2l2.2-2.2\"/></g>",
+  "diaper": "<path d=\"M3.4 6.2h17.2v3.4c0 1.6-1.2 2.8-2.8 2.8-.8 3.8-3 6.4-5.8 6.4s-5-2.6-5.8-6.4c-1.6 0-2.8-1.2-2.8-2.8ZM3.4 9h17.2\"/>\n<path class=\"ic-a hrt\" d=\"M12 16.2s-2.2-1.3-2.2-2.8a1.1 1.1 0 0 1 2.2-.4 1.1 1.1 0 0 1 2.2.4c0 1.5-2.2 2.8-2.2 2.8Z\"/>",
+  "petfood": "<path class=\"ic-a\" d=\"M5.6 14c.6-2.4 3.4-4 6.4-4s5.8 1.6 6.4 4Z\"/>\n<path d=\"M3.4 14h17.2l-1.6 5.4a1.6 1.6 0 0 1-1.6 1.2H6.6A1.6 1.6 0 0 1 5 19.4Z\"/>\n<g class=\"bone\"><path d=\"M9.6 5.2h4.8\"/><circle cx=\"8.6\" cy=\"4.4\" r=\"1\"/><circle cx=\"8.6\" cy=\"6\" r=\"1\"/><circle cx=\"15.4\" cy=\"4.4\" r=\"1\"/><circle cx=\"15.4\" cy=\"6\" r=\"1\"/></g>",
+  "shampoo": "<rect class=\"ic-a\" x=\"9\" y=\"13\" width=\"6\" height=\"4.6\" rx=\"1\"/>\n<rect x=\"6.8\" y=\"9.4\" width=\"10.4\" height=\"11.8\" rx=\"2.6\"/>\n<g class=\"pump\"><path d=\"M10.4 9.4V6.6h3.2v2.8M9.4 6.6h5.2M12 6.6V3.4h3.6v1.6\"/></g>\n<circle class=\"ic-s bub\" cx=\"5.4\" cy=\"5.4\" r=\"1.4\"/>",
+  "soap": "<rect class=\"ic-af\" x=\"3.2\" y=\"11.6\" width=\"13.6\" height=\"8.4\" rx=\"3\"/>\n<path d=\"M6.4 14.6h4\"/>\n<circle class=\"b1\" cx=\"17.4\" cy=\"7.4\" r=\"2.6\"/><circle class=\"b2\" cx=\"12.4\" cy=\"5.4\" r=\"1.4\"/><circle class=\"b3\" cx=\"20.2\" cy=\"12.8\" r=\"1.1\"/>",
+  "toothpaste": "<path class=\"ic-af paste\" d=\"M13.4 9.8c0-1.6 1.6-2 2.8-1.6 0-1.6 2-2.2 3-1 1.2 1 .6 2.8-.4 3.4h-4.6a.8.8 0 0 1-.8-.8Z\"/>\n<path class=\"ic-a\" d=\"M8 12.6h4.4v4.2H8Z\"/>\n<path d=\"M3 11h11.2l3.2 2v3l-3.2 2H3ZM5.2 11v7\"/>\n<rect x=\"17.4\" y=\"12.6\" width=\"3.4\" height=\"3.8\" rx=\".8\"/>",
+  "tissue": "<path class=\"ic-af sheet\" d=\"M8.8 11.2c-.6-2.6.4-5 2.2-6.8 1 1.6 2.8 1.6 3.6.4.8 2.4.4 4.4-.6 6.4Z\"/>\n<rect x=\"3.4\" y=\"11.2\" width=\"17.2\" height=\"9.4\" rx=\"1.8\"/>\n<path d=\"M7.6 11.2h8.8M6.4 15.6h11.2\"/>",
+  "lotion": "<path d=\"M6.6 3h10.8l-1.8 13.2H8.4ZM6.8 5.2h10.4\"/>\n<rect x=\"8.2\" y=\"16.2\" width=\"7.6\" height=\"4.8\" rx=\"1.2\"/>\n<path class=\"ic-af drop\" d=\"M12 7.8s-2 2.2-2 3.6a2 2 0 0 0 4 0c0-1.4-2-3.6-2-3.6Z\"/>",
+  "towel": "<path d=\"M2.8 4.6h18.4\"/>\n<g class=\"tw\"><path d=\"M6.2 4.6v14.8h11.6V4.6M8 19.4v1.6M10.6 19.4v1.6M13.4 19.4v1.6M16 19.4v1.6\"/><path class=\"ic-a\" d=\"M6.2 11.4h11.6v2.4H6.2Z\"/><path d=\"M6.2 4.6h11.6v10.6a1.2 1.2 0 0 1-1.2 1.2H7.4a1.2 1.2 0 0 1-1.2-1.2Z\"/></g>",
+  "hanger": "<path d=\"M12 8.4V7.2a2.2 2.2 0 1 0-2.2-2.2M12 8.4 3 15.4a1 1 0 0 0 .6 1.8h16.8a1 1 0 0 0 .6-1.8Z\"/>\n<path class=\"ic-af tg\" d=\"M14.4 17.2v2.4l1.4 1.4 1.4-1.4v-2.4Z\"/>",
+  "detergent": "<rect class=\"ic-a\" x=\"7\" y=\"13.2\" width=\"6.2\" height=\"5.4\" rx=\"1\"/>\n<path d=\"M5 8.6a1.4 1.4 0 0 1 1.4-1.4h3.4V4.4h3.6v2.8h2a3.6 3.6 0 0 1 3.6 3.6v8.8a1.6 1.6 0 0 1-1.6 1.6H6.6A1.6 1.6 0 0 1 5 19.6Z\"/>\n<rect x=\"14.4\" y=\"9.6\" width=\"2.2\" height=\"4.2\" rx=\"1.1\"/>\n<circle class=\"ic-s bub\" cx=\"5.6\" cy=\"3.8\" r=\"1.3\"/>",
+  "spray": "<path d=\"M7 11.6h7.2v8.2a1.4 1.4 0 0 1-1.4 1.4H8.4A1.4 1.4 0 0 1 7 19.8ZM8.4 11.6V9.2h4.4v2.4\"/>\n<g class=\"trig\"><path d=\"M7.4 9.2V6.4c0-1 .8-1.8 1.8-1.8h5.2l1.4 1.6h-2.6v3M12.8 7.4l.9 2.8\"/></g>\n<circle class=\"ic-a m1\" cx=\"18.4\" cy=\"3.8\" r=\"1\"/><circle class=\"ic-a m2\" cx=\"20.4\" cy=\"6.2\" r=\"1\"/><circle class=\"ic-a m3\" cx=\"18.4\" cy=\"8.6\" r=\"1\"/>",
+  "broom": "<g class=\"br\"><path d=\"M20.4 3 12.2 11.2\"/>\n<path class=\"ic-af\" d=\"M10.6 9.6l3.8 3.8-1.2 1.4c-1.6 2-4 3.8-6.8 5.4L3.2 17c1.6-2.8 3.4-5.2 5.4-6.8Z\"/>\n<path d=\"M7.6 16.2 5.8 18M10 17.4l-1.6 1.6\"/></g>",
+  "trashbag": "<path d=\"M9.4 8C5.8 9.6 4 13 4.4 16.4c.4 2.8 2.6 4.4 7.6 4.4s7.2-1.6 7.6-4.4C20 13 18.2 9.6 14.6 8Z\"/>\n<path d=\"M10.8 6.2 8 4.4M13.2 6.2 16 4.4\"/>\n<circle class=\"ic-af tie\" cx=\"12\" cy=\"6.6\" r=\"1.6\"/>\n<path d=\"M9 12.6c-.6 1.6-.8 3.2-.6 4.8\"/>",
+  "bucket": "<path class=\"ic-a\" d=\"M5.4 12.6h13.2l-.4 2.8H5.8Z\"/>\n<path d=\"M4.6 9.4h14.8l-1.6 10.4a1.6 1.6 0 0 1-1.6 1.4H7.8a1.6 1.6 0 0 1-1.6-1.4ZM3.6 9.4h16.8\"/>\n<path class=\"hd\" d=\"M5.6 9.4C5.6 5.4 8.4 3.2 12 3.2s6.4 2.2 6.4 6.2\"/>",
+  "faucet": "<path class=\"ic-af hd\" d=\"M5.6 5.2h6.4a.9.9 0 0 1 0 1.8H5.6a.9.9 0 0 1 0-1.8Z\"/>\n<path d=\"M8.8 7v3.4M2.8 10.4h9.4a4.8 4.8 0 0 1 4.8 4.8v.6h-3.6v-.6a1.2 1.2 0 0 0-1.2-1.2H2.8\"/>\n<path class=\"ic-a drop\" d=\"M15.2 17.8s-1.5 1.7-1.5 2.6a1.5 1.5 0 0 0 3 0c0-.9-1.5-2.6-1.5-2.6Z\"/>",
+  "aircon": "<rect x=\"2.8\" y=\"4.4\" width=\"18.4\" height=\"8.8\" rx=\"2\"/>\n<path d=\"M5.6 10.4h12.8\"/>\n<circle class=\"ic-a\" cx=\"17.4\" cy=\"7.4\" r=\"1\"/>\n<path class=\"a1\" d=\"M7.6 15.8c-.7 1 .7 1.8 0 3\"/><path class=\"a2\" d=\"M12 15.8c-.7 1 .7 1.8 0 3\"/><path class=\"a3\" d=\"M16.4 15.8c-.7 1 .7 1.8 0 3\"/>",
+  "lpg": "<path class=\"ic-a\" d=\"M5.4 12.2h13.2v3.2H5.4Z\"/>\n<path d=\"M5.4 11.4a4.4 4.4 0 0 1 4.4-4.4h4.4a4.4 4.4 0 0 1 4.4 4.4v6.2a2 2 0 0 1-2 2H7.4a2 2 0 0 1-2-2ZM7.4 19.6v1.6h9.2v-1.6M8.6 7V4.2a1.2 1.2 0 0 1 1.2-1.2h4.4a1.2 1.2 0 0 1 1.2 1.2V7M10.6 5h2.8\"/>",
+  "ricecooker": "<path class=\"steam\" d=\"M17 5c-.7-.7.6-1.4-.1-2.4\"/>\n<g class=\"lid\"><path d=\"M4.4 10.8c0-2.8 3.4-4.6 7.6-4.6s7.6 1.8 7.6 4.6ZM10.8 6.2V5h2.4v1.2\"/></g>\n<path d=\"M4.4 10.8h15.2v6.6a3.2 3.2 0 0 1-3.2 3.2H7.6a3.2 3.2 0 0 1-3.2-3.2Z\"/>\n<rect class=\"ic-a\" x=\"9.8\" y=\"13.6\" width=\"4.4\" height=\"2.6\" rx=\"1.3\"/>",
+  "battery": "<rect class=\"ic-a lvl\" x=\"5\" y=\"9.6\" width=\"8.4\" height=\"4.8\" rx=\".8\"/>\n<rect x=\"2.8\" y=\"7.4\" width=\"16\" height=\"9.2\" rx=\"2\"/>\n<path d=\"M21.2 10.4v3.2\"/>",
+  "charger": "<rect x=\"6\" y=\"6\" width=\"9.2\" height=\"12\" rx=\"2\"/>\n<path d=\"M3 9.6h3M3 14.4h3M15.2 12h2.2c1.6 0 2.6 1 2.6 2.6v6\"/>\n<path class=\"ic-a zap\" d=\"M11.4 7.8 8.8 12.4h2.4l-.8 3.8 2.8-4.8h-2.4Z\"/>",
+  "simcard": "<path d=\"M6.4 3h8.4l3.8 3.8v12.6a1.6 1.6 0 0 1-1.6 1.6H6.4a1.6 1.6 0 0 1-1.6-1.6V4.6A1.6 1.6 0 0 1 6.4 3Z\"/>\n<rect class=\"ic-af chip\" x=\"7.8\" y=\"10.4\" width=\"7.8\" height=\"7\" rx=\"1.2\"/>\n<path d=\"M7.8 13.9h7.8M10.4 10.4v7M13 10.4v7\"/>",
+  "vitamins": "<rect class=\"ic-a\" x=\"6.4\" y=\"11.4\" width=\"11.2\" height=\"5.4\"/>\n<rect x=\"7.4\" y=\"2.8\" width=\"9.2\" height=\"3.6\" rx=\"1\"/>\n<path d=\"M8.4 6.4h7.2a2 2 0 0 1 2 2v10.6a2 2 0 0 1-2 2H8.4a2 2 0 0 1-2-2V8.4a2 2 0 0 1 2-2ZM6.4 11.4h11.2M6.4 16.8h11.2\"/>\n<path class=\"ic-a tw\" d=\"M20 8.6l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6Z\"/>",
+  "syrup": "<path class=\"ic-a\" d=\"M4.4 13.2h7.6v4H4.4Z\"/>\n<path d=\"M6.6 7.4V5.4h3.2v2c1.6.6 2.4 1.6 2.4 3.2v8.6a1.6 1.6 0 0 1-1.6 1.6H5.8a1.6 1.6 0 0 1-1.6-1.6v-8.6c0-1.6.8-2.6 2.4-3.2Z\"/>\n<rect x=\"6\" y=\"2.6\" width=\"4.4\" height=\"2.8\" rx=\".8\"/>\n<g class=\"spoon\"><path d=\"M20.6 6 16.8 13.6\"/><ellipse class=\"ic-af\" cx=\"15.8\" cy=\"16.8\" rx=\"2\" ry=\"3\" transform=\"rotate(26 15.8 16.8)\"/></g>",
+  "firstaid": "<g class=\"bd\" transform=\"rotate(-45 12 12)\"><rect class=\"ic-a\" x=\"9\" y=\"8.4\" width=\"6\" height=\"7.2\"/><rect x=\"2.4\" y=\"8.4\" width=\"19.2\" height=\"7.2\" rx=\"3.6\"/><path d=\"M9 8.4v7.2M15 8.4v7.2M11 10.8h.01M13 10.8h.01M11 13.2h.01M13 13.2h.01\"/></g>",
+  "glasses": "<circle class=\"ic-a\" cx=\"6.8\" cy=\"13.6\" r=\"3.6\" opacity=\".5\"/><circle class=\"ic-a\" cx=\"17.2\" cy=\"13.6\" r=\"3.6\" opacity=\".5\"/>\n<circle cx=\"6.8\" cy=\"13.6\" r=\"3.6\"/><circle cx=\"17.2\" cy=\"13.6\" r=\"3.6\"/>\n<path d=\"M10.4 13.2a2.2 2.2 0 0 1 3.2 0M3.2 13.4l1-5.6 2-.6M20.8 13.4l-1-5.6-2-.6\"/>\n<path class=\"gl\" d=\"M5 12.6a2 2 0 0 1 1.2-1.2\"/>",
+  "doctor": "<path d=\"M4.2 3.2h1.6M10.6 3.2h1.6M5 3.2v5a3.2 3.2 0 0 0 6.4 0v-5M8.2 11.4v3.4a4.2 4.2 0 0 0 8.4 0v-1.6\"/>\n<circle class=\"ic-af cp\" cx=\"16.6\" cy=\"11\" r=\"2.2\"/>",
+  "notebook": "<rect class=\"ic-a\" x=\"9.6\" y=\"6.2\" width=\"6.8\" height=\"3.6\" rx=\".8\"/>\n<rect x=\"5.6\" y=\"2.8\" width=\"14\" height=\"18.4\" rx=\"1.8\"/>\n<path d=\"M3.6 6.6h3.6M3.6 10.2h3.6M3.6 13.8h3.6M3.6 17.4h3.6M10 13.4h6M10 16.6h4\"/>",
+  "beepcard": "<g class=\"cd\"><rect x=\"2.8\" y=\"6.6\" width=\"13.4\" height=\"10.8\" rx=\"1.8\"/><rect class=\"ic-a\" x=\"5\" y=\"9\" width=\"4\" height=\"3.2\" rx=\".6\"/><path d=\"M5.2 14.8h5\"/></g>\n<path class=\"ic-s w1\" d=\"M18.4 9.6a3.6 3.6 0 0 1 0 4.8\"/><path class=\"ic-s w2\" d=\"M20.6 7.6a6.6 6.6 0 0 1 0 8.8\"/>",
+  "tricycle": "<rect class=\"ic-a\" x=\"12.8\" y=\"8.4\" width=\"6\" height=\"3.6\" rx=\".6\"/>\n<path d=\"M10.8 16V7.6a1.4 1.4 0 0 1 1.4-1.4h7.2a1.4 1.4 0 0 1 1.4 1.4V16ZM10.4 6.2h11\"/>\n<path d=\"M5.2 17.2 7.6 9.4h2M6.2 13.6h4.6M5.2 17.2h-1\"/>\n<circle class=\"ic-af\" cx=\"5.4\" cy=\"17.4\" r=\"2\"/><circle class=\"ic-af\" cx=\"15.8\" cy=\"17.6\" r=\"2\"/>",
+  "parking": "<g class=\"sg\"><rect class=\"ic-af\" x=\"5.6\" y=\"2.8\" width=\"12.8\" height=\"12\" rx=\"2.4\"/>\n<path d=\"M10.2 12.2V5.8h2.4a2 2 0 0 1 0 4h-2.4\"/></g>\n<path d=\"M12 14.8v6.4M9.2 21.2h5.6\"/>",
+  "toll": "<rect x=\"2.8\" y=\"9\" width=\"5.6\" height=\"12\" rx=\"1\"/>\n<path d=\"M2 9h7.2M4.4 12.4h2.4M10.6 21.2v-9.4\"/>\n<g class=\"arm\"><rect x=\"10\" y=\"10\" width=\"11.4\" height=\"2.8\" rx=\"1.4\"/><path class=\"ic-a\" d=\"M13.4 10h2.4v2.8h-2.4ZM18.2 10h2.2v2.8h-2.2Z\"/></g>",
+  "padala": "<g class=\"bl\"><rect x=\"2.6\" y=\"7.6\" width=\"12.4\" height=\"8.8\" rx=\"1.6\"/><circle class=\"ic-af\" cx=\"8.8\" cy=\"12\" r=\"2\"/></g>\n<path class=\"ic-s ar\" d=\"M16.6 12h4.8M18.8 9.4l2.6 2.6-2.6 2.6\"/>",
+  "atm": "<rect class=\"ic-a\" x=\"6.6\" y=\"5.4\" width=\"10.8\" height=\"4\" rx=\".8\"/>\n<rect x=\"4\" y=\"3\" width=\"16\" height=\"11.4\" rx=\"2\"/>\n<path d=\"M7.4 12h9.2\"/>\n<g class=\"bill\"><path d=\"M8.8 14.4v5.6a1 1 0 0 0 1 1h4.4a1 1 0 0 0 1-1v-5.6\"/><circle cx=\"12\" cy=\"17.6\" r=\"1.2\"/></g>"
 }
 
 /** Every icon a category or goal can wear, grouped the way the icon picker shows them. */
@@ -126,6 +176,30 @@ export const ICON_GROUPS: { title: string; icons: string[] }[] = [
     ]
   },
   {
+    "title": "Groceries & items",
+    "icons": [
+      "ricesack",
+      "milk",
+      "canned",
+      "oil",
+      "sugar",
+      "coffeepack",
+      "noodlepack",
+      "chips",
+      "softdrink",
+      "waterjug",
+      "ice",
+      "condiments",
+      "veggies",
+      "meat",
+      "frozen",
+      "eggtray",
+      "formula",
+      "diaper",
+      "petfood"
+    ]
+  },
+  {
     "title": "Getting around",
     "icons": [
       "transport",
@@ -138,7 +212,11 @@ export const ICON_GROUPS: { title: string; icons: string[] }[] = [
       "boat",
       "plane",
       "fuel",
-      "pin"
+      "pin",
+      "beepcard",
+      "tricycle",
+      "parking",
+      "toll"
     ]
   },
   {
@@ -160,7 +238,19 @@ export const ICON_GROUPS: { title: string; icons: string[] }[] = [
       "paid",
       "date",
       "repeat",
-      "tool"
+      "tool",
+      "detergent",
+      "spray",
+      "broom",
+      "trashbag",
+      "bucket",
+      "faucet",
+      "aircon",
+      "lpg",
+      "ricecooker",
+      "battery",
+      "charger",
+      "simcard"
     ]
   },
   {
@@ -174,7 +264,14 @@ export const ICON_GROUPS: { title: string; icons: string[] }[] = [
       "beauty",
       "scissors",
       "gem",
-      "gift"
+      "gift",
+      "shampoo",
+      "soap",
+      "toothpaste",
+      "tissue",
+      "lotion",
+      "towel",
+      "hanger"
     ]
   },
   {
@@ -189,7 +286,13 @@ export const ICON_GROUPS: { title: string; icons: string[] }[] = [
       "family",
       "baby",
       "paw",
+      "vitamins",
+      "syrup",
+      "firstaid",
+      "glasses",
+      "doctor",
       "school",
+      "notebook",
       "book"
     ]
   },
@@ -240,7 +343,9 @@ export const ICON_GROUPS: { title: string; icons: string[] }[] = [
       "calc",
       "briefcase",
       "shield",
-      "lock"
+      "lock",
+      "padala",
+      "atm"
     ]
   },
   {

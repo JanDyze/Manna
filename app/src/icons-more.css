@@ -300,6 +300,158 @@
 :is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-sparkles .s:nth-of-type(2) { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0.12s both; }
 .ic-sparkles .s:nth-of-type(3) { transform-box: fill-box; transform-origin: center; }
 :is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-sparkles .s:nth-of-type(3) { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0.24s both; }
+.ic-ricesack > .ic-body { transform-origin: 12px 20px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-ricesack > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-milk > .ic-body { transform-origin: 12px 21px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-milk > .ic-body { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-canned > .ic-body { transform-origin: 12px 20px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-canned > .ic-body { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-canned .tab { transform-origin: 10.4px 7.2px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-canned .tab { animation: ic-turnkey 0.7s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+.ic-oil .fill { transform-origin: 12px 21.2px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-oil .fill { animation: ic-fill 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-sugar .top { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-sugar .top { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-sugar .tw { transform-origin: 19px 5.2px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-sugar .tw { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0.15s both; }
+.ic-coffeepack > .ic-body { transform-origin: 12px 3px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-coffeepack > .ic-body { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-noodlepack > .ic-body { transform-origin: 12px 18px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-noodlepack > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-chips > .ic-body { transform-origin: 12px 12px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-chips > .ic-body { animation: ic-buzz 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-softdrink .b1 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-softdrink .b1 { animation: ic-hop 0.55s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-softdrink .b2 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-softdrink .b2 { animation: ic-hop 0.55s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+.ic-softdrink .b3 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-softdrink .b3 { animation: ic-hop 0.55s cubic-bezier(.3,.7,.4,1) 0.2s both; }
+.ic-waterjug .slosh { transform-origin: 12px 17px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-waterjug .slosh { animation: ic-sway 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-ice .c1 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-ice .c1 { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+.ic-ice .c2 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-ice .c2 { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-ice .tw { transform-origin: 6px 4.8px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-ice .tw { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0.15s both; }
+.ic-condiments .sq { transform-origin: 16.2px 20.8px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-condiments .sq { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-veggies .lv { transform-origin: 16.2px 7.8px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-veggies .lv { animation: ic-sway 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-veggies > .ic-body { transform-origin: 12px 20px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-veggies > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-meat .mt { transform-origin: 12px 12px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-meat .mt { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-frozen .flake { transform-origin: 12px 14px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-frozen .flake { animation: ic-spin360 0.9s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-eggtray .e1 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-eggtray .e1 { animation: ic-hop 0.55s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-eggtray .e2 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-eggtray .e2 { animation: ic-hop 0.55s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+.ic-eggtray .e3 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-eggtray .e3 { animation: ic-hop 0.55s cubic-bezier(.3,.7,.4,1) 0.2s both; }
+.ic-formula .scoop { transform-origin: 16.4px 6.4px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-formula .scoop { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-diaper .hrt { transform-origin: 12px 14.4px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-diaper .hrt { animation: ic-beat 0.9s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-diaper > .ic-body { transform-origin: 12px 19px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-diaper > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-petfood .bone { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-petfood .bone { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-shampoo .pump { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-shampoo .pump { animation: ic-hop 0.5s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-shampoo .bub { transform-origin: 5.4px 5.4px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-shampoo .bub { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0.15s both; }
+.ic-soap .b1 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-soap .b1 { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-soap .b2 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-soap .b2 { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+.ic-soap .b3 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-soap .b3 { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0.2s both; }
+.ic-toothpaste .paste { transform-origin: 16.4px 10.6px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-toothpaste .paste { animation: ic-pop 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-tissue .sheet { transform-origin: 12px 11.2px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-tissue .sheet { animation: ic-sway 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-lotion .drop { transform-origin: 12px 13.4px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-lotion .drop { animation: ic-drip 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-towel .tw { transform-origin: 12px 4.6px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-towel .tw { animation: ic-wave 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-hanger > .ic-body { transform-origin: 12px 3px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-hanger > .ic-body { animation: ic-swing 0.9s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-detergent > .ic-body { transform-origin: 12px 21px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-detergent > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-detergent .bub { transform-origin: 5.6px 3.8px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-detergent .bub { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+.ic-spray .m1 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-spray .m1 { animation: ic-burst 0.5s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-spray .m2 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-spray .m2 { animation: ic-burst 0.5s cubic-bezier(.3,.7,.4,1) 0.08s both; }
+.ic-spray .m3 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-spray .m3 { animation: ic-burst 0.5s cubic-bezier(.3,.7,.4,1) 0.16s both; }
+.ic-broom .br { transform-origin: 20.4px 3px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-broom .br { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-trashbag .tie { transform-origin: 12px 8px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-trashbag .tie { animation: ic-pop 0.5s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-trashbag > .ic-body { transform-origin: 12px 21px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-trashbag > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-bucket .hd { transform-origin: 12px 9.4px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-bucket .hd { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-faucet .drop { transform-origin: 15.2px 21.8px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-faucet .drop { animation: ic-drip 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-faucet .hd { transform-origin: 8.8px 6.1px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-faucet .hd { animation: ic-spin 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-aircon .a1 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-aircon .a1 { animation: ic-glow 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-aircon .a2 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-aircon .a2 { animation: ic-glow 0.6s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+.ic-aircon .a3 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-aircon .a3 { animation: ic-glow 0.6s cubic-bezier(.3,.7,.4,1) 0.2s both; }
+.ic-lpg > .ic-body { transform-origin: 12px 21px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-lpg > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-ricecooker .lid { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-ricecooker .lid { animation: ic-hop 0.5s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-ricecooker .steam { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-ricecooker .steam { animation: ic-steam 0.9s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+.ic-battery .lvl { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-battery .lvl { animation: ic-glow 0.7s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-charger .zap { transform-origin: 10.6px 12px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-charger .zap { animation: ic-flicker 0.7s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-simcard > .ic-body { transform-origin: 12px 21px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-simcard > .ic-body { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-simcard .chip { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-simcard .chip { animation: ic-glow 0.8s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+.ic-vitamins .tw { transform-origin: 20px 10.8px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-vitamins .tw { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-vitamins > .ic-body { transform-origin: 12px 21px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-vitamins > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-syrup .spoon { transform-origin: 20.6px 6px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-syrup .spoon { animation: ic-sway 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-firstaid > .ic-body { transform-origin: 12px 12px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-firstaid > .ic-body { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-glasses > .ic-body { transform-origin: 12px 18px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-glasses > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-glasses .gl { transform-origin: 5.6px 12px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-glasses .gl { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+.ic-doctor .cp { transform-origin: 16.6px 11px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-doctor .cp { animation: ic-beat 0.9s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-notebook > .ic-body { transform-origin: 12px 21px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-notebook > .ic-body { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-beepcard .w1 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-beepcard .w1 { animation: ic-glow 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-beepcard .w2 { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-beepcard .w2 { animation: ic-glow 0.6s cubic-bezier(.3,.7,.4,1) 0.12s both; }
+.ic-beepcard .cd { transform-box: fill-box; transform-origin: center; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-beepcard .cd { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-tricycle > .ic-body { transform-origin: 12px 19px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-tricycle > .ic-body { animation: ic-chug 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-parking .sg { transform-origin: 12px 14.8px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-parking .sg { animation: ic-sway 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-toll .arm { transform-origin: 10.6px 11.4px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-toll .arm { animation: ic-turnkey 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-padala > .ic-body { transform-origin: 12px 12px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-padala > .ic-body { animation: ic-slide 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+.ic-atm .bill { transform-origin: 12px 14.4px; }
+:is(.nav-tab.active, .cat-btn[aria-pressed='true'], .chip[aria-pressed='true'], .icon-pick[aria-pressed='true'], .ic-play) .ic-atm .bill { animation: ic-fill 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
 @media (hover: hover) {
   :is(a:hover, button:hover) .ic-rice .sticks { animation: ic-sway 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
   :is(a:hover, button:hover) .ic-rice > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
@@ -448,6 +600,82 @@
   :is(a:hover, button:hover) .ic-sparkles .s:nth-of-type(1) { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0s both; }
   :is(a:hover, button:hover) .ic-sparkles .s:nth-of-type(2) { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0.12s both; }
   :is(a:hover, button:hover) .ic-sparkles .s:nth-of-type(3) { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0.24s both; }
+  :is(a:hover, button:hover) .ic-ricesack > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-milk > .ic-body { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-canned > .ic-body { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-canned .tab { animation: ic-turnkey 0.7s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+  :is(a:hover, button:hover) .ic-oil .fill { animation: ic-fill 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-sugar .top { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-sugar .tw { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0.15s both; }
+  :is(a:hover, button:hover) .ic-coffeepack > .ic-body { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-noodlepack > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-chips > .ic-body { animation: ic-buzz 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-softdrink .b1 { animation: ic-hop 0.55s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-softdrink .b2 { animation: ic-hop 0.55s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+  :is(a:hover, button:hover) .ic-softdrink .b3 { animation: ic-hop 0.55s cubic-bezier(.3,.7,.4,1) 0.2s both; }
+  :is(a:hover, button:hover) .ic-waterjug .slosh { animation: ic-sway 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-ice .c1 { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+  :is(a:hover, button:hover) .ic-ice .c2 { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-ice .tw { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0.15s both; }
+  :is(a:hover, button:hover) .ic-condiments .sq { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-veggies .lv { animation: ic-sway 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-veggies > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-meat .mt { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-frozen .flake { animation: ic-spin360 0.9s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-eggtray .e1 { animation: ic-hop 0.55s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-eggtray .e2 { animation: ic-hop 0.55s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+  :is(a:hover, button:hover) .ic-eggtray .e3 { animation: ic-hop 0.55s cubic-bezier(.3,.7,.4,1) 0.2s both; }
+  :is(a:hover, button:hover) .ic-formula .scoop { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-diaper .hrt { animation: ic-beat 0.9s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-diaper > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-petfood .bone { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-shampoo .pump { animation: ic-hop 0.5s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-shampoo .bub { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0.15s both; }
+  :is(a:hover, button:hover) .ic-soap .b1 { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-soap .b2 { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+  :is(a:hover, button:hover) .ic-soap .b3 { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0.2s both; }
+  :is(a:hover, button:hover) .ic-toothpaste .paste { animation: ic-pop 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-tissue .sheet { animation: ic-sway 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-lotion .drop { animation: ic-drip 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-towel .tw { animation: ic-wave 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-hanger > .ic-body { animation: ic-swing 0.9s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-detergent > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-detergent .bub { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+  :is(a:hover, button:hover) .ic-spray .m1 { animation: ic-burst 0.5s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-spray .m2 { animation: ic-burst 0.5s cubic-bezier(.3,.7,.4,1) 0.08s both; }
+  :is(a:hover, button:hover) .ic-spray .m3 { animation: ic-burst 0.5s cubic-bezier(.3,.7,.4,1) 0.16s both; }
+  :is(a:hover, button:hover) .ic-broom .br { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-trashbag .tie { animation: ic-pop 0.5s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-trashbag > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-bucket .hd { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-faucet .drop { animation: ic-drip 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-faucet .hd { animation: ic-spin 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-aircon .a1 { animation: ic-glow 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-aircon .a2 { animation: ic-glow 0.6s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+  :is(a:hover, button:hover) .ic-aircon .a3 { animation: ic-glow 0.6s cubic-bezier(.3,.7,.4,1) 0.2s both; }
+  :is(a:hover, button:hover) .ic-lpg > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-ricecooker .lid { animation: ic-hop 0.5s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-ricecooker .steam { animation: ic-steam 0.9s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+  :is(a:hover, button:hover) .ic-battery .lvl { animation: ic-glow 0.7s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-charger .zap { animation: ic-flicker 0.7s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-simcard > .ic-body { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-simcard .chip { animation: ic-glow 0.8s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+  :is(a:hover, button:hover) .ic-vitamins .tw { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-vitamins > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-syrup .spoon { animation: ic-sway 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-firstaid > .ic-body { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-glasses > .ic-body { animation: ic-bounce 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-glasses .gl { animation: ic-glint 0.7s cubic-bezier(.3,.7,.4,1) 0.1s both; }
+  :is(a:hover, button:hover) .ic-doctor .cp { animation: ic-beat 0.9s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-notebook > .ic-body { animation: ic-swing 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-beepcard .w1 { animation: ic-glow 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-beepcard .w2 { animation: ic-glow 0.6s cubic-bezier(.3,.7,.4,1) 0.12s both; }
+  :is(a:hover, button:hover) .ic-beepcard .cd { animation: ic-hop 0.6s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-tricycle > .ic-body { animation: ic-chug 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-parking .sg { animation: ic-sway 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-toll .arm { animation: ic-turnkey 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-padala > .ic-body { animation: ic-slide 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
+  :is(a:hover, button:hover) .ic-atm .bill { animation: ic-fill 0.8s cubic-bezier(.3,.7,.4,1) 0s both; }
 }
 @keyframes ic-spin360 { 0% { transform: rotate(0); } 85% { transform: rotate(372deg); } 100% { transform: rotate(360deg); } }
 @keyframes ic-rock { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-6deg); } 55% { transform: rotate(5deg); } 80% { transform: rotate(-2deg); } }

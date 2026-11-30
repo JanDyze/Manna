@@ -83,7 +83,7 @@ const TILES: BrandTile[] = [
 ]
 
 // Names so common that they only count at the start of a place ("Aling Maya" is not Maya, "Maya" is).
-const START = new Set(['smart', 'globe', 'apple', 'grab', 'beep', 'dali', 'google', 'shell', 'caltex', 'petron', 'landers', 'savemore', 'generika', 'angkas', 'joyride'])
+const START = new Set(['smart', 'globe', 'apple', 'grab', 'beep', 'dali', 'google', 'shell', 'caltex', 'petron', 'landers', 'savemore', 'generika', 'angkas', 'joyride', 'dito'])
 // Malls: a store inside one ("Starbucks SM Megamall") is the store, so malls lose to any other brand.
 const MALLS = new Set(['sm', 'ayala-malls', 'robinsons'])
 

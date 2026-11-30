@@ -579,6 +579,320 @@ icon('sparkles', `
 <path class="ic-a s" d="M6 16.4l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6Z"/>
 `, ['.s:nth-of-type(1)', 'ic-glint', 0.7, null, 0], ['.s:nth-of-type(2)', 'ic-glint', 0.7, null, 0.12], ['.s:nth-of-type(3)', 'ic-glint', 0.7, null, 0.24])
 
+// ---------- groceries & items ----------
+icon('ricesack', `
+<path class="ic-a" d="M7.2 8.2c.8-2.4 2.6-3.8 4.8-3.8s4 1.4 4.8 3.8c-1.4.6-3 .9-4.8.9s-3.4-.3-4.8-.9Z"/>
+<path d="M5.4 8.4c1.4.8 3.8 1.2 6.6 1.2s5.2-.4 6.6-1.2c.7 3.6 1.1 7.2.7 10.2a2 2 0 0 1-2 1.8H6.7a2 2 0 0 1-2-1.8c-.4-3 0-6.6.7-10.2Z"/>
+<path d="M5.2 13.4c4.4 1 9.2 1 13.6 0M5 16.6c4.6 1 9.4 1 14 0"/>
+`, ['', 'ic-bounce', 0.6, '12px 20px', 0])
+
+icon('milk', `
+<path class="ic-a" d="M6.6 12.4h10.8v4.4H6.6Z"/>
+<path d="M6.6 9.6 9.2 5.4h5.6l2.6 4.2V20a1.2 1.2 0 0 1-1.2 1.2H7.8A1.2 1.2 0 0 1 6.6 20ZM6.6 9.6h10.8M9.2 5.4V3h5.6v2.4"/>
+`, ['', 'ic-swing', 0.8, '12px 21px', 0])
+
+icon('canned', `
+<path class="ic-a" d="M5.4 10.6c0 1.3 3 2.4 6.6 2.4s6.6-1.1 6.6-2.4v4.6c0 1.3-3 2.4-6.6 2.4s-6.6-1.1-6.6-2.4Z"/>
+<ellipse cx="12" cy="6.8" rx="6.6" ry="2.4"/>
+<path d="M5.4 6.8v11c0 1.3 3 2.4 6.6 2.4s6.6-1.1 6.6-2.4v-11"/>
+<path class="tab" d="M10.4 7.2l3.2-.9"/>
+`, ['', 'ic-hop', 0.6, '12px 20px', 0], ['.tab', 'ic-turnkey', 0.7, '10.4px 7.2px', 0.1])
+
+icon('oil', `
+<path class="ic-a fill" d="M7.4 12.4h9.2v7.2a1.6 1.6 0 0 1-1.6 1.6H9a1.6 1.6 0 0 1-1.6-1.6Z"/>
+<path d="M10 5.4 7.4 9.4v10.2A1.6 1.6 0 0 0 9 21.2h6a1.6 1.6 0 0 0 1.6-1.6V9.4L14 5.4Z"/>
+<rect x="9.6" y="2.6" width="4.8" height="2.8" rx=".8"/>
+<path d="M12 14.6s-1.5 1.7-1.5 2.7a1.5 1.5 0 0 0 3 0c0-1-1.5-2.7-1.5-2.7Z"/>
+`, ['.fill', 'ic-fill', 0.8, '12px 21.2px', 0])
+
+icon('sugar', `
+<rect x="3.6" y="12.6" width="7.6" height="7.6" rx="1.6"/>
+<rect x="12.8" y="12.6" width="7.6" height="7.6" rx="1.6"/>
+<rect class="ic-af top" x="8.2" y="3.8" width="7.6" height="7.6" rx="1.6" transform="rotate(10 12 7.6)"/>
+<path class="ic-a tw" d="M19 3l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6Z"/>
+`, ['.top', 'ic-hop', 0.6, null, 0], ['.tw', 'ic-glint', 0.7, '19px 5.2px', 0.15])
+
+icon('coffeepack', `
+<path d="M6.4 2.8h11.2l-.6 2.2.6 2.2v9.6l-.6 2.2.6 2.2H6.4l.6-2.2-.6-2.2V7.2l.6-2.2Z"/>
+<path d="M6.8 6h10.4M6.8 18h10.4"/>
+<g class="bean"><ellipse class="ic-af" cx="12" cy="12" rx="2.5" ry="3.4" transform="rotate(28 12 12)"/><path d="M10.9 9.6c1.4 1.2.6 3.6 2.2 4.8"/></g>
+`, ['', 'ic-swing', 0.8, '12px 3px', 0])
+
+icon('noodlepack', `
+<path d="M2.8 6.4h18.4v11.2H2.8ZM5.4 6.4v11.2M18.6 6.4v11.2"/>
+<rect class="ic-a" x="7.6" y="9" width="8.8" height="6" rx="1.4"/>
+<path class="wv" d="M8.8 11c.7-.8 1.4.8 2.1 0s1.4.8 2.1 0 1.4.8 2.1 0M8.8 13.2c.7-.8 1.4.8 2.1 0s1.4.8 2.1 0 1.4.8 2.1 0"/>
+`, ['', 'ic-bounce', 0.6, '12px 18px', 0])
+
+icon('chips', `
+<path d="M5.6 3.4h12.8l-1.2 3c1.4 3.6 1.4 7.6 0 11.2l1.2 3H5.6l1.2-3c-1.4-3.6-1.4-7.6 0-11.2Z"/>
+<path d="M6.8 6.4h10.4M6.8 17.6h10.4"/>
+<path class="ic-af chip" d="M12 9.2l3 5.6c-1.8 1-4.2 1-6 0Z"/>
+`, ['', 'ic-buzz', 0.6, '12px 12px', 0])
+
+icon('softdrink', `
+<rect class="ic-a" x="9.4" y="15.4" width="5.2" height="3.2" rx=".6"/>
+<path d="M10.4 2.8h3.2v3.4c0 1.4 2 2.2 2 4.6 0 1.4-.8 2.2-.8 3.4s.8 2 .8 3.4v1.8a1.6 1.6 0 0 1-1.6 1.6H10a1.6 1.6 0 0 1-1.6-1.6v-1.8c0-1.4.8-2.2.8-3.4s-.8-2-.8-3.4c0-2.4 2-3.2 2-4.6Z"/>
+<circle class="ic-a b1" cx="18.2" cy="8.6" r="1.1"/><circle class="ic-a b2" cx="19.6" cy="4.8" r=".9"/><circle class="ic-a b3" cx="5.4" cy="6.4" r="1"/>
+`, ['.b1', 'ic-hop', 0.55, null, 0], ['.b2', 'ic-hop', 0.55, null, 0.1], ['.b3', 'ic-hop', 0.55, null, 0.2])
+
+icon('waterjug', `
+<path class="ic-a slosh" d="M6.4 13.4c1.3-.9 2.6.9 3.9 0s2.6-.9 3.9 0 2.6.9 3.4 0v5.6a1.6 1.6 0 0 1-1.6 1.6H8a1.6 1.6 0 0 1-1.6-1.6Z"/>
+<path d="M10 7.6V5.4h4v2.2c3 .4 5 2.2 5 4.8v6.6a2.2 2.2 0 0 1-2.2 2.2H7.2A2.2 2.2 0 0 1 5 19V12.4c0-2.6 2-4.4 5-4.8Z"/>
+<rect x="9.2" y="2.6" width="5.6" height="2.8" rx=".8"/>
+`, ['.slosh', 'ic-sway', 0.8, '12px 17px', 0])
+
+icon('ice', `
+<rect class="c1" x="3.4" y="10.4" width="9.4" height="9.4" rx="2.2" transform="rotate(-10 8.1 15.1)"/>
+<rect class="ic-af c2" x="11.6" y="6.2" width="8.6" height="8.6" rx="2.2" transform="rotate(12 15.9 10.5)"/>
+<path d="M6.2 14.6c.1-.8.6-1.3 1.4-1.5"/>
+<path class="ic-a tw" d="M6 2.6l.6 1.6 1.6.6-1.6.6L6 7l-.6-1.6-1.6-.6 1.6-.6Z"/>
+`, ['.c1', 'ic-hop', 0.6, null, 0.1], ['.c2', 'ic-hop', 0.6, null, 0], ['.tw', 'ic-glint', 0.7, '6px 4.8px', 0.15])
+
+icon('condiments', `
+<path class="ic-a" d="M4.8 14.4h5v3.6h-5Z"/>
+<path d="M4.8 20.8V11.6c0-1.4 1.2-2.2 1.2-3.6V5.4h2.6V8c0 1.4 1.2 2.2 1.2 3.6v9.2ZM6 3.4h2.6"/>
+<g class="sq"><path class="ic-af" d="M14.2 9.2 16.2 3.4l2 5.8Z"/><path d="M12.6 20.8V10.6a1.4 1.4 0 0 1 1.4-1.4h4.4a1.4 1.4 0 0 1 1.4 1.4v10.2Z"/></g>
+`, ['.sq', 'ic-swing', 0.8, '16.2px 20.8px', 0])
+
+icon('veggies', `
+<path class="ic-af" d="M16.2 7.8c-2-2-5-1.6-6.8.6L3.4 20.6l12.2-6c2.2-1.8 2.6-4.8.6-6.8Z"/>
+<path d="M9.2 12.4l1.6 1.4M7.2 15.8l1.6 1.4M12.2 10.8l1 .9"/>
+<g class="lv"><path d="M16.2 7.8c.4-2 1.6-3.4 3.2-4.2M16.2 7.8c1.6-.6 3.2-.4 4.4.6M16.2 7.8c-.4-1.8-.2-3.4.8-4.8"/></g>
+`, ['.lv', 'ic-sway', 0.8, '16.2px 7.8px', 0], ['', 'ic-bounce', 0.6, '12px 20px', 0])
+
+icon('meat', `
+<g class="mt"><path d="M7.4 16.6 4.8 19.2M16.6 7.4l2.6-2.6"/>
+<circle cx="3.8" cy="18.4" r="1.3"/><circle cx="5.6" cy="20.2" r="1.3"/><circle cx="18.4" cy="3.8" r="1.3"/><circle cx="20.2" cy="5.6" r="1.3"/>
+<ellipse class="ic-af" cx="12" cy="12" rx="7" ry="5" transform="rotate(-45 12 12)"/>
+<path d="M9.6 11.2c.6-1 1.4-1.8 2.4-2.4"/></g>
+`, ['.mt', 'ic-swing', 0.8, '12px 12px', 0])
+
+icon('frozen', `
+<rect x="3.6" y="3.4" width="16.8" height="17.2" rx="2.4"/>
+<path d="M3.6 7.2h16.8"/>
+<g class="flake"><path class="ic-s" d="M12 9.8v8.4M8.4 11.9l7.2 4.2M8.4 16.1l7.2-4.2M10.6 9.8 12 11l1.4-1.2M10.6 18.2 12 17l1.4 1.2"/></g>
+`, ['.flake', 'ic-spin360', 0.9, '12px 14px', 0])
+
+icon('eggtray', `
+<path class="ic-af e1" d="M4.4 12.6a2.6 3.6 0 0 1 5.2 0Z"/>
+<path class="ic-af e2" d="M9.4 12.6a2.6 3.6 0 0 1 5.2 0Z"/>
+<path class="ic-af e3" d="M14.4 12.6a2.6 3.6 0 0 1 5.2 0Z"/>
+<path d="M2.8 12.6h18.4l-1.6 6.6a1.4 1.4 0 0 1-1.4 1.2H5.8a1.4 1.4 0 0 1-1.4-1.2ZM7 15.6c1.6 1.2 3.4 1.2 5 0 1.6 1.2 3.4 1.2 5 0"/>
+`, ['.e1', 'ic-hop', 0.55, null, 0], ['.e2', 'ic-hop', 0.55, null, 0.1], ['.e3', 'ic-hop', 0.55, null, 0.2])
+
+icon('formula', `
+<path class="ic-a" d="M3.8 13.8c0 1.1 2.4 2 5.4 2s5.4-.9 5.4-2v3c0 1.1-2.4 2-5.4 2s-5.4-.9-5.4-2Z"/>
+<ellipse cx="9.2" cy="10.6" rx="5.4" ry="2"/>
+<path d="M3.8 10.6v8.2c0 1.1 2.4 2 5.4 2s5.4-.9 5.4-2v-8.2"/>
+<g class="scoop"><path class="ic-af" d="M13.6 4.4h5.4l-.5 3a1.6 1.6 0 0 1-1.6 1.4h-1.2a1.6 1.6 0 0 1-1.6-1.4Z"/><path d="M19 5.2l2.2-2.2"/></g>
+`, ['.scoop', 'ic-swing', 0.8, '16.4px 6.4px', 0])
+
+icon('diaper', `
+<path d="M3.4 6.2h17.2v3.4c0 1.6-1.2 2.8-2.8 2.8-.8 3.8-3 6.4-5.8 6.4s-5-2.6-5.8-6.4c-1.6 0-2.8-1.2-2.8-2.8ZM3.4 9h17.2"/>
+<path class="ic-a hrt" d="M12 16.2s-2.2-1.3-2.2-2.8a1.1 1.1 0 0 1 2.2-.4 1.1 1.1 0 0 1 2.2.4c0 1.5-2.2 2.8-2.2 2.8Z"/>
+`, ['.hrt', 'ic-beat', 0.9, '12px 14.4px', 0], ['', 'ic-bounce', 0.6, '12px 19px', 0])
+
+icon('petfood', `
+<path class="ic-a" d="M5.6 14c.6-2.4 3.4-4 6.4-4s5.8 1.6 6.4 4Z"/>
+<path d="M3.4 14h17.2l-1.6 5.4a1.6 1.6 0 0 1-1.6 1.2H6.6A1.6 1.6 0 0 1 5 19.4Z"/>
+<g class="bone"><path d="M9.6 5.2h4.8"/><circle cx="8.6" cy="4.4" r="1"/><circle cx="8.6" cy="6" r="1"/><circle cx="15.4" cy="4.4" r="1"/><circle cx="15.4" cy="6" r="1"/></g>
+`, ['.bone', 'ic-hop', 0.6, null, 0])
+
+// ---------- shopping & care ----------
+icon('shampoo', `
+<rect class="ic-a" x="9" y="13" width="6" height="4.6" rx="1"/>
+<rect x="6.8" y="9.4" width="10.4" height="11.8" rx="2.6"/>
+<g class="pump"><path d="M10.4 9.4V6.6h3.2v2.8M9.4 6.6h5.2M12 6.6V3.4h3.6v1.6"/></g>
+<circle class="ic-s bub" cx="5.4" cy="5.4" r="1.4"/>
+`, ['.pump', 'ic-hop', 0.5, null, 0], ['.bub', 'ic-glint', 0.7, '5.4px 5.4px', 0.15])
+
+icon('soap', `
+<rect class="ic-af" x="3.2" y="11.6" width="13.6" height="8.4" rx="3"/>
+<path d="M6.4 14.6h4"/>
+<circle class="b1" cx="17.4" cy="7.4" r="2.6"/><circle class="b2" cx="12.4" cy="5.4" r="1.4"/><circle class="b3" cx="20.2" cy="12.8" r="1.1"/>
+`, ['.b1', 'ic-hop', 0.6, null, 0], ['.b2', 'ic-hop', 0.6, null, 0.1], ['.b3', 'ic-hop', 0.6, null, 0.2])
+
+icon('toothpaste', `
+<path class="ic-af paste" d="M13.4 9.8c0-1.6 1.6-2 2.8-1.6 0-1.6 2-2.2 3-1 1.2 1 .6 2.8-.4 3.4h-4.6a.8.8 0 0 1-.8-.8Z"/>
+<path class="ic-a" d="M8 12.6h4.4v4.2H8Z"/>
+<path d="M3 11h11.2l3.2 2v3l-3.2 2H3ZM5.2 11v7"/>
+<rect x="17.4" y="12.6" width="3.4" height="3.8" rx=".8"/>
+`, ['.paste', 'ic-pop', 0.6, '16.4px 10.6px', 0])
+
+icon('tissue', `
+<path class="ic-af sheet" d="M8.8 11.2c-.6-2.6.4-5 2.2-6.8 1 1.6 2.8 1.6 3.6.4.8 2.4.4 4.4-.6 6.4Z"/>
+<rect x="3.4" y="11.2" width="17.2" height="9.4" rx="1.8"/>
+<path d="M7.6 11.2h8.8M6.4 15.6h11.2"/>
+`, ['.sheet', 'ic-sway', 0.8, '12px 11.2px', 0])
+
+icon('lotion', `
+<path d="M6.6 3h10.8l-1.8 13.2H8.4ZM6.8 5.2h10.4"/>
+<rect x="8.2" y="16.2" width="7.6" height="4.8" rx="1.2"/>
+<path class="ic-af drop" d="M12 7.8s-2 2.2-2 3.6a2 2 0 0 0 4 0c0-1.4-2-3.6-2-3.6Z"/>
+`, ['.drop', 'ic-drip', 0.8, '12px 13.4px', 0])
+
+icon('towel', `
+<path d="M2.8 4.6h18.4"/>
+<g class="tw"><path d="M6.2 4.6v14.8h11.6V4.6M8 19.4v1.6M10.6 19.4v1.6M13.4 19.4v1.6M16 19.4v1.6"/><path class="ic-a" d="M6.2 11.4h11.6v2.4H6.2Z"/><path d="M6.2 4.6h11.6v10.6a1.2 1.2 0 0 1-1.2 1.2H7.4a1.2 1.2 0 0 1-1.2-1.2Z"/></g>
+`, ['.tw', 'ic-wave', 0.8, '12px 4.6px', 0])
+
+icon('hanger', `
+<path d="M12 8.4V7.2a2.2 2.2 0 1 0-2.2-2.2M12 8.4 3 15.4a1 1 0 0 0 .6 1.8h16.8a1 1 0 0 0 .6-1.8Z"/>
+<path class="ic-af tg" d="M14.4 17.2v2.4l1.4 1.4 1.4-1.4v-2.4Z"/>
+`, ['', 'ic-swing', 0.9, '12px 3px', 0])
+
+// ---------- home & bills ----------
+icon('detergent', `
+<rect class="ic-a" x="7" y="13.2" width="6.2" height="5.4" rx="1"/>
+<path d="M5 8.6a1.4 1.4 0 0 1 1.4-1.4h3.4V4.4h3.6v2.8h2a3.6 3.6 0 0 1 3.6 3.6v8.8a1.6 1.6 0 0 1-1.6 1.6H6.6A1.6 1.6 0 0 1 5 19.6Z"/>
+<rect x="14.4" y="9.6" width="2.2" height="4.2" rx="1.1"/>
+<circle class="ic-s bub" cx="5.6" cy="3.8" r="1.3"/>
+`, ['', 'ic-bounce', 0.6, '12px 21px', 0], ['.bub', 'ic-glint', 0.7, '5.6px 3.8px', 0.1])
+
+icon('spray', `
+<path d="M7 11.6h7.2v8.2a1.4 1.4 0 0 1-1.4 1.4H8.4A1.4 1.4 0 0 1 7 19.8ZM8.4 11.6V9.2h4.4v2.4"/>
+<g class="trig"><path d="M7.4 9.2V6.4c0-1 .8-1.8 1.8-1.8h5.2l1.4 1.6h-2.6v3M12.8 7.4l.9 2.8"/></g>
+<circle class="ic-a m1" cx="18.4" cy="3.8" r="1"/><circle class="ic-a m2" cx="20.4" cy="6.2" r="1"/><circle class="ic-a m3" cx="18.4" cy="8.6" r="1"/>
+`, ['.m1', 'ic-burst', 0.5, null, 0], ['.m2', 'ic-burst', 0.5, null, 0.08], ['.m3', 'ic-burst', 0.5, null, 0.16])
+
+icon('broom', `
+<g class="br"><path d="M20.4 3 12.2 11.2"/>
+<path class="ic-af" d="M10.6 9.6l3.8 3.8-1.2 1.4c-1.6 2-4 3.8-6.8 5.4L3.2 17c1.6-2.8 3.4-5.2 5.4-6.8Z"/>
+<path d="M7.6 16.2 5.8 18M10 17.4l-1.6 1.6"/></g>
+`, ['.br', 'ic-swing', 0.8, '20.4px 3px', 0])
+
+icon('trashbag', `
+<path d="M9.4 8C5.8 9.6 4 13 4.4 16.4c.4 2.8 2.6 4.4 7.6 4.4s7.2-1.6 7.6-4.4C20 13 18.2 9.6 14.6 8Z"/>
+<path d="M10.8 6.2 8 4.4M13.2 6.2 16 4.4"/>
+<circle class="ic-af tie" cx="12" cy="6.6" r="1.6"/>
+<path d="M9 12.6c-.6 1.6-.8 3.2-.6 4.8"/>
+`, ['.tie', 'ic-pop', 0.5, '12px 8px', 0], ['', 'ic-bounce', 0.6, '12px 21px', 0])
+
+icon('bucket', `
+<path class="ic-a" d="M5.4 12.6h13.2l-.4 2.8H5.8Z"/>
+<path d="M4.6 9.4h14.8l-1.6 10.4a1.6 1.6 0 0 1-1.6 1.4H7.8a1.6 1.6 0 0 1-1.6-1.4ZM3.6 9.4h16.8"/>
+<path class="hd" d="M5.6 9.4C5.6 5.4 8.4 3.2 12 3.2s6.4 2.2 6.4 6.2"/>
+`, ['.hd', 'ic-swing', 0.8, '12px 9.4px', 0])
+
+icon('faucet', `
+<path class="ic-af hd" d="M5.6 5.2h6.4a.9.9 0 0 1 0 1.8H5.6a.9.9 0 0 1 0-1.8Z"/>
+<path d="M8.8 7v3.4M2.8 10.4h9.4a4.8 4.8 0 0 1 4.8 4.8v.6h-3.6v-.6a1.2 1.2 0 0 0-1.2-1.2H2.8"/>
+<path class="ic-a drop" d="M15.2 17.8s-1.5 1.7-1.5 2.6a1.5 1.5 0 0 0 3 0c0-.9-1.5-2.6-1.5-2.6Z"/>
+`, ['.drop', 'ic-drip', 0.8, '15.2px 21.8px', 0], ['.hd', 'ic-spin', 0.8, '8.8px 6.1px', 0])
+
+icon('aircon', `
+<rect x="2.8" y="4.4" width="18.4" height="8.8" rx="2"/>
+<path d="M5.6 10.4h12.8"/>
+<circle class="ic-a" cx="17.4" cy="7.4" r="1"/>
+<path class="a1" d="M7.6 15.8c-.7 1 .7 1.8 0 3"/><path class="a2" d="M12 15.8c-.7 1 .7 1.8 0 3"/><path class="a3" d="M16.4 15.8c-.7 1 .7 1.8 0 3"/>
+`, ['.a1', 'ic-glow', 0.6, null, 0], ['.a2', 'ic-glow', 0.6, null, 0.1], ['.a3', 'ic-glow', 0.6, null, 0.2])
+
+icon('lpg', `
+<path class="ic-a" d="M5.4 12.2h13.2v3.2H5.4Z"/>
+<path d="M5.4 11.4a4.4 4.4 0 0 1 4.4-4.4h4.4a4.4 4.4 0 0 1 4.4 4.4v6.2a2 2 0 0 1-2 2H7.4a2 2 0 0 1-2-2ZM7.4 19.6v1.6h9.2v-1.6M8.6 7V4.2a1.2 1.2 0 0 1 1.2-1.2h4.4a1.2 1.2 0 0 1 1.2 1.2V7M10.6 5h2.8"/>
+`, ['', 'ic-bounce', 0.6, '12px 21px', 0])
+
+icon('ricecooker', `
+<path class="steam" d="M17 5c-.7-.7.6-1.4-.1-2.4"/>
+<g class="lid"><path d="M4.4 10.8c0-2.8 3.4-4.6 7.6-4.6s7.6 1.8 7.6 4.6ZM10.8 6.2V5h2.4v1.2"/></g>
+<path d="M4.4 10.8h15.2v6.6a3.2 3.2 0 0 1-3.2 3.2H7.6a3.2 3.2 0 0 1-3.2-3.2Z"/>
+<rect class="ic-a" x="9.8" y="13.6" width="4.4" height="2.6" rx="1.3"/>
+`, ['.lid', 'ic-hop', 0.5, null, 0], ['.steam', 'ic-steam', 0.9, null, 0.1])
+
+icon('battery', `
+<rect class="ic-a lvl" x="5" y="9.6" width="8.4" height="4.8" rx=".8"/>
+<rect x="2.8" y="7.4" width="16" height="9.2" rx="2"/>
+<path d="M21.2 10.4v3.2"/>
+`, ['.lvl', 'ic-glow', 0.7, null, 0])
+
+icon('charger', `
+<rect x="6" y="6" width="9.2" height="12" rx="2"/>
+<path d="M3 9.6h3M3 14.4h3M15.2 12h2.2c1.6 0 2.6 1 2.6 2.6v6"/>
+<path class="ic-a zap" d="M11.4 7.8 8.8 12.4h2.4l-.8 3.8 2.8-4.8h-2.4Z"/>
+`, ['.zap', 'ic-flicker', 0.7, '10.6px 12px', 0])
+
+icon('simcard', `
+<path d="M6.4 3h8.4l3.8 3.8v12.6a1.6 1.6 0 0 1-1.6 1.6H6.4a1.6 1.6 0 0 1-1.6-1.6V4.6A1.6 1.6 0 0 1 6.4 3Z"/>
+<rect class="ic-af chip" x="7.8" y="10.4" width="7.8" height="7" rx="1.2"/>
+<path d="M7.8 13.9h7.8M10.4 10.4v7M13 10.4v7"/>
+`, ['', 'ic-hop', 0.6, '12px 21px', 0], ['.chip', 'ic-glow', 0.8, null, 0.1])
+
+// ---------- health & family ----------
+icon('vitamins', `
+<rect class="ic-a" x="6.4" y="11.4" width="11.2" height="5.4"/>
+<rect x="7.4" y="2.8" width="9.2" height="3.6" rx="1"/>
+<path d="M8.4 6.4h7.2a2 2 0 0 1 2 2v10.6a2 2 0 0 1-2 2H8.4a2 2 0 0 1-2-2V8.4a2 2 0 0 1 2-2ZM6.4 11.4h11.2M6.4 16.8h11.2"/>
+<path class="ic-a tw" d="M20 8.6l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6Z"/>
+`, ['.tw', 'ic-glint', 0.7, '20px 10.8px', 0], ['', 'ic-bounce', 0.6, '12px 21px', 0])
+
+icon('syrup', `
+<path class="ic-a" d="M4.4 13.2h7.6v4H4.4Z"/>
+<path d="M6.6 7.4V5.4h3.2v2c1.6.6 2.4 1.6 2.4 3.2v8.6a1.6 1.6 0 0 1-1.6 1.6H5.8a1.6 1.6 0 0 1-1.6-1.6v-8.6c0-1.6.8-2.6 2.4-3.2Z"/>
+<rect x="6" y="2.6" width="4.4" height="2.8" rx=".8"/>
+<g class="spoon"><path d="M20.6 6 16.8 13.6"/><ellipse class="ic-af" cx="15.8" cy="16.8" rx="2" ry="3" transform="rotate(26 15.8 16.8)"/></g>
+`, ['.spoon', 'ic-sway', 0.8, '20.6px 6px', 0])
+
+icon('firstaid', `
+<g class="bd" transform="rotate(-45 12 12)"><rect class="ic-a" x="9" y="8.4" width="6" height="7.2"/><rect x="2.4" y="8.4" width="19.2" height="7.2" rx="3.6"/><path d="M9 8.4v7.2M15 8.4v7.2M11 10.8h.01M13 10.8h.01M11 13.2h.01M13 13.2h.01"/></g>
+`, ['', 'ic-swing', 0.8, '12px 12px', 0])
+
+icon('glasses', `
+<circle class="ic-a" cx="6.8" cy="13.6" r="3.6" opacity=".5"/><circle class="ic-a" cx="17.2" cy="13.6" r="3.6" opacity=".5"/>
+<circle cx="6.8" cy="13.6" r="3.6"/><circle cx="17.2" cy="13.6" r="3.6"/>
+<path d="M10.4 13.2a2.2 2.2 0 0 1 3.2 0M3.2 13.4l1-5.6 2-.6M20.8 13.4l-1-5.6-2-.6"/>
+<path class="gl" d="M5 12.6a2 2 0 0 1 1.2-1.2"/>
+`, ['', 'ic-bounce', 0.6, '12px 18px', 0], ['.gl', 'ic-glint', 0.7, '5.6px 12px', 0.1])
+
+icon('doctor', `
+<path d="M4.2 3.2h1.6M10.6 3.2h1.6M5 3.2v5a3.2 3.2 0 0 0 6.4 0v-5M8.2 11.4v3.4a4.2 4.2 0 0 0 8.4 0v-1.6"/>
+<circle class="ic-af cp" cx="16.6" cy="11" r="2.2"/>
+`, ['.cp', 'ic-beat', 0.9, '16.6px 11px', 0])
+
+icon('notebook', `
+<rect class="ic-a" x="9.6" y="6.2" width="6.8" height="3.6" rx=".8"/>
+<rect x="5.6" y="2.8" width="14" height="18.4" rx="1.8"/>
+<path d="M3.6 6.6h3.6M3.6 10.2h3.6M3.6 13.8h3.6M3.6 17.4h3.6M10 13.4h6M10 16.6h4"/>
+`, ['', 'ic-swing', 0.8, '12px 21px', 0])
+
+// ---------- getting around ----------
+icon('beepcard', `
+<g class="cd"><rect x="2.8" y="6.6" width="13.4" height="10.8" rx="1.8"/><rect class="ic-a" x="5" y="9" width="4" height="3.2" rx=".6"/><path d="M5.2 14.8h5"/></g>
+<path class="ic-s w1" d="M18.4 9.6a3.6 3.6 0 0 1 0 4.8"/><path class="ic-s w2" d="M20.6 7.6a6.6 6.6 0 0 1 0 8.8"/>
+`, ['.w1', 'ic-glow', 0.6, null, 0], ['.w2', 'ic-glow', 0.6, null, 0.12], ['.cd', 'ic-hop', 0.6, null, 0])
+
+icon('tricycle', `
+<rect class="ic-a" x="12.8" y="8.4" width="6" height="3.6" rx=".6"/>
+<path d="M10.8 16V7.6a1.4 1.4 0 0 1 1.4-1.4h7.2a1.4 1.4 0 0 1 1.4 1.4V16ZM10.4 6.2h11"/>
+<path d="M5.2 17.2 7.6 9.4h2M6.2 13.6h4.6M5.2 17.2h-1"/>
+<circle class="ic-af" cx="5.4" cy="17.4" r="2"/><circle class="ic-af" cx="15.8" cy="17.6" r="2"/>
+`, ['', 'ic-chug', 0.8, '12px 19px', 0])
+
+icon('parking', `
+<g class="sg"><rect class="ic-af" x="5.6" y="2.8" width="12.8" height="12" rx="2.4"/>
+<path d="M10.2 12.2V5.8h2.4a2 2 0 0 1 0 4h-2.4"/></g>
+<path d="M12 14.8v6.4M9.2 21.2h5.6"/>
+`, ['.sg', 'ic-sway', 0.8, '12px 14.8px', 0])
+
+icon('toll', `
+<rect x="2.8" y="9" width="5.6" height="12" rx="1"/>
+<path d="M2 9h7.2M4.4 12.4h2.4M10.6 21.2v-9.4"/>
+<g class="arm"><rect x="10" y="10" width="11.4" height="2.8" rx="1.4"/><path class="ic-a" d="M13.4 10h2.4v2.8h-2.4ZM18.2 10h2.2v2.8h-2.2Z"/></g>
+`, ['.arm', 'ic-turnkey', 0.8, '10.6px 11.4px', 0])
+
+// ---------- money ----------
+icon('padala', `
+<g class="bl"><rect x="2.6" y="7.6" width="12.4" height="8.8" rx="1.6"/><circle class="ic-af" cx="8.8" cy="12" r="2"/></g>
+<path class="ic-s ar" d="M16.6 12h4.8M18.8 9.4l2.6 2.6-2.6 2.6"/>
+`, ['', 'ic-slide', 0.8, '12px 12px', 0])
+
+icon('atm', `
+<rect class="ic-a" x="6.6" y="5.4" width="10.8" height="4" rx=".8"/>
+<rect x="4" y="3" width="16" height="11.4" rx="2"/>
+<path d="M7.4 12h9.2"/>
+<g class="bill"><path d="M8.8 14.4v5.6a1 1 0 0 0 1 1h4.4a1 1 0 0 0 1-1v-5.6"/><circle cx="12" cy="17.6" r="1.2"/></g>
+`, ['.bill', 'ic-fill', 0.8, '12px 14.4px', 0])
+
 // keyframes this set adds (gen-icons.py's are already in icons.css and are shared)
 const KEYFRAMES = `
 @keyframes ic-spin360 { 0% { transform: rotate(0); } 85% { transform: rotate(372deg); } 100% { transform: rotate(360deg); } }
@@ -600,13 +914,14 @@ const KEYFRAMES = `
 // ---------- the icon picker's groups: the original set and this one together ----------
 export const GROUPS = [
   ['Food & drink', ['food', 'rice', 'noodles', 'burger', 'chicken', 'pizza', 'bread', 'egg', 'fish', 'apple', 'cake', 'icecream', 'coffee', 'hotcoffee', 'icedcoffee', 'milktea', 'drink', 'basket', 'cart']],
-  ['Getting around', ['transport', 'jeep', 'bus', 'motor', 'bike', 'car', 'train', 'boat', 'plane', 'fuel', 'pin']],
-  ['Home & bills', ['home', 'bolt', 'water', 'wifi', 'flame', 'bulb', 'plug', 'phone', 'tv', 'key', 'sofa', 'laundry', 'fan', 'paid', 'date', 'repeat', 'tool']],
-  ['Shopping & care', ['bag', 'shirt', 'shoe', 'tag', 'box', 'beauty', 'scissors', 'gem', 'gift']],
-  ['Health & family', ['heart', 'health', 'pill', 'tooth', 'gym', 'people', 'family', 'baby', 'paw', 'school', 'book']],
+  ['Groceries & items', ['ricesack', 'milk', 'canned', 'oil', 'sugar', 'coffeepack', 'noodlepack', 'chips', 'softdrink', 'waterjug', 'ice', 'condiments', 'veggies', 'meat', 'frozen', 'eggtray', 'formula', 'diaper', 'petfood']],
+  ['Getting around', ['transport', 'jeep', 'bus', 'motor', 'bike', 'car', 'train', 'boat', 'plane', 'fuel', 'pin', 'beepcard', 'tricycle', 'parking', 'toll']],
+  ['Home & bills', ['home', 'bolt', 'water', 'wifi', 'flame', 'bulb', 'plug', 'phone', 'tv', 'key', 'sofa', 'laundry', 'fan', 'paid', 'date', 'repeat', 'tool', 'detergent', 'spray', 'broom', 'trashbag', 'bucket', 'faucet', 'aircon', 'lpg', 'ricecooker', 'battery', 'charger', 'simcard']],
+  ['Shopping & care', ['bag', 'shirt', 'shoe', 'tag', 'box', 'beauty', 'scissors', 'gem', 'gift', 'shampoo', 'soap', 'toothpaste', 'tissue', 'lotion', 'towel', 'hanger']],
+  ['Health & family', ['heart', 'health', 'pill', 'tooth', 'gym', 'people', 'family', 'baby', 'paw', 'vitamins', 'syrup', 'firstaid', 'glasses', 'doctor', 'school', 'notebook', 'book']],
   ['Fun', ['game', 'music', 'movie', 'ticket', 'snap', 'ball', 'party', 'balloon', 'beach', 'mountain', 'laptop']],
   ['Faith & giving', ['wheat', 'church', 'cross', 'bible', 'pray', 'dove', 'candle', 'hands', 'envelope', 'globe']],
-  ['Money', ['wallet', 'coins', 'cash', 'card', 'bank', 'piggy', 'jar', 'safe', 'growth', 'percent', 'calc', 'briefcase', 'shield', 'lock']],
+  ['Money', ['wallet', 'coins', 'cash', 'card', 'bank', 'piggy', 'jar', 'safe', 'growth', 'percent', 'calc', 'briefcase', 'shield', 'lock', 'padala', 'atm']],
   ['Moments', ['spark', 'sparkles', 'star', 'crown', 'trophy', 'target', 'rocket', 'sprout', 'plant', 'sun', 'moon', 'cloud', 'umbrella', 'rainbow', 'smile', 'thumbs', 'chat', 'megaphone', 'bell', 'clock', 'hourglass', 'flag', 'dot']],
 ]
 

@@ -14,11 +14,6 @@ describe('picture values', () => {
     expect(parsePicture('gallery:' + 'a'.repeat(36))).toBeNull()
     expect(parsePicture('iconrice')).toBeNull()
   })
-  it('is strict about the shape', () => {
-    expect(parsePicture('gallery:' + '-'.repeat(36))).toBeNull()
-    expect(parsePicture('gallery:' + 'a'.repeat(36))).toBeNull()
-    expect(parsePicture('iconrice')).toBeNull()
-  })
   it('formats back', () => {
     expect(formatPicture({ kind: 'brand', key: 'shell' })).toBe('brand:shell')
   })
@@ -63,6 +58,8 @@ describe('brands', () => {
     expect(brandFor('Lola’s Smart load')).toBeUndefined()
     expect(brandFor('Smart store')?.key).toBe('smart')
     expect(brandFor('Petron EDSA')?.key).toBe('petron')
+    expect(brandFor('bili dito sa bahay')).toBeUndefined()
+    expect(brandFor('DITO store')?.key).toBe('dito')
   })
   it('keeps tile text readable (contrast at least 3)', () => {
     const lum = (h: string) => {
@@ -83,9 +80,8 @@ describe('autoPicture', () => {
   it('gives places their brand and items an icon', () => {
     expect(autoPicture('place', 'Puregold Cubao')).toBe('brand:puregold')
     expect(autoPicture('place', 'Aling Nena')).toBeNull()
-    expect(autoPicture('item', 'Rice 5kg')).toBe('icon:rice')
+    expect(autoPicture('item', 'Rice 5kg')).toBe('icon:ricesack')
     expect(autoPicture('item', null)).toBeNull()
-    expect(autoPicture('entry', 'Jollibee')).toBe('icon:chicken')
     expect(autoPicture('entry', 'Jollibee')).toBe('icon:chicken')
   })
 })
