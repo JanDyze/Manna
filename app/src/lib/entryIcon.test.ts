@@ -61,6 +61,16 @@ const cases: [string, string][] = [
   ['Easytrip load', 'toll'],
   ['Palawan padala', 'padala'],
   ['ATM', 'atm'],
+  ['Palawan Express', 'padala'],
+  ['Air conditioner cleaning', 'aircon'],
+  ['Shampoo and conditioner', 'shampoo'],
+  // silog plates stay breakfast, not the packs their names start with
+  ['Tocino silog', 'egg'],
+  ['Longsilog', 'egg'],
+  ['Longganisa silog', 'egg'],
+  ['Corned beef silog', 'egg'],
+  ['Tapsilog', 'egg'],
+  ['Ice water', 'drink'],
 ]
 
 // what these mapped to before the new icons, and still must
@@ -100,6 +110,9 @@ describe('iconFromNote', () => {
     expect(iconFromNote('Toyota service')).toBeNull()
     expect(iconFromNote('Price 50')).toBeNull()
     expect(iconFromNote('Oil change')).not.toBe('oil')
+    expect(iconFromNote('Palawan trip')).not.toBe('padala')
+    expect(iconFromNote('Ice tea')).not.toBe('ice')
+    expect(iconFromNote('Iced tea')).not.toBe('ice')
   })
   it('only points to icons that exist', () => {
     for (const [, icon] of [...cases, ...unchanged]) expect(Boolean(ICON_MARKUP[icon] ?? MORE_MARKUP[icon]) || GLYPHS.includes(icon)).toBe(true)

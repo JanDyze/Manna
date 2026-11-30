@@ -29,7 +29,9 @@ const RULES: [RegExp, string][] = [
   [/coffee|\bkape\b|starbucks|\bcafe\b|café|tim hortons|\blatte\b/i, 'hotcoffee'],
   [/ice ?cream|sorbetes|halo-?halo|dairy queen/i, 'icecream'],
   // after ice cream, so "ice cream" isn't a bag of ice
-  [/\bice\b|\byelo\b/i, 'ice'],
+  [/\bice\b(?!\s*(tea|water))|\byelo\b/i, 'ice'],
+  // silog meals are breakfast plates, before the tocino, longganisa and corned beef packs
+  [/silog/i, 'egg'],
   // packs before the dishes they'd otherwise be: instant noodles, canned and frozen goods
   [/lucky me|instant noodles|pancit canton/i, 'noodlepack'],
   [/canned|sardines|corned|\bspam\b|\btuna\b/i, 'canned'],
@@ -62,9 +64,11 @@ const RULES: [RegExp, string][] = [
   [/\bbible\b/i, 'bible'],
   [/costume|halloween|party/i, 'party'],
   // household and care goods before the general beauty and appliance rules
+  // before shampoo, so an air conditioner isn't hair conditioner
+  [/aircon|\bair ?con(ditioner)?\b|ac repair/i, 'aircon'],
   [/diapers?|pampers|eq dry/i, 'diaper'],
   [/pet food|dog food|cat food|pedigree|whiskas/i, 'petfood'],
-  [/shampoo|conditioner/i, 'shampoo'],
+  [/shampoo|(?<!air ?)conditioner/i, 'shampoo'],
   [/\bsoap\b|sabon|safeguard/i, 'soap'],
   [/toothpaste|colgate|close ?up/i, 'toothpaste'],
   [/tissue|toilet paper/i, 'tissue'],
@@ -81,7 +85,6 @@ const RULES: [RegExp, string][] = [
   [/sim card|\bsim\b/i, 'simcard'],
   [/notebook|school supplies|ballpen/i, 'notebook'],
   [/\bfan\b/i, 'fan'],
-  [/aircon|\bair ?con\b|ac repair/i, 'aircon'],
   [/refrigerator|\bref\b|fridge|washing machine|appliance/i, 'plug'],
   [/\bchairs?\b|\btable\b|\bbed\b|sofa|furniture|cabinet/i, 'sofa'],
   [/deodorant|body wash|skincare|perfume/i, 'beauty'],
@@ -123,7 +126,7 @@ const RULES: [RegExp, string][] = [
   [/\brent\b|\bupa\b|landlord/i, 'key'],
 
   // ---- money moving and people
-  [/padala|remittance|palawan|cebuana|\blbc\b/i, 'padala'],
+  [/padala|remittance|palawan express|palawan pawnshop|palawan pera padala|cebuana|\blbc\b/i, 'padala'],
   [/send money|\bsent to\b/i, 'send'],
   [/\batm\b|withdraw/i, 'atm'],
   // before sponsorship, so the church's AC sponsorship isn't a child's
