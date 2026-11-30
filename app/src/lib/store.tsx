@@ -11,6 +11,7 @@ const EMPTY: Data = {
   categories: [],
   budgets: [],
   people: [],
+  places: [],
   debts: [],
   goals: [],
   goal_entries: [],
@@ -25,12 +26,14 @@ const MONEY = ['opening_balance', 'amount', 'principal', 'target', 'tithe_percen
 function clean<T>(row: T): T {
   const r = { ...(row as Record<string, unknown>) }
   for (const k of MONEY) if (k in r && r[k] != null) r[k] = Number(r[k])
+  if (Array.isArray(r.items)) r.items = (r.items as { amount: unknown }[]).map((i) => ({ ...i, amount: Number(i.amount) }))
   return r as T
 }
 
 const ORDER: Partial<Record<TableName, [string, boolean]>> = {
   accounts: ['sort', true],
   categories: ['sort', true],
+  places: ['name', true],
   transactions: ['occurred_on', false],
   recurring: ['next_due', true],
   goal_entries: ['occurred_on', false],
@@ -164,8 +167,9 @@ export function useLookups() {
       account: new Map(data.accounts.map((a) => [a.id, a])),
       category: new Map(data.categories.map((c) => [c.id, c])),
       person: new Map(data.people.map((p) => [p.id, p])),
+      place: new Map(data.places.map((p) => [p.id, p])),
       debt: new Map(data.debts.map((d) => [d.id, d])),
     }),
-    [data.accounts, data.categories, data.people, data.debts],
+    [data.accounts, data.categories, data.people, data.places, data.debts],
   )
 }

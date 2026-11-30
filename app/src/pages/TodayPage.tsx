@@ -5,7 +5,7 @@ import { useAuth, firstName } from '../lib/auth'
 import { balances, cardStatus, debtLeft, goalSaved, moneyPicture, monthPlan, monthTotals, peso, tithe, upcoming } from '../lib/money'
 import { daysBetween, dueLabel, endOfMonth, fmtDate, fromISODate, greeting, monthLabel, monthOf, shortDate, thisMonth, today } from '../lib/dates'
 import { demoHour, mock } from '../lib/mock'
-import { mood, verseOfTheDay } from '../lib/words'
+import { mood } from '../lib/words'
 import { paidMessage, payBill } from '../lib/actions'
 import { Scene } from '../components/Scene'
 import { Mascot } from '../components/Mascot'
@@ -73,7 +73,6 @@ export function TodayPage() {
     noteToday: data.notes.find((n) => !n.done_at && n.remind_on && n.remind_on <= t) ?? null,
     checkDue: checkDue(data, t),
   })
-  const verse = verseOfTheDay(t)
   const openNotes = sortNotes(data.notes.filter((n) => !n.done_at))
   const [noteOpen, setNoteOpen] = useState<Note | null>(null)
     const mannaShare = plan.total > 0 ? Math.max(0, plan.left) / plan.total : null
@@ -301,11 +300,6 @@ export function TodayPage() {
             <p className="glance-line"><span className="tiny muted">You owe</span><strong className="num bad">{peso(iOwe)}</strong></p>
           </Link>
         </div>
-
-        <figure className="verse" style={{ margin: '4px 0 0' }}>
-          <p>“{verse.text}”</p>
-          <cite>{verse.ref}</cite>
-        </figure>
       </div>
       {talk && <MascotChat onClose={() => setTalk(false)} />}
       {noteOpen && <NoteSheet note={noteOpen} onClose={() => setNoteOpen(null)} />}

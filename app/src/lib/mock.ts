@@ -1,6 +1,6 @@
 // Demo mode: open the app with ?mock (or ?mock=over, ?mock=new) to use made-up data that never
 // touches the database. ?hour=21 pretends it's that hour, to see the scene at dawn, day, dusk or night.
-import type { Account, BalanceCheck, Budget, Category, Debt, Goal, GoalEntry, Note, Person, Recurring, Tx } from './types'
+import type { Account, BalanceCheck, Budget, Category, Debt, Goal, GoalEntry, Note, Person, Place, Recurring, Tx } from './types'
 import type { Data } from './store'
 import { addDays, addMonths, endOfMonth, monthOf, shiftMonth, today } from './dates'
 
@@ -82,6 +82,7 @@ export function mockData(): Data {
     categories,
     budgets: [],
     people: [],
+    places: [],
     debts: [],
     goals: [],
     goal_entries: [],
@@ -113,7 +114,7 @@ export function mockData(): Data {
     category_id: category,
     debt_id: null,
     recurring_id: null,
-    note,
+    note: note || null,
     created_at: `${on}T0${n % 10}:00:00Z`,
     ...extra,
   })
@@ -122,7 +123,12 @@ export function mockData(): Data {
     { id: id('p'), name: 'Ate Joy', note: null },
     { id: id('p'), name: 'Marco', note: null },
     { id: id('p'), name: 'Kuya Paolo', note: null },
+    { id: id('p'), name: 'Mama', note: null },
+    { id: id('p'), name: 'Kuya Ben', note: null },
   ]
+  const who = (name: string) => people.find((p) => p.name === name)!.id
+  const places: Place[] = ['Jollibee', 'Puregold', 'SM Hypermarket', 'Siomai House', 'Grab', 'SM Cinema', 'Uniqlo', 'Meralco', 'Netflix', 'Work', 'Church'].map((name) => ({ id: id('pl'), name, note: null }))
+  const at = (name: string) => places.find((p) => p.name === name)!.id
   const debts: Debt[] = [
     { id: id('debt'), person_id: people[0].id, direction: 'owed_to_me', title: 'Tuition help', principal: 3000, started_on: d(-20), due_on: addDays(t, 27), note: null, closed_at: null },
     { id: id('debt'), person_id: people[1].id, direction: 'owed_to_me', title: 'Concert ticket', principal: 2500, started_on: d(-26), due_on: d(9), note: null, closed_at: null },
@@ -151,23 +157,44 @@ export function mockData(): Data {
   ]
 
   const transactions: Tx[] = [
-    tx('income', 19000, inMonth(1), bank, c('Salary', 'income'), 'Salary'),
-    tx('income', 19000, inMonth(15), bank, c('Salary', 'income'), 'Salary'),
-    tx('giving', 1900, inMonth(1), bank, c('Tithe', 'giving'), 'Tithe'),
-    tx('giving', 1900, inMonth(15), bank, c('Tithe', 'giving'), 'Tithe'),
-    tx('giving', 500, inMonth(9), wallet, c('Offering', 'giving'), 'Sunday offering'),
+    tx('income', 19000, inMonth(1), bank, c('Salary', 'income'), 'Salary', { place_id: at('Work') }),
+    tx('income', 19000, inMonth(15), bank, c('Salary', 'income'), 'Salary', { place_id: at('Work') }),
+    tx('income', 1500, inMonth(10), gcash, c('Side work', 'income'), 'Logo design', { person_id: who('Kuya Ben') }),
+    tx('giving', 1900, inMonth(1), bank, c('Tithe', 'giving'), 'Tithe', { place_id: at('Church') }),
+    tx('giving', 1900, inMonth(15), bank, c('Tithe', 'giving'), 'Tithe', { place_id: at('Church') }),
+    tx('giving', 500, inMonth(9), wallet, c('Offering', 'giving'), 'Sunday offering', { place_id: at('Church') }),
+    tx('giving', 600, inMonth(8), gcash, c('Helping others', 'giving'), 'For her son’s school project', { person_id: who('Ate Joy') }),
+    tx('expense', 2000, inMonth(3), gcash, c('Family'), 'Allowance', { person_id: who('Mama') }),
+    tx('expense', 1500, inMonth(13), gcash, c('Family'), 'Medicine', { person_id: who('Mama') }),
     tx('transfer', 3000, inMonth(2), bank, null, 'Load GCash', { to_account_id: gcash.id }),
     tx('expense', 8500, inMonth(2), bank, c('Rent'), 'Rent'),
-    tx('expense', 1380, inMonth(4), bank, c('Groceries'), 'SM Hypermarket'),
-    tx('expense', 1240, inMonth(11), gcash, c('Groceries'), 'Puregold'),
-    tx('expense', 245, d(0), wallet, c('Food'), 'Lunch with the team'),
-    tx('expense', 186, d(0), gcash, c('Transport'), 'Grab to the office'),
-    tx('expense', 165, d(-1), wallet, c('Food'), 'Siomai rice'),
-    tx('expense', 520, d(-2), gcash, c('Food'), 'Jollibee with family'),
-    tx('expense', 1850, inMonth(6), gcash, c('Bills'), 'Meralco', { recurring_id: recurring[1].id }),
-    tx('expense', 549, inMonth(7), bank, c('Subscriptions'), 'Netflix'),
-    tx('expense', 899, inMonth(8), gcash, c('Fun'), 'Movie night'),
-    tx('expense', over ? 3400 : 640, inMonth(10), gcash, c('Shopping'), over ? 'New shoes' : 'Shirt'),
+    tx('expense', 1380, inMonth(4), bank, c('Groceries'), '', {
+      place_id: at('SM Hypermarket'),
+      items: [
+        { name: 'Rice 5kg', amount: 320, category_id: null },
+        { name: 'Chicken', amount: 280, category_id: null },
+        { name: 'Vegetables', amount: 190, category_id: null },
+        { name: 'Shampoo and soap', amount: 240, category_id: c('Shopping') },
+        { name: 'Detergent', amount: 180, category_id: null },
+      ],
+    }),
+    tx('expense', 1240, inMonth(11), gcash, c('Groceries'), '', {
+      place_id: at('Puregold'),
+      items: [
+        { name: 'Eggs', amount: 230, category_id: null },
+        { name: 'Milk', amount: 410, category_id: null },
+        { name: 'Rice 5kg', amount: 360, category_id: null },
+        { name: 'Snacks', amount: 240, category_id: c('Food') },
+      ],
+    }),
+    tx('expense', 245, d(0), wallet, c('Food'), 'Lunch with the team', { place_id: at('Jollibee') }),
+    tx('expense', 186, d(0), gcash, c('Transport'), 'Grab to the office', { place_id: at('Grab') }),
+    tx('expense', 165, d(-1), wallet, c('Food'), 'Siomai rice', { place_id: at('Siomai House') }),
+    tx('expense', 520, d(-2), gcash, c('Food'), 'Jollibee with family', { place_id: at('Jollibee'), person_id: who('Mama') }),
+    tx('expense', 1850, inMonth(6), gcash, c('Bills'), 'Meralco', { recurring_id: recurring[1].id, place_id: at('Meralco') }),
+    tx('expense', 549, inMonth(7), bank, c('Subscriptions'), 'Netflix', { place_id: at('Netflix') }),
+    tx('expense', 899, inMonth(8), gcash, c('Fun'), 'Movie night', { place_id: at('SM Cinema') }),
+    tx('expense', over ? 3400 : 640, inMonth(10), gcash, c('Shopping'), over ? 'New shoes' : 'Shirt', { place_id: at('Uniqlo') }),
     tx('expense', 420, inMonth(12), wallet, c('Transport'), 'Jeep and tricycle, week'),
     tx('expense', 1100, inMonth(5), wallet, c('Food'), 'Groceries for lunch packs'),
     tx('debt_out', 3000, debts[0].started_on, bank, null, 'Tuition help', { debt_id: debts[0].id }),
@@ -194,5 +221,5 @@ export function mockData(): Data {
     { id: id('chk'), checked_on: endOfMonth(`${lastMonth}-01`), month: lastMonth, account_id: gcash.id, recorded: 3315, actual: 3315, adjustment_id: null, note: null },
     { id: id('chk'), checked_on: endOfMonth(`${lastMonth}-01`), month: lastMonth, account_id: bank.id, recorded: 18200, actual: 18200, adjustment_id: null, note: null },
   ]
-  return { ...empty, budgets, people, debts, goals, goal_entries, recurring, transactions, notes, balance_checks }
+  return { ...empty, budgets, people, places, debts, goals, goal_entries, recurring, transactions, notes, balance_checks }
 }

@@ -73,7 +73,7 @@ Open http://localhost:5181/?mock for sample data. Nothing is saved in this mode.
 Manna shares the OneDyze Supabase project with Might (and Kept), so it also shares Might's local stack.
 Its tables live in their own `manna` schema; logins are shared, so sign in with your Might account.
 
-- Migrations in `MigraineTracker/supabase/migrations/`: `20261117000000_manna_schema.sql`, `20261118000000_manna_onboarding.sql`, `20261118000100_manna_no_bank_default.sql`, `20261118000200_manna_notes.sql`, `20261118000300_manna_balance_checks.sql`, `20261118000400_manna_receipts.sql`, `20261118000500_manna_connector_keys.sql`, `20261120000000_manna_notifications.sql`
+- Migrations in `MigraineTracker/supabase/migrations/`: `20261117000000_manna_schema.sql`, `20261118000000_manna_onboarding.sql`, `20261118000100_manna_no_bank_default.sql`, `20261118000200_manna_notes.sql`, `20261118000300_manna_balance_checks.sql`, `20261118000400_manna_receipts.sql`, `20261118000500_manna_connector_keys.sql`, `20261120000000_manna_notifications.sql`, `20261130000000_manna_places_items.sql`
 - `MigraineTracker/supabase/config.toml` exposes `manna` and allows Manna's dev address (port 5181) for sign-in redirects
 - `app/.env.local` points at the same local API and key as Might
 
@@ -106,7 +106,8 @@ From `MigraineTracker`, `npx supabase db push` now sends Manna's migration too (
 | `budgets` | A monthly limit per expense category |
 | `recurring` | Bills and regular income, with the next due date |
 | `transactions` | Every movement of money: expense, income, giving, transfer, loan money out or in |
-| `people` | The people in your loans |
+| `people` | People: the ones in your loans, and who money goes to or comes from (with an optional photo) |
+| `places` | Stores and establishments money goes to or comes from (with an optional photo) |
 | `debts` | Each loan: who, which way, how much, due when |
 | `goals` | Savings goals |
 | `goal_entries` | Money put into or taken out of a goal |
@@ -241,6 +242,16 @@ The PWA works offline for opening the app, but saving needs a connection.
 ## Bank and e-wallet logos
 
 Accounts named after a bank or e-wallet (BDO, BPI, Metrobank, Landbank, UnionBank, Security Bank, PNB, RCBC, China Bank, GCash, Maya, GoTyme, SeaBank, CIMB, MariBank, Wise) show that brand's logo, and setup offers them as chips. The tiles live in `app/src/assets/banks/` (list in `app/src/lib/banks.ts`); `assets/banks/` keeps the originals, their sources and the script that makes the tiles. The logos are their owners' trademarks, used only to label your own accounts.
+
+## Who, where, and the breakdown
+
+On the Category step of an entry (spending, money in, giving), **Where did you spend it?** (or **Where from?**) and **For or with someone?** (or **Who sent it?**, **Given to**) take a place and a person. Type a name or tap one used before; a new name is added when the entry is saved. The round picture beside each box takes a photo of the store or person.
+
+On the Details step, **Break down this total** splits the amount into items, each with its own category ("Rice ₱320, Groceries; Shampoo ₱240, Shopping"). The items can add up to less than the total (the rest stays under the entry's category) but not more. Budgets and the plan count each item under its own category (`categoryShares` in `app/src/lib/money.ts`, mirrored in `manna-mcp/money.ts`).
+
+**Activity → Insights** ranks where you spend the most, who you spend on or send to, who you receive from, and the items you buy most, for this month, 3 months, this year or all time. Tap a person or place to see their totals and recent entries, rename them, or add a photo.
+
+Columns: `transactions.place_id`, `transactions.person_id`, `transactions.items` (jsonb), `people.photo_path`, and the `places` table. Photos go in the same private `manna-receipts` bucket as receipts (migration `20261130000000_manna_places_items.sql`).
 
 ## Receipt photos
 

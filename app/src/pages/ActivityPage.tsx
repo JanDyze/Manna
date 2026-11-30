@@ -15,6 +15,7 @@ import { HoldRow } from '../components/HoldRow'
 import { useSwipe } from '../lib/swipe'
 import { EntrySheet } from '../components/EntrySheet'
 import { useToast } from '../components/Toast'
+import { InsightsView } from './InsightsView'
 
 type FilterKey = 'all' | 'spent' | 'in' | 'given' | 'moves' | 'loans'
 const FILTERS: { key: FilterKey; label: string; dot: string; test: (t: Tx) => boolean }[] = [
@@ -50,6 +51,7 @@ export function ActivityPage() {
   const month = /^\d{4}-\d{2}$/.test(params.get('m') ?? '') ? params.get('m')! : thisMonth()
   const filter = (FILTERS.some((f) => f.key === params.get('f')) ? params.get('f') : 'all') as FilterKey
   const openId = params.get('e')
+  const insights = params.get('v') === 'insights'
   const setParam = (k: string, v: string | null, push = false) =>
     setParams(
       (p) => {
@@ -87,7 +89,10 @@ export function ActivityPage() {
         const cat = t.category_id ? look.category.get(t.category_id)?.name : ''
         const acc = look.account.get(t.account_id)?.name
         const who = t.debt_id ? look.person.get(look.debt.get(t.debt_id)?.person_id ?? '')?.name : ''
-        return `${t.note ?? ''} ${cat ?? ''} ${acc ?? ''} ${who ?? ''} ${t.amount}`.toLowerCase().includes(q)
+        const person = t.person_id ? look.person.get(t.person_id)?.name : ''
+        const place = t.place_id ? look.place.get(t.place_id)?.name : ''
+        const items = (t.items ?? []).map((i) => i.name).join(' ')
+        return `${t.note ?? ''} ${cat ?? ''} ${acc ?? ''} ${who ?? ''} ${person ?? ''} ${place ?? ''} ${items} ${t.amount}`.toLowerCase().includes(q)
       }),
     [data.transactions, month, q, look],
   )
@@ -200,6 +205,48 @@ export function ActivityPage() {
     )
   }
 
+  const views = (
+    <div className="seg act-views" role="group" aria-label="View">
+      <button type="button" aria-pressed={!insights} onClick={() => setParam('v', null)}>
+        Entries
+      </button>
+      <button type="button" aria-pressed={insights} onClick={() => (setPicked(new Set()), setParam('v', 'insights'))}>
+        Insights
+      </button>
+    </div>
+  )
+
+  if (insights) {
+    return (
+      <div className="act">
+        <header className="act-head">
+          <div className="act-top">
+            <div className="act-month">
+              <p className="eyebrow">Activity</p>
+              <h1 className="act-month-name">Insights</h1>
+            </div>
+          </div>
+          {views}
+        </header>
+        <div className="act-list" data-scroller>
+          <InsightsView
+            onOpenEntry={(id) =>
+              setParams(
+                (p) => {
+                  const n = new URLSearchParams(p)
+                  n.delete('v')
+                  n.set('e', id)
+                  return n
+                },
+                { replace: false },
+              )
+            }
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className={`act${picking ? ' is-picking' : ''}`} {...swipe}>
       <header className={`act-head${compact ? ' is-compact' : ''}`}>
@@ -219,7 +266,7 @@ export function ActivityPage() {
           <div className="act-top act-search">
             <span className="act-search-box">
               <Glyph name="search" size={18} />
-              <input type="search" placeholder="Notes, categories, people, amounts" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus aria-label="Search every month" />
+              <input type="search" placeholder="Notes, places, people, items, amounts" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus aria-label="Search every month" />
             </span>
             <button className="link" onClick={() => (setSearching(false), setQuery(''))}>
               Done
@@ -254,6 +301,8 @@ export function ActivityPage() {
             </div>
           </div>
         )}
+
+        {!picking && !searching && views}
 
         {q ? (
           <p className="act-found small muted">

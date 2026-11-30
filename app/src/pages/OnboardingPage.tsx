@@ -211,10 +211,6 @@ export function OnboardingPage({ again = false }: { again?: boolean }) {
                   : `Hi${name ? ` ${name}` : ''}! I’m KATY, your Keeper of All Thy Yield. I’ll help you look after everything God provides. Let’s set you up together. It only takes a minute, and I’ve already filled in the usual things for you.`
               }
             />
-            <blockquote className="onb-verse">
-              “Moreover it is required in stewards, that a man be found faithful.”
-              <cite>1 Corinthians 4:2</cite>
-            </blockquote>
           </>
         )}
 
@@ -399,10 +395,6 @@ export function OnboardingPage({ again = false }: { again?: boolean }) {
                 <span>%</span>
               </div>
             </div>
-            <blockquote className="onb-verse">
-              “Every man according as he purposeth in his heart, so let him give; not grudgingly, or of necessity: for God loveth a cheerful giver.”
-              <cite>2 Corinthians 9:7</cite>
-            </blockquote>
           </>
         )}
 

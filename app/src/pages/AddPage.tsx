@@ -15,6 +15,8 @@ import { PickPhoto, Thumb } from '../components/Photo'
 import { removePhoto, type Photo } from '../lib/photos'
 import { ask, keepPhoto } from '../lib/assistant'
 import { morph, morphing, settled } from '../lib/morph'
+import { ItemsEditor, PartyField } from '../components/Party'
+import { byUse, cleanItems, emptyParty, itemsSum, resolveParty, toDrafts, type ItemDraft, type PartyDraft } from '../lib/parties'
 
 const KINDS: { kind: TxKind; label: string }[] = [
   { kind: 'expense', label: 'Expense' },
@@ -57,8 +59,23 @@ export function AddPage() {
   const [keptPath, setKeptPath] = useState<string | null>(editing?.receipt_path ?? null)
   const [reading, setReading] = useState(false)
   const [heard, setHeard] = useState<string | null>(null)
+  // where the money went (or came from), who it went to (or came from), and the total broken down
+  const [place, setPlace] = useState<PartyDraft>(() => {
+    const p = editing?.place_id ? data.places.find((x) => x.id === editing.place_id) : undefined
+    return p ? { id: p.id, name: p.name, photo: null } : emptyParty
+  })
+  const [person, setPerson] = useState<PartyDraft>(() => {
+    const p = editing?.person_id ? data.people.find((x) => x.id === editing.person_id) : undefined
+    return p ? { id: p.id, name: p.name, photo: null } : emptyParty
+  })
+  const [items, setItems] = useState<ItemDraft[]>(() => toDrafts(editing?.items))
+  const [itemsOpen, setItemsOpen] = useState(() => (editing?.items?.length ?? 0) > 0)
 
   const isLoan = kind === 'debt_in' || kind === 'debt_out'
+  /** who/where and a breakdown make sense for spending, money in and giving */
+  const hasParties = kind === 'expense' || kind === 'income' || kind === 'giving'
+  const placeOptions = useMemo(() => byUse(data.places, data.transactions, 'place'), [data.places, data.transactions])
+  const personOptions = useMemo(() => byUse(data.people, data.transactions, 'person'), [data.people, data.transactions])
   const catKind = (kind === 'income' || kind === 'giving' ? kind : 'expense') as CategoryKind
   const cats = data.categories.filter((c) => c.kind === catKind && (!c.archived || c.id === categoryId)).sort((a, b) => a.sort - b.sort)
   const bal = useMemo(() => balances(data.accounts, data.transactions), [data.accounts, data.transactions])
@@ -86,7 +103,9 @@ export function AddPage() {
       if (!accountId) return 'Pick an account.'
       return !toAccountId || toAccountId === accountId ? 'Pick a different account to move the money to.' : null
     }
-    return kind !== 'transfer' && !accountId ? 'Pick an account.' : null
+    if (kind !== 'transfer' && !accountId) return 'Pick an account.'
+    if (hasParties && itemsOpen && value && itemsSum(cleanItems(items)) > value) return 'The items add up to more than the total.'
+    return null
   }
 
   /** Move to a step. Going forward, each step on the way must be filled in first. */
@@ -179,6 +198,19 @@ export function AddPage() {
     }
     setBusy(true)
     try {
+      // who, where and the breakdown: only sent when there's something to say, so older rows stay as they were
+      const kept = hasParties && itemsOpen ? cleanItems(items) : []
+      if (hasParties) {
+        const placeId = await resolveParty(store, 'place', place)
+        const personId = await resolveParty(store, 'person', person)
+        if (placeId || editing?.place_id) row.place_id = placeId
+        if (personId || editing?.person_id) row.person_id = personId
+        if (kept.length || editing?.items?.length) row.items = kept.length ? kept : null
+      } else if (kind === 'transfer' && editing) {
+        if (editing.place_id) row.place_id = null
+        if (editing.person_id) row.person_id = null
+        if (editing.items?.length) row.items = null
+      }
       row.receipt_path = receipt ? await keepPhoto(data.settings.user_id, receipt) : keptPath
       if (editing) {
         await store.update('transactions', editing.id, row)
@@ -251,6 +283,31 @@ export function AddPage() {
       </label>
       <input id="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === 'income' ? 'Salary, sideline, gift…' : kind === 'giving' ? 'Sunday tithe, missions…' : kind === 'transfer' ? 'Load GCash…' : 'Lunch, jeep fare…'} maxLength={120} />
     </div>
+  )
+
+  const placeField = (
+    <PartyField
+      kind="place"
+      id="place"
+      label={kind === 'income' ? 'Where from?' : kind === 'giving' ? 'Where?' : 'Where did you spend it?'}
+      placeholder={kind === 'income' ? 'Employer, client, shop…' : kind === 'giving' ? 'Church, charity…' : 'Store, restaurant, jeep…'}
+      value={place}
+      onChange={setPlace}
+      options={placeOptions}
+      onError={setError}
+    />
+  )
+  const personField = (
+    <PartyField
+      kind="person"
+      id="person"
+      label={kind === 'income' ? 'Who sent it?' : kind === 'giving' ? 'Given to' : 'For or with someone?'}
+      placeholder={kind === 'income' ? 'Name of who sent it' : 'Name'}
+      value={person}
+      onChange={setPerson}
+      options={personOptions}
+      onError={setError}
+    />
   )
 
   return (
@@ -343,6 +400,17 @@ export function AddPage() {
               <CategoryGrid categories={cats} value={categoryId} onChange={(c) => (setCategoryId(c), setError(null))} />
             </section>
             {hint}
+            {kind === 'income' ? (
+              <>
+                {personField}
+                {placeField}
+              </>
+            ) : (
+              <>
+                {placeField}
+                {personField}
+              </>
+            )}
             {noteField}
           </>
         )}
@@ -367,6 +435,28 @@ export function AddPage() {
               <section>
                 <p className="label" style={{ marginBottom: 8 }}>{kind === 'income' || kind === 'debt_in' ? 'Into' : 'From'}</p>
                 <AccountChips accounts={accounts} value={accountId} onChange={setAccountId} balances={bal} label="Account" />
+              </section>
+            )}
+
+            {hasParties && (
+              <section className="items-section">
+                {itemsOpen ? (
+                  <>
+                    <div className="card-head" style={{ marginBottom: 6 }}>
+                      <p className="label">Breakdown</p>
+                      {items.length === 0 && (
+                        <button type="button" className="link" onClick={() => setItemsOpen(false)}>
+                          Never mind
+                        </button>
+                      )}
+                    </div>
+                    <ItemsEditor items={items} onChange={(v) => (setItems(v), setError(null))} categories={cats} fallbackCategory={categoryId} total={value ?? 0} onUseSum={(s) => (setAmount(String(s)), setError(null))} />
+                  </>
+                ) : (
+                  <button type="button" className="btn soft block" onClick={() => (setItemsOpen(true), items.length === 0 && setItems([{ key: crypto.randomUUID(), name: '', amount: '', category_id: null }]))}>
+                    <Glyph name="list" size={18} /> Break down this total
+                  </button>
+                )}
               </section>
             )}
 

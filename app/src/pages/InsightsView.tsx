@@ -1,0 +1,276 @@
+import { useMemo, useRef, useState } from 'react'
+import { useStore, useLookups } from '../lib/store'
+import type { Tx } from '../lib/types'
+import { peso } from '../lib/money'
+import { fromISODate, shiftMonth, thisMonth } from '../lib/dates'
+import { entryTitle } from '../lib/entry'
+import { isIn, isOut, isSpend, partyList, partyStats, partyTable, topItems, type PartyKind, type PartyStat } from '../lib/parties'
+import { keepPhoto } from '../lib/assistant'
+import { removePhoto } from '../lib/photos'
+import { Glyph } from '../components/Glyph'
+import { PartyAvatar } from '../components/Party'
+import { PickPhoto } from '../components/Photo'
+import { TxAmount } from '../components/Bits'
+import { Sheet, type SheetHandle } from '../components/Sheet'
+import { useToast } from '../components/Toast'
+
+type Period = 'month' | '3m' | 'year' | 'all'
+const PERIODS: { key: Period; label: string }[] = [
+  { key: 'month', label: 'This month' },
+  { key: '3m', label: '3 months' },
+  { key: 'year', label: 'This year' },
+  { key: 'all', label: 'All time' },
+]
+
+const shortDay = (s: string) => fromISODate(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`)
+
+function inPeriod(t: Tx, p: Period) {
+  const m = thisMonth()
+  if (p === 'month') return t.occurred_on.slice(0, 7) === m
+  if (p === '3m') return t.occurred_on.slice(0, 7) >= shiftMonth(m, -2)
+  if (p === 'year') return t.occurred_on.slice(0, 4) === m.slice(0, 4)
+  return true
+}
+
+/**
+ * Insights: where the money goes most, who it goes to, and who it comes from. Built from the place and person
+ * on each entry, and from broken-down items.
+ */
+export function InsightsView({ onOpenEntry }: { onOpenEntry: (id: string) => void }) {
+  const { data } = useStore()
+  const [period, setPeriod] = useState<Period>('month')
+  const [open, setOpen] = useState<{ kind: PartyKind; id: string } | null>(null)
+
+  const txs = useMemo(() => data.transactions.filter((t) => inPeriod(t, period)), [data.transactions, period])
+  const places = useMemo(() => partyStats(txs, 'place', isSpend), [txs])
+  const sentTo = useMemo(() => partyStats(txs, 'person', isOut), [txs])
+  const gotFrom = useMemo(() => partyStats(txs, 'person', isIn), [txs])
+  const items = useMemo(() => topItems(txs).slice(0, 8), [txs])
+
+  const spent = txs.filter(isSpend)
+  const outTotal = spent.reduce((s, t) => s + t.amount, 0)
+  const tagged = spent.filter((t) => t.place_id).reduce((s, t) => s + t.amount, 0)
+
+  return (
+    <div className="insights">
+      <div className="chips scroll" role="group" aria-label="Period">
+        {PERIODS.map((p) => (
+          <button key={p.key} type="button" className="chip" aria-pressed={period === p.key} onClick={() => setPeriod(p.key)}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+
+      {outTotal > 0 && (
+        <p className="small muted insights-cover">
+          {tagged > 0 ? (
+            <>
+              <strong className="num" style={{ color: 'var(--ink)' }}>{Math.round((tagged / outTotal) * 100)}%</strong> of your spending has a place on it. Add where you spent when you record, and this fills in.
+            </>
+          ) : (
+            'When you add an entry, fill in “Where did you spend it?” and your top places show up here.'
+          )}
+        </p>
+      )}
+
+      <Ranking
+        title="Where you spend the most"
+        kind="place"
+        stats={places}
+        empty="No places yet for this period."
+        onOpen={(id) => setOpen({ kind: 'place', id })}
+      />
+      <Ranking
+        title="Spent on or sent to"
+        kind="person"
+        stats={sentTo}
+        empty="No one yet. Add a name under “For or with someone?” or “Given to”."
+        onOpen={(id) => setOpen({ kind: 'person', id })}
+      />
+      <Ranking
+        title="Received from"
+        kind="person"
+        stats={gotFrom}
+        tone="in"
+        empty="No one yet. Add “Who sent it?” on money that comes in."
+        onOpen={(id) => setOpen({ kind: 'person', id })}
+      />
+
+      {items.length > 0 && (
+        <section className="card">
+          <div className="card-head">
+            <h2 className="eyebrow" style={{ margin: 0 }}>What you buy most</h2>
+          </div>
+          <ul className="list">
+            {items.map((i) => (
+              <li key={i.name} className="item" style={{ minHeight: 48 }}>
+                <span className="grow">
+                  <span className="item-title">{i.name}</span>
+                  <span className="item-sub" style={{ display: 'block' }}>{times(i.count)}</span>
+                </span>
+                <span className="amount">{peso(i.total)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {open && <PartySheet kind={open.kind} id={open.id} onOpenEntry={onOpenEntry} onClose={() => setOpen(null)} />}
+    </div>
+  )
+}
+
+function Ranking({ title, kind, stats, empty, tone, onOpen }: { title: string; kind: PartyKind; stats: PartyStat[]; empty: string; tone?: 'in'; onOpen: (id: string) => void }) {
+  const look = useLookups()
+  const [all, setAll] = useState(false)
+  const map = kind === 'place' ? look.place : look.person
+  const shown = all ? stats : stats.slice(0, 5)
+  const top = stats[0]?.total ?? 0
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2 className="eyebrow" style={{ margin: 0 }}>{title}</h2>
+        {stats.length > 0 && <span className="small muted">{stats.length}</span>}
+      </div>
+      {stats.length === 0 ? (
+        <p className="small muted" style={{ margin: 0 }}>{empty}</p>
+      ) : (
+        <ul className="list">
+          {shown.map((s, n) => {
+            const p = map.get(s.id)
+            if (!p) return null
+            return (
+              <li key={s.id}>
+                <button type="button" className="item rank-row" onClick={() => onOpen(s.id)}>
+                  <span className="rank-n" aria-hidden="true">{n + 1}</span>
+                  <PartyAvatar kind={kind} name={p.name} path={p.photo_path} size={40} />
+                  <span className="grow">
+                    <span className="item-title">{p.name}</span>
+                    <span className="item-sub" style={{ display: 'block' }}>
+                      {times(s.count)} · last {shortDay(s.last)}
+                    </span>
+                    <span className={`rank-bar${tone === 'in' ? ' in' : ''}`} aria-hidden="true">
+                      <i style={{ width: `${top ? Math.max(4, (s.total / top) * 100) : 0}%` }} />
+                    </span>
+                  </span>
+                  <span className={`amount${tone === 'in' ? ' in' : ''}`}>{peso(s.total)}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {stats.length > 5 && (
+        <button type="button" className="link" style={{ marginTop: 6 }} onClick={() => setAll(!all)}>
+          {all ? 'Show top 5' : `Show all ${stats.length}`}
+        </button>
+      )}
+    </section>
+  )
+}
+
+/** One person or place: their photo, name, how much and how often, and their recent entries. */
+function PartySheet({ kind, id, onOpenEntry, onClose }: { kind: PartyKind; id: string; onOpenEntry: (id: string) => void; onClose: () => void }) {
+  const store = useStore()
+  const { data } = store
+  const look = useLookups()
+  const toast = useToast()
+  const sheet = useRef<SheetHandle>(null)
+  const p = partyList(data, kind).find((x) => x.id === id)
+  const [name, setName] = useState(p?.name ?? '')
+  const [busy, setBusy] = useState(false)
+  if (!p) return null
+
+  const key = kind === 'place' ? 'place_id' : 'person_id'
+  const mine = data.transactions.filter((t) => t[key] === id).sort((a, b) => (a.occurred_on < b.occurred_on ? 1 : -1))
+  const outs = mine.filter(isOut)
+  const ins = mine.filter(isIn)
+  const outSum = outs.reduce((s, t) => s + t.amount, 0)
+  const inSum = ins.reduce((s, t) => s + t.amount, 0)
+  const table = partyTable(kind)
+
+  async function photo(ph: Parameters<typeof keepPhoto>[1]) {
+    if (!p) return
+    setBusy(true)
+    try {
+      const path = await keepPhoto(data.settings.user_id, ph)
+      await store.update(table, p.id, { photo_path: path })
+      if (p.photo_path) void removePhoto(p.photo_path)
+      toast('Photo saved', 'happy')
+    } catch (e) {
+      toast((e as Error).message, 'worry')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function rename() {
+    const n = name.trim()
+    if (!p || !n || n === p.name) return
+    if (partyList(data, kind).some((x) => x.id !== p.id && x.name.trim().toLowerCase() === n.toLowerCase())) return toast(`There’s already a ${kind} called ${n}.`, 'worry')
+    setBusy(true)
+    try {
+      await store.update(table, p.id, { name: n })
+      toast('Renamed', 'nod')
+    } catch (e) {
+      toast((e as Error).message, 'worry')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet ref={sheet} label={p.name} className="party-sheet" focus="sheet" onClose={onClose}>
+      <div className="party-hero">
+        <PickPhoto className="party-hero-photo" label={p.photo_path ? 'Change the photo' : 'Add a photo'} onPick={photo} onError={(m) => toast(m, 'worry')}>
+          <PartyAvatar kind={kind} name={p.name} path={p.photo_path} size={96} />
+          <span className="party-cam big">
+            <Glyph name="camera" size={16} stroke={2.2} />
+          </span>
+        </PickPhoto>
+        <div className="party-name-row">
+          <input className="input party-name" value={name} aria-label="Name" maxLength={kind === 'place' ? 80 : 60} onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} disabled={busy} />
+        </div>
+        <p className="small muted">{kind === 'place' ? 'Place' : 'Person'} · tap the picture to {p.photo_path ? 'change' : 'add'} a photo</p>
+      </div>
+
+      <dl className="party-stats">
+        {outSum > 0 && (
+          <div>
+            <dt>{kind === 'place' ? 'Spent or given here' : 'Spent on or sent'}</dt>
+            <dd className="num">{peso(outSum)}</dd>
+            <dd className="tiny muted">{times(outs.length)} · about {peso(outSum / outs.length)} each</dd>
+          </div>
+        )}
+        {inSum > 0 && (
+          <div>
+            <dt>Received</dt>
+            <dd className="num good">{peso(inSum)}</dd>
+            <dd className="tiny muted">{times(ins.length)}</dd>
+          </div>
+        )}
+        {mine.length === 0 && <p className="small muted">No entries yet.</p>}
+      </dl>
+
+      {mine.length > 0 && (
+        <section>
+          <p className="label" style={{ margin: '4px 0 4px' }}>Recent</p>
+          <ul className="list">
+            {mine.slice(0, 12).map((t) => (
+              <li key={t.id}>
+                <button type="button" className="item" onClick={() => onOpenEntry(t.id)}>
+                  <span className="grow">
+                    <span className="item-title">{entryTitle(t, look)}</span>
+                    <span className="item-sub" style={{ display: 'block' }}>{shortDay(t.occurred_on)}</span>
+                  </span>
+                  <TxAmount tx={t} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </Sheet>
+  )
+}

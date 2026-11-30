@@ -11,6 +11,7 @@ import { Mascot, type MascotAction } from './Mascot'
 import { Thumb } from './Photo'
 import { AccountMark, TxAmount, txIcon, txTile } from './Bits'
 import { useToast } from './Toast'
+import { PartyAvatar } from './Party'
 import { Sheet, type SheetHandle } from './Sheet'
 
 const longDate = (s: string) => fromISODate(s).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
@@ -75,6 +76,10 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
   const to = t.to_account_id ? look.account.get(t.to_account_id) : undefined
   const debt = t.debt_id ? look.debt.get(t.debt_id) : undefined
   const person = debt ? look.person.get(debt.person_id) : undefined
+  const place = t.place_id ? look.place.get(t.place_id) : undefined
+  const who = t.person_id ? look.person.get(t.person_id) : undefined
+  const items = t.items ?? []
+  const itemized = Math.round(items.reduce((s, i) => s + i.amount, 0) * 100) / 100
   const bill = t.recurring_id ? data.recurring.find((r) => r.id === t.recurring_id) : undefined
   const history = t.affects_balance === false
   const note = insight(t, data, look)
@@ -130,6 +135,22 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
                   </dd>
                 </div>
               )}
+              {place && (
+                <div>
+                  <dt>{t.kind === 'income' ? 'From' : 'Where'}</dt>
+                  <dd>
+                    <PartyAvatar kind="place" name={place.name} path={place.photo_path} size={22} /> {place.name}
+                  </dd>
+                </div>
+              )}
+              {who && (
+                <div>
+                  <dt>{t.kind === 'income' ? 'Sent by' : t.kind === 'giving' ? 'Given to' : 'For'}</dt>
+                  <dd>
+                    <PartyAvatar kind="person" name={who.name} path={who.photo_path} size={22} /> {who.name}
+                  </dd>
+                </div>
+              )}
               {acc && (
                 <div>
                   <dt>{accountVerb(t)}</dt>
@@ -166,6 +187,30 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
                       <Glyph name="repeat" size={14} /> {bill.title}
                       <Glyph name="fwd" size={14} />
                     </Link>
+                  </dd>
+                </div>
+              )}
+              {items.length > 0 && (
+                <div className="ticket-items">
+                  <dt>Breakdown</dt>
+                  <dd>
+                    <ul>
+                      {items.map((i, n) => (
+                        <li key={n}>
+                          <span className="grow">
+                            {i.name}
+                            {i.category_id && i.category_id !== t.category_id && <span className="faint"> · {look.category.get(i.category_id)?.name}</span>}
+                          </span>
+                          <span className="num">{peso(i.amount)}</span>
+                        </li>
+                      ))}
+                      {t.amount - itemized > 0.004 && (
+                        <li className="faint">
+                          <span className="grow">Not itemized</span>
+                          <span className="num">{peso(t.amount - itemized)}</span>
+                        </li>
+                      )}
+                    </ul>
                   </dd>
                 </div>
               )}

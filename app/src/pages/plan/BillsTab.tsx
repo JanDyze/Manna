@@ -126,11 +126,6 @@ export function BillsTab() {
         Add a bill
       </button>
 
-      <figure className="verse" style={{ margin: 0 }}>
-        <p>“Which of you, intending to build a tower, sitteth not down first, and counteth the cost?”</p>
-        <cite>Luke 14:28</cite>
-      </figure>
-
       {editing && <BillSheet bill={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </>
   )

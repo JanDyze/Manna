@@ -13,8 +13,6 @@ import { PickPhoto, Thumb } from './Photo'
 import type { Photo } from '../lib/photos'
 import { Sheet, type SheetHandle } from './Sheet'
 
-const TRIES = ['Lunch 180 GCash', 'Sweldo 25k to BDO', 'Tithe 2,500', 'Lent 500 to Ana', 'Take note: Jonathan asked if I could help with his father’s meds, not yet', 'What notes do I have?']
-
 const KIND_LABEL: Record<Entry['kind'], string> = { expense: 'Spent', income: 'Received', giving: 'Gave', transfer: 'Moved', lend: 'Lent', borrow: 'Borrowed', note: 'Note' }
 const KIND_ICON: Partial<Record<Entry['kind'], string>> = { transfer: 'swap', lend: 'up', borrow: 'down', note: 'pen' }
 
@@ -164,21 +162,6 @@ export function MascotChat({ onClose, photo: startPhoto }: { onClose: () => void
 
   return (
     <Sheet ref={sheet} label="Talk to KATY" className="chat" head={head} foot={foot} bodyProps={{ className: 'chat-log', 'aria-live': 'polite' }} onClose={onClose}>
-          {lines.length === 0 && (
-            <div className="chat-empty">
-              <p className="small muted">Say it the way you would to a friend. Some ideas:</p>
-              <div className="chips">
-                {TRIES.map((t) => (
-                  <button key={t} type="button" className="chip" onClick={() => send(t)}>
-                    {t}
-                  </button>
-                ))}
-                <PickPhoto className="chip chip-photo" onPick={(p) => send(text, p)} onError={(m) => toast(m, 'worry')}>
-                  <Glyph name="camera" size={16} /> Snap a receipt
-                </PickPhoto>
-              </div>
-            </div>
-          )}
           {lines.map((l, i) => (
             <div key={i} className={`chat-line ${l.role}`}>
               {l.photo && (

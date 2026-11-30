@@ -124,11 +124,6 @@ export function OwedPage() {
         </>
       )}
 
-      <figure className="verse" style={{ margin: 0 }}>
-        <p>“Owe no man any thing, but to love one another.”</p>
-        <cite>Romans 13:8</cite>
-      </figure>
-
       {adding && <DebtSheet onClose={() => setAdding(false)} />}
     </div>
   )

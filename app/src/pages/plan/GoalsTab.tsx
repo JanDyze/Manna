@@ -83,11 +83,6 @@ export function GoalsTab() {
         New goal
       </button>
 
-      <figure className="verse" style={{ margin: 0 }}>
-        <p>“There is treasure to be desired and oil in the dwelling of the wise.”</p>
-        <cite>Proverbs 21:20</cite>
-      </figure>
-
       {editing && <GoalSheet goal={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       {adding && <AddMoneySheet goal={adding} onClose={() => setAdding(null)} />}
     </>

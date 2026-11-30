@@ -82,6 +82,23 @@ export function balances(accounts: Account[], txs: Tx[]): Map<string, number> {
   return bal
 }
 
+/**
+ * How an entry's amount splits across categories: each broken-down item counts under its own category, and
+ * whatever the items don't cover counts under the entry's category.
+ */
+export function categoryShares(t: Pick<Tx, 'amount' | 'category_id' | 'items'>): [string, number][] {
+  const out = new Map<string, number>()
+  let itemized = 0
+  for (const i of t.items ?? []) {
+    const cat = i.category_id ?? t.category_id
+    itemized += i.amount
+    if (cat) out.set(cat, (out.get(cat) ?? 0) + i.amount)
+  }
+  const rest = round2(t.amount - itemized)
+  if (rest > 0 && t.category_id) out.set(t.category_id, (out.get(t.category_id) ?? 0) + rest)
+  return [...out]
+}
+
 export type MonthTotals = { income: number; spent: number; given: number; byCategory: Map<string, number> }
 
 export function monthTotals(txs: Tx[], month: string): MonthTotals {
@@ -92,7 +109,7 @@ export function monthTotals(txs: Tx[], month: string): MonthTotals {
     else if (t.kind === 'expense') out.spent += t.amount
     else if (t.kind === 'giving') out.given += t.amount
     else continue
-    if (t.category_id) out.byCategory.set(t.category_id, (out.byCategory.get(t.category_id) ?? 0) + t.amount)
+    for (const [cat, amt] of categoryShares(t)) out.byCategory.set(cat, (out.byCategory.get(cat) ?? 0) + amt)
   }
   out.income = round2(out.income)
   out.spent = round2(out.spent)

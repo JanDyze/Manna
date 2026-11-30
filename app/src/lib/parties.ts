@@ -1,0 +1,116 @@
+// Who and where: the people and places money goes to or comes from, how often, and how much.
+import type { useStore } from './store'
+import type { Person, Place, Tx, TxItem } from './types'
+import { keepPhoto } from './assistant'
+import { removePhoto, type Photo } from './photos'
+import { parseAmount } from './money'
+
+export type PartyKind = 'place' | 'person'
+
+/** A person or place as it's being typed in the form: an existing one (id), or a new name to add on save. */
+export type PartyDraft = { id: string | null; name: string; photo: Photo | null }
+
+export const emptyParty: PartyDraft = { id: null, name: '', photo: null }
+
+export const partyTable = (k: PartyKind) => (k === 'place' ? 'places' : 'people') as 'places' | 'people'
+export const partyKey = (k: PartyKind) => (k === 'place' ? 'place_id' : 'person_id') as 'place_id' | 'person_id'
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/** The list for a kind, as stored. */
+export function partyList(data: ReturnType<typeof useStore>['data'], k: PartyKind): (Person | Place)[] {
+  return k === 'place' ? data.places : data.people
+}
+
+/** An existing person or place with this exact name (case and spaces don't matter). */
+export function findByName(list: (Person | Place)[], name: string) {
+  return name.trim() ? list.find((p) => same(p.name, name)) : undefined
+}
+
+/**
+ * Turn a draft into an id: the existing person or place, or a new one added now. A new photo is kept with it
+ * (replacing an old one). Empty → null.
+ */
+export async function resolveParty(store: ReturnType<typeof useStore>, k: PartyKind, d: PartyDraft): Promise<string | null> {
+  const name = d.name.trim()
+  if (!name) return null
+  const table = partyTable(k)
+  const list = partyList(store.data, k)
+  const existing = (d.id ? list.find((p) => p.id === d.id && same(p.name, name)) : undefined) ?? findByName(list, name)
+  const photo = d.photo ? await keepPhoto(store.data.settings.user_id, d.photo) : null
+  if (existing) {
+    if (photo) {
+      await store.update(table, existing.id, { photo_path: photo })
+      if (existing.photo_path) void removePhoto(existing.photo_path)
+    }
+    return existing.id
+  }
+  const row = await store.insert(table, { name: name.slice(0, k === 'place' ? 80 : 60), note: null, ...(photo && { photo_path: photo }) })
+  return row.id
+}
+
+/** What counts toward "where the money goes": spending and giving. Income counts toward "where it comes from". */
+export const isOut = (t: Tx) => t.kind === 'expense' || t.kind === 'giving'
+export const isIn = (t: Tx) => t.kind === 'income'
+/** Spending only: what "where you spend the most" ranks. */
+export const isSpend = (t: Tx) => t.kind === 'expense'
+
+export type PartyStat = { id: string; total: number; count: number; last: string }
+
+/** For each person or place: how much, how many times, and when last, over the given entries. */
+export function partyStats(txs: Tx[], k: PartyKind, test: (t: Tx) => boolean = isOut): PartyStat[] {
+  const key = partyKey(k)
+  const by = new Map<string, PartyStat>()
+  for (const t of txs) {
+    const id = t[key]
+    if (!id || !test(t)) continue
+    const s = by.get(id) ?? { id, total: 0, count: 0, last: t.occurred_on }
+    s.total = Math.round((s.total + t.amount) * 100) / 100
+    s.count++
+    if (t.occurred_on > s.last) s.last = t.occurred_on
+    by.set(id, s)
+  }
+  return [...by.values()].sort((a, b) => b.total - a.total || b.count - a.count)
+}
+
+/** People and places in the order they're most used (any kind of entry), then by name: for suggestions. */
+export function byUse(list: (Person | Place)[], txs: Tx[], k: PartyKind) {
+  const key = partyKey(k)
+  const n = new Map<string, number>()
+  for (const t of txs) if (t[key]) n.set(t[key]!, (n.get(t[key]!) ?? 0) + 1)
+  return [...list].sort((a, b) => (n.get(b.id) ?? 0) - (n.get(a.id) ?? 0) || a.name.localeCompare(b.name))
+}
+
+/** The items bought most, by name, from broken-down entries. */
+export function topItems(txs: Tx[]) {
+  const by = new Map<string, { name: string; total: number; count: number }>()
+  for (const t of txs) {
+    if (!isOut(t)) continue
+    for (const i of t.items ?? []) {
+      const k = i.name.trim().toLowerCase()
+      if (!k) continue
+      const s = by.get(k) ?? { name: i.name.trim(), total: 0, count: 0 }
+      s.total = Math.round((s.total + i.amount) * 100) / 100
+      s.count++
+      by.set(k, s)
+    }
+  }
+  return [...by.values()].sort((a, b) => b.total - a.total)
+}
+
+/** A breakdown line as it's typed. */
+export type ItemDraft = { key: string; name: string; amount: string; category_id: string | null }
+
+export const newItem = (category_id: string | null): ItemDraft => ({ key: crypto.randomUUID(), name: '', amount: '', category_id })
+
+export const toDrafts = (items: TxItem[] | null | undefined): ItemDraft[] =>
+  (items ?? []).map((i) => ({ key: crypto.randomUUID(), name: i.name, amount: String(i.amount), category_id: i.category_id }))
+
+/** The lines worth keeping: ones with an amount. A line with no name is just "Item". */
+export function cleanItems(drafts: ItemDraft[]): TxItem[] {
+  return drafts
+    .map((d) => ({ name: d.name.trim().slice(0, 80) || 'Item', amount: parseAmount(d.amount) ?? 0, category_id: d.category_id }))
+    .filter((i) => i.amount > 0)
+}
+
+export const itemsSum = (items: TxItem[]) => Math.round(items.reduce((s, i) => s + i.amount, 0) * 100) / 100

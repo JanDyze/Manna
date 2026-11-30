@@ -1,10 +1,11 @@
 // How an entry reads on screen: its title, the line under it, and what kind of entry it is.
-import type { Account, Category, Debt, Person, Tx } from './types'
+import type { Account, Category, Debt, Person, Place, Tx } from './types'
 
 export type Look = {
   account: Map<string, Account>
   category: Map<string, Category>
   person: Map<string, Person>
+  place: Map<string, Place>
   debt: Map<string, Debt>
 }
 
@@ -12,6 +13,8 @@ export function entryTitle(t: Tx, look: Look): string {
   if (t.note) return t.note
   if (t.kind === 'transfer') return 'Transfer'
   if (t.debt_id) return look.debt.get(t.debt_id)?.title ?? 'Loan'
+  const place = t.place_id ? look.place.get(t.place_id)?.name : undefined
+  if (place) return place
   return (t.category_id && look.category.get(t.category_id)?.name) || 'Entry'
 }
 
@@ -29,7 +32,11 @@ export function entrySub(t: Tx, look: Look): string {
   if (t.kind === 'transfer') return `${acc} → ${(t.to_account_id && look.account.get(t.to_account_id)?.name) || ''}`
   if (t.debt_id) return `${loanLine(t, look)} · ${acc}`
   const cat = t.category_id ? look.category.get(t.category_id)?.name : ''
-  return [cat, acc].filter(Boolean).join(' · ')
+  // the place, when the title is the note; and who it was for or from
+  const place = t.note && t.place_id ? look.place.get(t.place_id)?.name : ''
+  const who = t.person_id ? look.person.get(t.person_id)?.name : ''
+  const whoLine = who ? `${t.kind === 'income' ? 'from' : t.kind === 'expense' ? 'for' : 'to'} ${who}` : ''
+  return [cat, place, whoLine, acc].filter(Boolean).join(' · ')
 }
 
 /** "Expense", "Income", "Giving", "Transfer", or the loan's own words. */
@@ -62,6 +69,9 @@ export function copyOf(t: Tx, on: string): Partial<Tx> {
     debt_id: t.debt_id,
     recurring_id: null,
     note: t.note,
+    person_id: t.person_id ?? null,
+    place_id: t.place_id ?? null,
+    items: t.items ?? null,
     receipt_path: null,
     affects_balance: true,
     day_order: null,
