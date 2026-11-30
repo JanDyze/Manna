@@ -6,3 +6,4 @@ dist-ssr
 .wrangler
 .DS_Store
 *.log
+e2e-shots/
