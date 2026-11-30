@@ -7,14 +7,36 @@ import { Glyph } from './Glyph'
  * A button that opens the phone's picker: take a picture or choose one from the gallery (the phone offers both).
  * The picture comes back already shrunk.
  */
-export function PickPhoto({ onPick, onError, className, children, label }: { onPick: (p: Photo) => void; onError?: (msg: string) => void; className?: string; children: ReactNode; label?: string }) {
+export function PickPhoto({
+  onPick,
+  onPickMany,
+  multiple,
+  onError,
+  className,
+  children,
+  label,
+  disabled,
+}: {
+  onPick?: (p: Photo) => void
+  /** several at once (with `multiple`): up to 4 */
+  onPickMany?: (ps: Photo[]) => void
+  multiple?: boolean
+  onError?: (msg: string) => void
+  className?: string
+  children: ReactNode
+  label?: string
+  disabled?: boolean
+}) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
-  async function picked(file: File | undefined) {
-    if (!file) return
+  async function picked(files: FileList | null) {
+    const list = files ? Array.from(files).slice(0, 4) : []
+    if (!list.length) return
     setBusy(true)
     try {
-      onPick(await shrink(file))
+      const ps = await Promise.all(list.map((f) => shrink(f)))
+      if (onPickMany) onPickMany(ps)
+      else onPick?.(ps[0])
     } catch (e) {
       onError?.((e as Error).message)
     } finally {
@@ -24,10 +46,10 @@ export function PickPhoto({ onPick, onError, className, children, label }: { onP
   }
   return (
     <>
-      <button type="button" className={className} aria-label={label} disabled={busy} aria-busy={busy} onClick={() => input.current?.click()}>
+      <button type="button" className={className} aria-label={label} disabled={busy || disabled} aria-busy={busy} onClick={() => input.current?.click()}>
         {children}
       </button>
-      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => picked(e.target.files?.[0])} />
+      <input ref={input} type="file" accept="image/*" multiple={multiple} hidden onChange={(e) => picked(e.target.files)} />
     </>
   )
 }

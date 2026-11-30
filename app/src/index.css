@@ -1555,3 +1555,32 @@ body:has(.sheet.is-full) .mock-badge { opacity: 0; pointer-events: none; }
 .party-stats dt { font-size: 13px; color: var(--ink-2); }
 .party-stats dd { margin: 2px 0 0; }
 .party-stats dd.num { font-size: 22px; font-weight: 700; }
+
+/* ---- KATY capture: saved and draft cards, the composer ---- */
+.capture .kfill { font-size: 13px; white-space: nowrap; margin-right: 4px; }
+.kcards { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; width: 100%; }
+.kcard { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
+.kcard-top { display: flex; align-items: center; gap: 10px; }
+.kcard-ic { width: 28px; height: 28px; border-radius: 99px; display: grid; place-items: center; flex: none; font-weight: 700; }
+.kcard.saved .kcard-ic { background: var(--good-soft); color: var(--good); }
+.kcard.draft { border-color: var(--gold); }
+.kcard.draft .kcard-ic { background: var(--gold-soft); color: var(--gold-ink); }
+.kcard-title { margin: 0; font-weight: 600; }
+.kcard-sub { margin: 0; font-size: 13px; color: var(--ink-2); }
+.kcard-amt { font-weight: 700; white-space: nowrap; }
+.kcard-amt.is-missing { color: var(--gold-ink); }
+.kcard-missing { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--gold-ink); }
+.kcard-q { margin: 0; font-size: 15px; }
+.kcard-err { margin: 0; font-size: 13px; color: var(--bad); }
+.kcard-note { margin: 0; font-size: 13px; color: var(--ink-2); }
+.kcard-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.kcard-choices { gap: 6px; }
+.kcard.is-undone { opacity: .6; box-shadow: none; }
+.kcard.is-undone .kcard-title, .kcard.is-undone .kcard-amt { text-decoration: line-through; }
+.knotice { margin: 0 0 6px; padding: 8px 12px; border-radius: 12px; background: var(--gold-soft); color: var(--gold-ink); }
+.chat-photos { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-bottom: 4px; }
+.kcompose { display: flex; flex-direction: column; gap: 8px; }
+.kcompose-photos { display: flex; gap: 8px; flex-wrap: wrap; }
+.kcompose-row { display: flex; align-items: flex-end; gap: 6px; }
+.kcompose-row textarea { flex: 1; min-width: 0; resize: none; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; padding: 11px 14px; line-height: 1.35; }
+.kcompose-row textarea:focus { outline: 2px solid var(--gold); outline-offset: 0; border-color: transparent; }
