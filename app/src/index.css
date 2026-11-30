@@ -1584,3 +1584,4 @@ body:has(.sheet.is-full) .mock-badge { opacity: 0; pointer-events: none; }
 .kcompose-row { display: flex; align-items: flex-end; gap: 6px; }
 .kcompose-row textarea { flex: 1; min-width: 0; resize: none; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; padding: 11px 14px; line-height: 1.35; }
 .kcompose-row textarea:focus { outline: 2px solid var(--gold); outline-offset: 0; border-color: transparent; }
+.kcard-title.is-missing, .kcard-sub.is-missing { color: var(--gold-ink); }

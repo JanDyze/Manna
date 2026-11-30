@@ -67,7 +67,7 @@ export function Composer({ busy, onSend, initialPhotos = [], onError }: { busy: 
           rows={Math.min(4, Math.max(1, text.split('\n').length))}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), send())}
+          onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), send())}
           placeholder={listening ? 'Listening…' : photos.length ? 'Add a word about them, or just send' : 'What did you spend or receive?'}
           aria-label="Message to KATY"
           maxLength={1000}

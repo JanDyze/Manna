@@ -20,8 +20,8 @@ export function DraftCard({ entry, offline, busy, error, onChoose, onSave, onSki
       <div className="kcard-top">
         <span className="kcard-ic" aria-hidden="true">?</span>
         <div className="grow">
-          <p className="kcard-title">{words.title}</p>
-          {words.line && <p className="kcard-sub">{words.line}</p>}
+          <p className={`kcard-title${entry.missing === 'what' ? ' is-missing' : ''}`}>{words.title}</p>
+          {words.line && <p className={`kcard-sub${entry.missing === 'account' || entry.missing === 'to_account' ? ' is-missing' : ''}`}>{words.line}</p>}
         </div>
         <span className={`kcard-amt num${entry.missing === 'amount' ? ' is-missing' : ''}`}>{words.amount}</span>
       </div>

@@ -45,6 +45,7 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
   storeRef.current = store
   const cardsRef = useRef(cards)
   cardsRef.current = cards
+  const inflight = useRef(new Set<string>())
 
   useEffect(() => {
     void katyUsage().then((u) => u && setUsage(u))
@@ -56,6 +57,8 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
   const patch = (key: string, p: Partial<Card>) => setCards((cs) => ({ ...cs, [key]: { ...cs[key], ...p } }))
 
   async function commit(key: string, entry: KatyEntry, photos: Photo[], uses: PhotoUse[]) {
+    if (inflight.current.has(key)) return false
+    inflight.current.add(key)
     patch(key, { state: 'saving', entry, error: undefined })
     try {
       const undo = await recordEntry(storeRef.current, entry, photos, uses)
@@ -64,6 +67,8 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
     } catch (err) {
       patch(key, { state: 'draft', error: (err as Error).message })
       return false
+    } finally {
+      inflight.current.delete(key)
     }
   }
 
@@ -83,11 +88,11 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
     setLines((ls) => [...ls, { id: newId(), role: 'user', text, photos }])
     setBusy(true)
     setMood('think')
-    const reply = await askKaty({ message: text, photos, history, drafts: open.map((c) => c.entry), data: storeRef.current.current() })
-    if (reply.usage) setUsage(reply.usage)
-
     const fresh: Record<string, Card> = {}
     const order: string[] = []
+    try {
+    const reply = await askKaty({ message: text, photos, history, drafts: open.map((c) => c.entry), data: storeRef.current.current() })
+    if (reply.usage) setUsage(reply.usage)
     const replaced = new Set<string>()
     for (const raw of reply.entries) {
       const prior = open.find((c) => c.entry.ref === raw.ref)
@@ -95,7 +100,8 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
       if (prior) replaced.add(prior.key)
       const own = prior && !raw.photo_indexes?.length ? prior.photos : photos
       const uses = prior && !raw.photo_indexes?.length ? prior.uses : reply.photos
-      fresh[key] = { key, entry: checkReady(raw, storeRef.current.current()), photos: own, uses, state: 'draft', offline: reply.offline }
+      const entry = checkReady(raw, storeRef.current.current())
+      fresh[key] = { key, entry, photos: own, uses, state: !reply.offline && entry.status === 'ready' ? 'saving' : 'draft', offline: reply.offline }
       order.push(key)
     }
     const notice = reply.limited
@@ -105,12 +111,18 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
         : undefined
     setLines((ls) => [...ls.map((l) => (l.role === 'katy' ? { ...l, cards: l.cards.filter((k) => !replaced.has(k)) } : l)), { id: newId(), role: 'katy', text: reply.reply, cards: order, notice }])
     setCards((cs) => ({ ...cs, ...fresh }))
-    setBusy(false)
+    } catch (err) {
+      toast(`KATY couldn’t answer: ${(err as Error).message}`, 'worry')
+      setMood('worry')
+      return
+    } finally {
+      setBusy(false)
+    }
 
     let saved = 0
     for (const key of order) {
       const c = fresh[key]
-      if (!c.offline && c.entry.status === 'ready' && (await commit(key, c.entry, c.photos, c.uses))) saved++
+      if (c.state === 'saving' && (await commit(key, c.entry, c.photos, c.uses))) saved++
     }
     setMood(saved ? 'happy' : order.length ? 'think' : 'nod')
   }
@@ -138,6 +150,8 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
   async function undo(key: string) {
     const c = cardsRef.current[key]
     if (!c?.undo) return
+    if (inflight.current.has(key)) return
+    inflight.current.add(key)
     patch(key, { state: 'saving' })
     try {
       await undoRecord(storeRef.current, c.undo)
@@ -146,6 +160,8 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
     } catch (err) {
       patch(key, { state: 'saved' })
       toast(`Couldn’t undo: ${(err as Error).message}`, 'worry')
+    } finally {
+      inflight.current.delete(key)
     }
   }
 
@@ -227,7 +243,8 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
       )}
       {busy && (
         <div className="chat-line assistant">
-          <p className="chat-bubble reading" aria-label="KATY is thinking">
+          <p className="chat-bubble reading" role="status">
+            <span className="sr-only">KATY is thinking</span>
             <i />
             <i />
             <i />

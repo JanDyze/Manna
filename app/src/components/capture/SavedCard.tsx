@@ -16,9 +16,9 @@ export function useEntryWords() {
     const who = e.person ? `${e.kind === 'income' ? 'from' : e.kind === 'giving' ? 'to' : e.kind === 'lend' ? 'to' : e.kind === 'borrow' ? 'from' : 'for'} ${e.person}` : undefined
     const line = [
       e.kind === 'transfer' ? `${acc ?? '?'} → ${to ?? '?'}` : cat,
-      e.place && e.place !== title ? e.place : undefined,
-      who,
       e.kind !== 'transfer' && acc ? `${acc}${e.account_assumed ? ' (usual)' : ''}` : undefined,
+      who,
+      e.place && e.place !== title ? e.place : undefined,
       e.items?.length ? `${e.items.length} item${e.items.length === 1 ? '' : 's'}` : undefined,
     ]
       .filter(Boolean)
