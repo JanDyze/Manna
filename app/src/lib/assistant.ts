@@ -181,7 +181,7 @@ function remindOn(text: string): string | null {
   return n ? addDays(today(), Number(n[1])) : null
 }
 
-async function readLocally(message: string, data: Data, photo?: Photo): Promise<{ reply: string; entries: Entry[] }> {
+export async function readLocally(message: string, data: Data, photo?: Photo): Promise<{ reply: string; entries: Entry[] }> {
   // a photo with no amount typed: read the receipt here on the phone
   if (photo && !amountIn(message)) return readPhoto(message, data, photo)
   return readWords(message, data)

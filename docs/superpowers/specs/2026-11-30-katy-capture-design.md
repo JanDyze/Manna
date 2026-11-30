@@ -100,9 +100,10 @@ type EntryOut = {
   note?: string, occurred_on?: string, remind_on?: string | null,
   bill_id?: string,                       // kind bill_paid
   photo_indexes?: number[],               // receipt photos this entry came from
-  missing?: 'amount'|'what'|'account'|'to_account'|'grouping'|'duplicate',
+  missing?: 'amount'|'what'|'account'|'to_account'|'grouping'|'duplicate'|'date',
   question?: string,
   choices?: { label: string, value: string }[]
+  confirmed?: boolean                     // app only: the person confirmed a possible duplicate
 }
 ```
 `DraftIn` is an `EntryOut` with `status: 'needs'` as last returned (photo data stays on the phone).

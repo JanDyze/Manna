@@ -1,0 +1,186 @@
+// KATY capture: what the phone sends to the manna-mascot function and what comes back. KATY marks each entry
+// ready (the app saves it at once, with Undo) or needs (the app asks, with tap-to-answer chips). Without Claude
+// (demo mode, no key, offline, or over the monthly limit) the on-phone reader answers, and its entries are
+// always drafts.
+import { supabase } from './supabase'
+import { mock } from './mock'
+import { addDays, today } from './dates'
+import { readLocally, type Entry } from './assistant'
+import type { Data } from './store'
+import type { Photo } from './photos'
+import type { TxItem } from './types'
+
+export type KatyKind = 'expense' | 'income' | 'giving' | 'transfer' | 'lend' | 'borrow' | 'note' | 'bill_paid'
+export type Missing = 'amount' | 'what' | 'account' | 'to_account' | 'grouping' | 'duplicate' | 'date'
+export type Choice = { label: string; value: string }
+export type KatyEntry = {
+  ref: string
+  status: 'ready' | 'needs'
+  kind: KatyKind
+  amount: number | null
+  category_id?: string
+  account_id?: string
+  to_account_id?: string
+  account_assumed?: boolean
+  place?: string
+  person?: string
+  items?: TxItem[]
+  note?: string
+  occurred_on?: string
+  remind_on?: string | null
+  bill_id?: string
+  photo_indexes?: number[]
+  missing?: Missing
+  question?: string
+  choices?: Choice[]
+  /** the person said "yes, save it" to a possible duplicate */
+  confirmed?: boolean
+}
+export type PhotoUse = { index: number; use: 'receipt' | 'place' | 'person' | 'other'; name?: string }
+export type Usage = { used: number; limit: number | null }
+export type KatyTurn = { role: 'user' | 'assistant'; text: string }
+export type KatyReply = { reply: string; entries: KatyEntry[]; photos: PhotoUse[]; usage: Usage | null; offline: boolean; limited?: { resetsOn: string } }
+export type UsualKind = 'expense' | 'income' | 'giving'
+
+/** Each kind's usual account: the one used most in the last 60 days, else the first cash account, else the first. */
+export function usualAccounts(data: Data, on = today()): Record<UsualKind, string | null> {
+  const live = data.accounts.filter((a) => !a.archived).sort((a, b) => a.sort - b.sort)
+  const since = addDays(on, -60)
+  const pick = (kind: UsualKind) => {
+    const n = new Map<string, number>()
+    for (const t of data.transactions) if (t.kind === kind && t.occurred_on >= since && t.occurred_on <= on) n.set(t.account_id, (n.get(t.account_id) ?? 0) + 1)
+    let best: string | null = null
+    let most = 0
+    for (const a of live) {
+      const c = n.get(a.id) ?? 0
+      if (c > most) (best = a.id), (most = c)
+    }
+    return best ?? (live.find((a) => a.kind === 'cash') ?? live[0])?.id ?? null
+  }
+  return { expense: pick('expense'), income: pick('income'), giving: pick('giving') }
+}
+
+/** What KATY needs to know about the person's money, kept small. */
+export function buildContext(data: Data, now = Date.now()) {
+  const on = today()
+  const usual = usualAccounts(data, on)
+  const place = new Map(data.places.map((p) => [p.id, p.name]))
+  return {
+    today: on,
+    tithePercent: data.settings.tithe_percent,
+    accounts: data.accounts
+      .filter((a) => !a.archived)
+      .map((a) => ({ id: a.id, name: a.name, kind: a.kind, usualFor: (Object.keys(usual) as UsualKind[]).filter((k) => usual[k] === a.id) })),
+    categories: data.categories.filter((c) => !c.archived).map((c) => ({ id: c.id, name: c.name, kind: c.kind })),
+    people: data.people.map((p) => ({ name: p.name })),
+    places: data.places.map((p) => ({ name: p.name })),
+    bills: data.recurring.filter((r) => r.active).map((r) => ({ id: r.id, title: r.title, amount: r.amount, kind: r.kind, next_due: r.next_due })),
+    notes: data.notes.filter((n) => !n.done_at).map((n) => ({ body: n.body, person: n.person, amount: n.amount, remind_on: n.remind_on, saved_on: n.created_at?.slice(0, 10) ?? null })),
+    recent: data.transactions
+      .filter((t) => t.created_at && now - Date.parse(t.created_at) <= 10 * 60_000)
+      .map((t) => ({ kind: t.kind, amount: t.amount, occurred_on: t.occurred_on, place: t.place_id ? (place.get(t.place_id) ?? null) : null, category_id: t.category_id })),
+  }
+}
+
+/** The function's answer, with safe defaults for anything missing or odd. */
+export function normalize(raw: unknown): Omit<KatyReply, 'offline'> {
+  const r = (raw ?? {}) as Record<string, unknown>
+  const entries = (Array.isArray(r.entries) ? r.entries : []) as Record<string, unknown>[]
+  return {
+    reply: String(r.reply ?? ''),
+    entries: entries.map((e, i) => ({
+      ...(e as unknown as KatyEntry),
+      ref: String(e.ref || `k${Date.now().toString(36)}${i}`),
+      status: e.status === 'ready' ? 'ready' : 'needs',
+      amount: typeof e.amount === 'number' && e.amount > 0 ? e.amount : null,
+      items: Array.isArray(e.items) ? (e.items as TxItem[]).filter((x) => x && typeof x.name === 'string' && typeof x.amount === 'number' && x.amount > 0) : undefined,
+      choices: Array.isArray(e.choices) ? (e.choices as Choice[]).filter((c) => c && typeof c.label === 'string' && typeof c.value === 'string') : undefined,
+    })),
+    photos: Array.isArray(r.photos) ? (r.photos as PhotoUse[]) : [],
+    usage: (r.usage as Usage | undefined) ?? null,
+  }
+}
+
+/** An on-phone reading as a draft: never saved without a tap. */
+export function fromLocal(e: Entry, i: number): KatyEntry {
+  const noAmount = e.kind !== 'note' && !(e.amount > 0)
+  return {
+    ref: `local-${Date.now().toString(36)}-${i}`,
+    status: 'needs',
+    kind: e.kind,
+    amount: e.amount > 0 ? e.amount : null,
+    account_id: e.account_id || undefined,
+    to_account_id: e.to_account_id,
+    category_id: e.category_id,
+    person: e.person,
+    note: e.note,
+    occurred_on: e.occurred_on,
+    remind_on: e.remind_on ?? null,
+    photo_indexes: e.photo ? [0] : undefined,
+    ...(noAmount && { missing: 'amount' as const, question: 'How much was it?' }),
+  }
+}
+
+const FIELDS = ['account_id', 'to_account_id', 'category_id', 'occurred_on', 'amount'] as const
+const answered = (e: KatyEntry): KatyEntry => ({ ...e, status: 'ready', missing: undefined, question: undefined, choices: undefined })
+
+/** A tapped chip: fill a field here (no Claude call), confirm or skip a duplicate, or send words back to KATY. */
+export function applyChoice(e: KatyEntry, value: string): { entry?: KatyEntry; send?: string; skip?: boolean } {
+  if (value === 'confirm:no') return { skip: true }
+  if (value === 'confirm:yes') return { entry: { ...answered(e), confirmed: true } }
+  if (value === 'items:clear') return { entry: answered({ ...e, items: undefined }) }
+  const i = value.indexOf(':')
+  const field = value.slice(0, i)
+  if (i > 0 && (FIELDS as readonly string[]).includes(field)) {
+    const v = value.slice(i + 1)
+    const patch: Partial<KatyEntry> = field === 'amount' ? { amount: Number(v) } : { [field]: v, ...(field === 'account_id' && { account_assumed: false }) }
+    return { entry: answered({ ...e, ...patch }) }
+  }
+  return { send: value.startsWith('say:') ? value.slice(4) : value }
+}
+
+// set when the function isn't there or has no key, so later messages go straight to the phone's reader
+let katyOff = false
+
+async function offline(message: string, photos: Photo[], data: Data): Promise<KatyReply> {
+  const local = await readLocally(message, data, photos[0])
+  return { reply: local.reply, entries: local.entries.map(fromLocal), photos: [], usage: null, offline: true }
+}
+
+/** Send a message (and photos) to KATY. Falls back to the phone's reader when Claude isn't available. */
+export async function askKaty(input: { message: string; photos: Photo[]; history: KatyTurn[]; drafts: KatyEntry[]; data: Data }): Promise<KatyReply> {
+  const { message, photos, history, drafts, data } = input
+  if (mock || katyOff) return offline(message, photos, data)
+  try {
+    const { data: out, error } = await supabase.functions.invoke('manna-mascot', {
+      body: {
+        message,
+        images: photos.slice(0, 4).map((p) => ({ media_type: p.type, data: p.base64 })),
+        history: history.slice(-8),
+        drafts: drafts.map(({ confirmed: _c, ...d }) => d),
+        context: buildContext(data),
+      },
+    })
+    if (error) {
+      const res = (error as { context?: Response }).context
+      const detail = await res?.json?.().catch(() => null)
+      if (res?.status === 429) {
+        const local = await offline(message, photos, data)
+        return { ...local, usage: detail?.usage ?? null, limited: { resetsOn: detail?.resetsOn ?? '' } }
+      }
+      if (res?.status === 404 || res?.status === 503) katyOff = true
+      throw new Error(detail?.error ?? 'KATY couldn’t be reached.')
+    }
+    return { ...normalize(out), offline: false }
+  } catch (e) {
+    console.warn('KATY: Claude unavailable, reading on the phone instead.', e)
+    return offline(message, photos, data)
+  }
+}
+
+/** This month's usage, for the "messages left" line before the first message. */
+export async function katyUsage(): Promise<Usage | null> {
+  if (mock || katyOff) return null
+  const { data, error } = await supabase.functions.invoke('manna-mascot', { body: { usageOnly: true } })
+  return error ? null : ((data?.usage as Usage | undefined) ?? null)
+}
