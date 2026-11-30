@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Glyph } from './Glyph'
-import { morph, settled } from '../lib/morph'
+import { useCapture } from './capture/CaptureProvider'
+import { settled } from '../lib/morph'
 
 const tabs = [
   { to: '/', label: 'Today', icon: 'today' },
@@ -60,7 +61,7 @@ function useAtEnd(pathname: string) {
 export function Layout() {
   const { pathname } = useLocation()
   const atEnd = useAtEnd(pathname)
-  const nav = useNavigate()
+  const capture = useCapture()
   // coming back from New entry: the page is here, so the closing transition can run
   useLayoutEffect(() => settled(), [pathname])
   return (
@@ -80,7 +81,7 @@ export function Layout() {
               key="add"
               to="/add"
               className="nav-add"
-              aria-label="Add an entry"
+              aria-label="Tell KATY what you spent or received"
               onClick={(e) => {
                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
                 e.preventDefault()
@@ -89,7 +90,7 @@ export function Layout() {
                 // the star spins a quarter turn (it looks the same after, so it "lands") with a gold ring,
                 // then the page opens out of the button
                 btn.classList.add('is-going')
-                const go = () => morph('open', () => nav('/add'), btn)
+                const go = () => capture.open()
                 if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) go()
                 else window.setTimeout(go, 190)
                 window.setTimeout(() => btn.classList.remove('is-going'), 900)

@@ -10,7 +10,7 @@ import { paidMessage, payBill } from '../lib/actions'
 import { Scene } from '../components/Scene'
 import { Mascot } from '../components/Mascot'
 import { EyeToggle, Secret } from '../components/Secret'
-import { MascotChat } from '../components/MascotChat'
+import { useCapture } from '../components/capture/CaptureProvider'
 import { NoteRow, NoteSheet, sortNotes } from './NotesPage'
 import { checkDue, closingMonth } from './CheckPage'
 import type { Note } from '../lib/types'
@@ -31,7 +31,7 @@ export function TodayPage() {
   const t = today()
   const month = thisMonth()
   // the scene follows the clock; it updates every minute
-  const [talk, setTalk] = useState(false)
+  const capture = useCapture()
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 60_000)
@@ -113,7 +113,7 @@ export function TodayPage() {
             <h1 style={{ marginTop: 14 }}>{hour >= 22 || hour < 5 ? 'Good night' : greeting(new Date(new Date().setHours(hour)))}{name ? `, ${name}` : ''}</h1>
             <p>{fromISODate(t).toLocaleDateString('en-US', { weekday: 'long' })} · {fmtDate(t)}</p>
             {/* what KATY has to say, in her hand; tapping it (or her) is how you answer */}
-            <button className="scene-say" onClick={() => setTalk(true)} aria-label={`KATY says: ${m.line} Tap to talk to her.`}>
+            <button className="scene-say" onClick={() => capture.open()} aria-label={`KATY says: ${m.line} Tap to talk to her.`}>
               {m.line}
             </button>
           </div>
@@ -121,7 +121,7 @@ export function TodayPage() {
             <Glyph name="gear" size={22} />
           </Link>
         </div>
-        <button className="mascot-talk scene-katy" aria-label="Talk to KATY" onClick={() => setTalk(true)}>
+        <button className="mascot-talk scene-katy" aria-label="Talk to KATY" onClick={() => capture.open()}>
           <Mascot action={m.action} size={124} repeatEvery={16000} />
         </button>
       </Scene>
@@ -151,7 +151,7 @@ export function TodayPage() {
 
         <Wallet available={available} have={picture.have} owed={picture.owed} accounts={accounts} bal={bal} />
 
-        <QuickActions onKaty={() => setTalk(true)} />
+        <QuickActions onKaty={() => capture.open()} />
 
         <Link to="/plan/budgets" className="card card-link spend-card">
           {plan.total > 0 ? (
@@ -301,7 +301,6 @@ export function TodayPage() {
           </Link>
         </div>
       </div>
-      {talk && <MascotChat onClose={() => setTalk(false)} />}
       {noteOpen && <NoteSheet note={noteOpen} onClose={() => setNoteOpen(null)} />}
     </>
   )

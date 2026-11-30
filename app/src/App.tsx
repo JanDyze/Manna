@@ -9,6 +9,7 @@ import { LogoAnimated } from './components/LogoAnimated'
 import { ToastProvider } from './components/Toast'
 import { ConfirmProvider } from './components/Confirm'
 import { Updates } from './components/WhatsNew'
+import { CaptureProvider } from './components/capture/CaptureProvider'
 import { AuthPage } from './pages/AuthPage'
 import { TodayPage } from './pages/TodayPage'
 import { AddPage } from './pages/AddPage'
@@ -99,7 +100,7 @@ function Ready() {
   // first run: set up before anything else (the defaults are already there, so Skip is safe)
   if (!data.settings.onboarded_at) return <OnboardingPage />
   return (
-    <>
+    <CaptureProvider>
     <Routes>
       <Route path="/welcome" element={<OnboardingPage again />} />
       <Route path="/add" element={<AddPage />} />
@@ -118,7 +119,7 @@ function Ready() {
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     <Updates />
-    </>
+    </CaptureProvider>
   )
 }
 

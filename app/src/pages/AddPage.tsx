@@ -17,6 +17,8 @@ import { ask, keepPhoto } from '../lib/assistant'
 import { morph, morphing, settled } from '../lib/morph'
 import { ItemsEditor, PartyField } from '../components/Party'
 import { byUse, cleanItems, emptyParty, itemsSum, resolveParty, toDrafts, type ItemDraft, type PartyDraft } from '../lib/parties'
+import { recordEntry } from '../lib/record'
+import type { KatyKind } from '../lib/katy'
 
 const KINDS: { kind: TxKind; label: string }[] = [
   { kind: 'expense', label: 'Expense' },
@@ -198,25 +200,43 @@ export function AddPage() {
     }
     setBusy(true)
     try {
-      // who, where and the breakdown: only sent when there's something to say, so older rows stay as they were
       const kept = hasParties && itemsOpen ? cleanItems(items) : []
-      if (hasParties) {
-        const placeId = await resolveParty(store, 'place', place)
-        const personId = await resolveParty(store, 'person', person)
-        if (placeId || editing?.place_id) row.place_id = placeId
-        if (personId || editing?.person_id) row.person_id = personId
-        if (kept.length || editing?.items?.length) row.items = kept.length ? kept : null
-      } else if (kind === 'transfer' && editing) {
-        if (editing.place_id) row.place_id = null
-        if (editing.person_id) row.person_id = null
-        if (editing.items?.length) row.items = null
-      }
-      row.receipt_path = receipt ? await keepPhoto(data.settings.user_id, receipt) : keptPath
       if (editing) {
+        // who, where and the breakdown: only sent when there's something to say, so older rows stay as they were
+        if (hasParties) {
+          const placeId = await resolveParty(store, 'place', place)
+          const personId = await resolveParty(store, 'person', person)
+          if (placeId || editing.place_id) row.place_id = placeId
+          if (personId || editing.person_id) row.person_id = personId
+          if (kept.length || editing.items?.length) row.items = kept.length ? kept : null
+        } else if (kind === 'transfer') {
+          if (editing.place_id) row.place_id = null
+          if (editing.person_id) row.person_id = null
+          if (editing.items?.length) row.items = null
+        }
+        row.receipt_path = receipt ? await keepPhoto(data.settings.user_id, receipt) : keptPath
         await store.update('transactions', editing.id, row)
         if (editing.receipt_path && editing.receipt_path !== row.receipt_path) void removePhoto(editing.receipt_path)
       } else {
-        await store.insert('transactions', { ...row, debt_id: null, recurring_id: null })
+        await recordEntry(
+          store,
+          {
+            ref: 'form',
+            status: 'ready',
+            kind: kind as KatyKind,
+            amount: value,
+            account_id: accountId,
+            to_account_id: kind === 'transfer' ? (toAccountId ?? undefined) : undefined,
+            category_id: kind === 'transfer' ? undefined : (categoryId ?? undefined),
+            note: note.trim() || undefined,
+            occurred_on: date,
+            items: kept.length ? kept : undefined,
+            photo_indexes: receipt ? [0] : undefined,
+          },
+          receipt ? [receipt] : [],
+          [],
+          { place: hasParties ? place : undefined, person: hasParties ? person : undefined, affectsBalance: history ? false : undefined },
+        )
         if (repeat && kind !== 'transfer') {
           await store.insert('recurring', {
             title: note.trim() || data.categories.find((c) => c.id === categoryId)?.name || 'Bill',

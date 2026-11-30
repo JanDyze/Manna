@@ -40,18 +40,29 @@ The finished time is saved in `settings.onboarded_at`. Anyone who already has en
 
 ## Talking to KATY (Claude)
 
-Tap KATY or "Tell KATY" on Today and say what happened in plain words (Taglish works):
-"lunch 180 gcash, meralco 1,800 from bank, lent 500 to Ana". Claude turns it into entries. Each one shows as a card you
-can change, and nothing is saved until you tap Save. There's a mic button where the browser supports speech.
+The + button (and KATY or "Ask KATY" on Today) opens KATY's sheet. Say what happened in plain words (Taglish works),
+"lunch 180 gcash, jeep 26, sent Mama 2,000", or send up to 4 photos of receipts. KATY saves complete entries at once,
+each with **Undo** and **Change**; when something essential is missing (the amount, what it was for, a transfer's
+account, or a likely duplicate) she asks one question with buttons to tap. She uses your usual account (the one you
+used most for that kind in the last 60 days) when you don't name one, and reads receipts into the store, the total and
+every item. "Fill it in myself" opens the step-by-step form. Saving and undo live in `app/src/lib/record.ts`; the
+conversation in `app/src/components/capture/` and `app/src/lib/katy.ts`.
 
 The Anthropic key never goes in the app. It lives with the Edge Function `manna-mascot`
-(`MigraineTracker/supabase/functions/manna-mascot/index.ts`), which uses `claude-haiku-5-5` by default (set `MANNA_MODEL` to change it).
+(`MigraineTracker/supabase/functions/manna-mascot/`), which uses `claude-haiku-5-5` by default (`MANNA_MODEL`).
 
-- **Local:** copy `MigraineTracker/supabase/functions/.env.example` to `.env` (it's git-ignored) and put your key in it.
-  Then from `MigraineTracker` run `npx supabase functions serve` while the stack is up.
-- **Cloud:** `npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-...` then `npx supabase functions deploy manna-mascot`.
+**Monthly limit:** each person gets `MANNA_AI_MONTHLY_LIMIT` units a month (default 100; a message is 1, plus 1 per
+photo), counted in `manna.ai_usage` by the function before Claude is called (migration
+`20261201000000_manna_ai_usage.sql`). `MANNA_AI_UNLIMITED` (comma-separated user ids or emails) lifts the limit for your
+own account. Over the limit, or offline, the phone's own reader takes over and nothing saves without a tap.
 
-In demo mode (`?mock`), a small rule-based reader stands in for Claude, so you can try the chat without a key.
+- **Local:** copy `MigraineTracker/supabase/functions/.env.example` to `.env` (git-ignored) and put your key in it.
+  Then from `MigraineTracker` run `npx supabase functions serve --env-file supabase/functions/.env` while the stack is up.
+- **Cloud:** `npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-... MANNA_AI_UNLIMITED=<your user id>` then
+  `npx supabase db push` and `npx supabase functions deploy manna-mascot`.
+
+In demo mode (`?mock`), a small rule-based reader stands in for Claude, so you can try it without a key (its entries
+always wait for a tap).
 
 ## Try it now (no database needed)
 

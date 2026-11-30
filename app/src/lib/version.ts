@@ -18,6 +18,18 @@ export type Release = {
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.6.0',
+    date: '2026-12-01',
+    title: 'Just tell KATY',
+    notes: [
+      { icon: 'chat', text: 'The + button now opens KATY. Type what happened (“lunch 180, jeep 26”) or send photos of receipts, and she saves it right away. Undo and Change sit on every entry she saves.' },
+      { icon: 'camera', text: 'Send up to 4 photos at once. Each receipt becomes its own entry, with the store and every item on it. A photo of a store or a person becomes their picture.' },
+      { icon: 'spark', text: 'If something’s missing, KATY asks one short question with buttons to tap. She uses your usual account when you don’t say which one.' },
+      { icon: 'cart', text: 'Entries can say where you spent and who it was for, and break a total into items. Activity → Insights shows where you spend the most and who you send to.' },
+      { icon: 'list', text: 'Prefer the old way? “Fill it in myself” is at the top of KATY’s sheet.' },
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-11-19',
     title: 'KATY can reach you now',
