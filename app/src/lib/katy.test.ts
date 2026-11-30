@@ -164,6 +164,18 @@ describe('askKaty', () => {
     expect(r.entries.every((e) => e.status === 'needs')).toBe(true)
   })
 
+  it.each([
+    [400, 'That’s too much for KATY at once.'],
+    [502, 'That was a lot at once. Try fewer photos at a time.'],
+  ])('shows KATY’s own %i error instead of reading on the phone', async (status, error) => {
+    const { readLocally } = await import('./assistant')
+    vi.mocked(readLocally).mockClear()
+    invoke.mockResolvedValue(err(status, { error }))
+    const r = await askKaty({ message: 'a', photos: [photo], history: [], drafts: [], data: baseData() })
+    expect(r).toMatchObject({ reply: error, entries: [], photos: [], usage: null, offline: false })
+    expect(readLocally).not.toHaveBeenCalled()
+  })
+
   it('keeps trying after a 503 that isn’t about the key', async () => {
     invoke.mockResolvedValue(err(503, { error: 'busy' }))
     await askKaty({ message: 'a', photos: [], history: [], drafts: [], data: baseData() })

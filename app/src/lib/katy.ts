@@ -187,6 +187,9 @@ export async function askKaty(input: { message: string; photos: Photo[]; history
         const local = await offline(message, photos, data)
         return { ...local, usage: detail?.usage ?? null, limited: { resetsOn: detail?.resetsOn ?? '' } }
       }
+      // KATY's own refusal ("too much at once", "fewer photos"): say it, don't read it on the phone
+      if ((res?.status === 400 || res?.status === 502) && typeof detail?.error === 'string' && detail.error)
+        return { reply: detail.error, entries: [], photos: [], usage: detail?.usage ?? null, offline: false }
       if (res?.status === 404 || (res?.status === 503 && /ANTHROPIC_API_KEY/.test(String(detail?.error ?? '')))) katyOff = true
       throw new Error(detail?.error ?? 'KATY couldn’t be reached.')
     }
