@@ -19,6 +19,7 @@ const EMPTY: Data = {
   transactions: [],
   notes: [],
   balance_checks: [],
+  gallery: [],
 }
 
 // Postgres numeric arrives as a string from some clients; keep money as numbers everywhere.
@@ -38,6 +39,7 @@ const ORDER: Partial<Record<TableName, [string, boolean]>> = {
   recurring: ['next_due', true],
   goal_entries: ['occurred_on', false],
   notes: ['created_at', false],
+  gallery: ['created_at', false],
   balance_checks: ['checked_on', false],
 }
 

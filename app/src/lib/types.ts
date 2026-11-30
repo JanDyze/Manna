@@ -23,15 +23,17 @@ export type Account = {
 
 export type Category = { id: string; name: string; kind: CategoryKind; icon: string; sort: number; archived: boolean }
 
+export type GalleryImage = { id: string; path: string; label: string | null; created_at?: string }
+
 export type Budget = { id: string; category_id: string; amount: number }
 
-export type Person = { id: string; name: string; note: string | null; /** a photo in the private bucket */ photo_path?: string | null }
+export type Person = { id: string; name: string; note: string | null; /** a photo in the private bucket */ photo_path?: string | null; picture?: string | null }
 
 /** A store or establishment the money went to (or came from). */
-export type Place = { id: string; name: string; note: string | null; photo_path?: string | null }
+export type Place = { id: string; name: string; note: string | null; photo_path?: string | null; picture?: string | null }
 
 /** One line of a broken-down total. Items add up to at most the entry's amount; the rest counts under the entry's category. */
-export type TxItem = { name: string; amount: number; category_id: string | null }
+export type TxItem = { name: string; amount: number; category_id: string | null; picture?: string | null }
 
 export type Debt = {
   id: string
@@ -85,6 +87,7 @@ export type Tx = {
   /** where it was spent or came from */
   place_id?: string | null
   /** the total broken down into items */
+  picture?: string | null
   items?: TxItem[] | null
   /** false = history only: a past entry the balances already reflect. Counted in totals, budgets and the tithe, not in balances. */
   affects_balance?: boolean
@@ -133,6 +136,7 @@ export type Tables = {
   transactions: Tx
   notes: Note
   balance_checks: BalanceCheck
+  gallery: GalleryImage
 }
 
 export type TableName = keyof Tables

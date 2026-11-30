@@ -36,6 +36,7 @@ export function baseData(): Data {
     transactions: [],
     notes: [],
     balance_checks: [],
+    gallery: [],
   }
 }
 

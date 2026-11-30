@@ -90,6 +90,7 @@ export function mockData(): Data {
     transactions: [],
     notes: [],
     balance_checks: [],
+    gallery: [],
   }
   if (s === 'new') return empty
 

@@ -1,0 +1,35 @@
+// A picture on a place, person, entry or breakdown item: one of Manna's icons, a starter brand tile, or an
+// image from the person's own gallery. Stored as one short text value.
+import { brandFor } from './brands'
+import { iconFromNote } from './entryIcon'
+
+export type Picture = { kind: 'icon'; name: string } | { kind: 'brand'; key: string } | { kind: 'gallery'; id: string }
+
+const NAME = /^[a-z0-9-]{1,40}$/
+const UUID = /^[0-9a-f-]{36}$/
+
+export function parsePicture(v?: string | null): Picture | null {
+  if (!v) return null
+  const i = v.indexOf(':')
+  const kind = v.slice(0, i)
+  const rest = v.slice(i + 1)
+  if (kind === 'icon' && NAME.test(rest)) return { kind, name: rest }
+  if (kind === 'brand' && NAME.test(rest)) return { kind, key: rest }
+  if (kind === 'gallery' && UUID.test(rest)) return { kind, id: rest }
+  return null
+}
+
+export function formatPicture(p: Picture): string {
+  return p.kind === 'icon' ? `icon:${p.name}` : p.kind === 'brand' ? `brand:${p.key}` : `gallery:${p.id}`
+}
+
+/** The picture something gets when none was picked: a place's brand tile, an item's or entry's icon. */
+export function autoPicture(kind: 'place' | 'item' | 'entry', name: string | null | undefined): string | null {
+  if (!name?.trim()) return null
+  if (kind === 'place') {
+    const b = brandFor(name)
+    return b ? `brand:${b.key}` : null
+  }
+  const icon = iconFromNote(name)
+  return icon ? `icon:${icon}` : null
+}
