@@ -71,6 +71,19 @@ export function checkReady(e: KatyEntry, data: Data, on = today(), now = Date.no
   if (out.kind === 'transfer') {
     if (!has(out.account_id)) return need(out, 'account', 'Moved from which account?', accountChoices('account_id'))
     if (!has(out.to_account_id) || out.to_account_id === out.account_id) return need(out, 'to_account', 'Moved to which account?', accountChoices('to_account_id', out.account_id))
+  } else if (out.kind === 'bill_paid') {
+    // the bill knows its account; an assumed one from KATY counts as not said. A card is never paid from itself.
+    const bill = data.recurring.find((r) => r.id === out.bill_id)!
+    const card = bill.kind === 'transfer' ? (bill.to_account_id ?? undefined) : undefined
+    const ok = (id?: string | null) => has(id ?? undefined) && id !== card
+    if (!ok(out.account_id) || out.account_assumed) {
+      if (ok(bill.account_id)) out = { ...out, account_id: bill.account_id!, account_assumed: false }
+      else {
+        const usual = usualAccounts(data, on)[bill.kind === 'income' || bill.kind === 'giving' ? bill.kind : 'expense']
+        if (!ok(usual)) return need(out, 'account', bill.kind === 'income' ? 'Received in which account?' : 'Paid from which account?', accountChoices('account_id', card))
+        out = { ...out, account_id: usual!, account_assumed: true }
+      }
+    }
   } else if (!has(out.account_id)) {
     const k = out.kind === 'income' || out.kind === 'giving' ? out.kind : 'expense'
     const usual = usualAccounts(data, on)[k]

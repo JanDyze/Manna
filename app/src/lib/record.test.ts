@@ -42,6 +42,19 @@ describe('checkReady', () => {
     const e = ready({ status: 'needs', missing: 'grouping', question: 'One receipt?' })
     expect(checkReady(e, baseData(), ON)).toBe(e)
   })
+  it('pays a bill from the bill’s own account when none is named', () => {
+    const r = checkReady(ready({ kind: 'bill_paid', bill_id: BILL_ID, account_id: undefined, category_id: undefined }), baseData(), ON)
+    expect(r.status).toBe('ready')
+    expect(r.account_id).toBe(ACC.gcash)
+    expect(r.account_assumed).toBeFalsy()
+  })
+  it('asks which account pays a card bill when the usual account is the card', () => {
+    const d = baseData()
+    d.recurring = [{ ...d.recurring[0], kind: 'transfer', account_id: null, to_account_id: ACC.wallet, category_id: null }]
+    const r = checkReady(ready({ kind: 'bill_paid', bill_id: BILL_ID, account_id: undefined, category_id: undefined }), d, ON)
+    expect(r).toMatchObject({ status: 'needs', missing: 'account' })
+    expect(r.choices?.map((c) => c.value)).toEqual([`account_id:${ACC.gcash}`, `account_id:${ACC.bdo}`])
+  })
   it('needs a name for a loan', () => {
     expect(checkReady(ready({ kind: 'lend', category_id: undefined }), baseData(), ON)).toMatchObject({ status: 'needs', missing: 'what' })
   })

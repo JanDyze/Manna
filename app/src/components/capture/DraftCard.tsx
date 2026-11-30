@@ -41,16 +41,16 @@ export function DraftCard({ entry, offline, busy, error, onChoose, onSave, onSki
           ))}
         </div>
       )}
-      {(!askOnly || error) && (
-        <div className="kcard-actions">
-          <button type="button" className="chip" onClick={onSkip} disabled={busy}>
-            Skip
-          </button>
+      <div className="kcard-actions">
+        <button type="button" className="chip" onClick={onSkip} disabled={busy}>
+          Skip
+        </button>
+        {(!askOnly || error) && (
           <button type="button" className="chip on" onClick={onSave} disabled={busy || entry.status !== 'ready'}>
             {error ? 'Try again' : offline ? 'Save' : 'Save it'}
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </article>
   )
 }

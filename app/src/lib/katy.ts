@@ -5,7 +5,7 @@
 import { supabase } from './supabase'
 import { mock } from './mock'
 import { addDays, today } from './dates'
-import { readLocally, type Entry } from './assistant'
+import { amountIn, readLocally, type Entry } from './assistant'
 import type { Data } from './store'
 import type { Photo } from './photos'
 import type { TxItem } from './types'
@@ -130,6 +130,12 @@ const ALIASES: Record<string, string> = { account: 'account_id', to_account: 'to
 const FIELDS = ['account_id', 'to_account_id', 'category_id', 'occurred_on', 'amount'] as const
 const answered = (e: KatyEntry): KatyEntry => ({ ...e, status: 'ready', missing: undefined, question: undefined, choices: undefined })
 
+/** The amount when a message is nothing but one ("850", "₱1,200", "2k"), else null. */
+export function bareAmount(text: string): number | null {
+  const m = amountIn(text)
+  return m && /^[\s₱.,]*$/.test(m.rest) ? cents(m.amount) : null
+}
+
 /** A tapped chip: fill a field here (no Claude call), confirm or skip a duplicate, or send words back to KATY. */
 export function applyChoice(e: KatyEntry, value: string, label?: string): { entry?: KatyEntry; send?: string; skip?: boolean } {
   if (value === 'confirm:no') return { skip: true }
@@ -151,10 +157,13 @@ export function applyChoice(e: KatyEntry, value: string, label?: string): { entr
 
 // set when the function isn't there or has no key, so later messages go straight to the phone's reader
 let katyOff = false
+const WITH_PHOTO: readonly string[] = ['expense', 'income', 'giving', 'note']
 
 async function offline(message: string, photos: Photo[], data: Data): Promise<KatyReply> {
   const local = await readLocally(message, data, photos[0])
-  return { reply: local.reply, entries: local.entries.map(fromLocal), photos: [], usage: null, offline: true }
+  // the first photo goes with what it was read into
+  const withPhoto = (e: Entry): Entry => (photos[0] && WITH_PHOTO.includes(e.kind) ? { ...e, photo: photos[0] } : e)
+  return { reply: local.reply, entries: local.entries.map((e, i) => fromLocal(withPhoto(e), i)), photos: [], usage: null, offline: true }
 }
 
 /** Send a message (and photos) to KATY. Falls back to the phone's reader when Claude isn't available. */
@@ -178,7 +187,7 @@ export async function askKaty(input: { message: string; photos: Photo[]; history
         const local = await offline(message, photos, data)
         return { ...local, usage: detail?.usage ?? null, limited: { resetsOn: detail?.resetsOn ?? '' } }
       }
-      if (res?.status === 404 || res?.status === 503) katyOff = true
+      if (res?.status === 404 || (res?.status === 503 && /ANTHROPIC_API_KEY/.test(String(detail?.error ?? '')))) katyOff = true
       throw new Error(detail?.error ?? 'KATY couldn’t be reached.')
     }
     return { ...normalize(out), offline: false }

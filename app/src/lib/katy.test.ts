@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { applyChoice, askKaty, buildContext, fromLocal, normalize, usualAccounts, type KatyEntry } from './katy'
+import { applyChoice, askKaty, bareAmount, buildContext, fromLocal, normalize, usualAccounts, type KatyEntry } from './katy'
 import { ACC, CAT, baseData } from './testing'
 import type { Tx } from './types'
 import type { Photo } from './photos'
@@ -78,6 +78,17 @@ describe('fromLocal', () => {
   })
 })
 
+describe('bareAmount', () => {
+  it('reads a message that is only an amount', () => {
+    expect(bareAmount('850')).toBe(850)
+    expect(bareAmount(' ₱1,200.50 ')).toBe(1200.5)
+    expect(bareAmount('2k')).toBe(2000)
+    expect(bareAmount('lunch 850')).toBeNull()
+    expect(bareAmount('850 gcash')).toBeNull()
+    expect(bareAmount('hello')).toBeNull()
+  })
+})
+
 describe('applyChoice', () => {
   const draft: KatyEntry = { ref: 'e1', status: 'needs', kind: 'transfer', amount: 3000, account_id: ACC.bdo, missing: 'to_account', question: 'To which account?' }
   it('sets a field and clears the question', () => {
@@ -153,9 +164,23 @@ describe('askKaty', () => {
     expect(r.entries.every((e) => e.status === 'needs')).toBe(true)
   })
 
-  // last: a 503 switches KATY off for the rest of this module's life
-  it('stops calling the function after a 503', async () => {
-    invoke.mockResolvedValue(err(503, { error: 'no key' }))
+  it('keeps trying after a 503 that isn’t about the key', async () => {
+    invoke.mockResolvedValue(err(503, { error: 'busy' }))
+    await askKaty({ message: 'a', photos: [], history: [], drafts: [], data: baseData() })
+    await askKaty({ message: 'b', photos: [], history: [], drafts: [], data: baseData() })
+    expect(invoke).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the photo on an offline draft', async () => {
+    invoke.mockResolvedValue(err(500, { error: 'x' }))
+    const r = await askKaty({ message: '', photos: [photo], history: [], drafts: [], data: baseData() })
+    expect(r.offline).toBe(true)
+    expect(r.entries[0].photo_indexes).toEqual([0])
+  })
+
+  // last: a 503 about the missing key switches KATY off for the rest of this module's life
+  it('stops calling the function after a 503 about the key', async () => {
+    invoke.mockResolvedValue(err(503, { error: 'KATY isn’t set up yet: add ANTHROPIC_API_KEY to the function’s secrets.' }))
     const a = await askKaty({ message: 'a', photos: [], history: [], drafts: [], data: baseData() })
     expect(a.offline).toBe(true)
     expect(invoke).toHaveBeenCalledTimes(1)

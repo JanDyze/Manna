@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import { peso } from '../../lib/money'
 import { fromISODate } from '../../lib/dates'
-import { applyChoice, askKaty, katyUsage, type KatyEntry, type KatyTurn, type PhotoUse, type Usage } from '../../lib/katy'
+import { applyChoice, askKaty, bareAmount, katyUsage, type KatyEntry, type KatyTurn, type PhotoUse, type Usage } from '../../lib/katy'
 import { checkReady, recordEntry, undoRecord, type UndoRecord } from '../../lib/record'
 import type { Photo } from '../../lib/photos'
 import { Glyph } from '../Glyph'
@@ -15,6 +15,7 @@ import { useToast } from '../Toast'
 import { Composer } from './Composer'
 import { SavedCard } from './SavedCard'
 import { DraftCard } from './DraftCard'
+import { mergeReply } from './mergeReply'
 
 type CardState = 'draft' | 'saving' | 'saved' | 'undone' | 'skipped'
 type Card = { key: string; entry: KatyEntry; photos: Photo[]; uses: PhotoUse[]; state: CardState; undo?: UndoRecord; error?: string; offline: boolean }
@@ -74,7 +75,7 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
 
   function summary(c: Card): string {
     const e = c.entry
-    return `saved ${e.kind} ${e.amount ? peso(e.amount) : ''}${e.place ? ` at ${e.place}` : ''}${e.note ? ` (${e.note})` : ''}`.trim()
+    return `entry: ${e.kind} ${e.amount ? peso(e.amount) : ''}${e.place ? ` at ${e.place}` : ''}${e.note ? ` (${e.note})` : ''}`.trim()
   }
 
   async function send(text: string, photos: Photo[]) {
@@ -93,22 +94,35 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
     try {
     const reply = await askKaty({ message: text, photos, history, drafts: open.map((c) => c.entry), data: storeRef.current.current() })
     if (reply.usage) setUsage(reply.usage)
-    const replaced = new Set<string>()
-    for (const raw of reply.entries) {
-      const prior = open.find((c) => c.entry.ref === raw.ref)
-      const key = prior?.key ?? newId()
-      if (prior) replaced.add(prior.key)
-      const own = prior && !raw.photo_indexes?.length ? prior.photos : photos
-      const uses = prior && !raw.photo_indexes?.length ? prior.uses : reply.photos
-      const entry = checkReady(raw, storeRef.current.current())
-      fresh[key] = { key, entry, photos: own, uses, state: !reply.offline && entry.status === 'ready' ? 'saving' : 'draft', offline: reply.offline }
-      order.push(key)
-    }
-    const notice = reply.limited
+    const away = reply.limited
       ? `You’ve used this month’s KATY messages. They come back on ${longDay(reply.limited.resetsOn)}. Meanwhile I read it on the phone; check before saving.`
       : reply.offline
         ? 'KATY’s offline, so I read it on the phone. Check before saving.'
         : undefined
+    // offline, a bare amount answers the one draft waiting for its amount (keeping its photo), not a new card
+    const amount = reply.offline && !photos.length ? bareAmount(text) : null
+    const waiting = open.filter((c) => c.entry.missing === 'amount')
+    if (amount != null && waiting.length === 1) {
+      const c = waiting[0]
+      const entry = checkReady(applyChoice(c.entry, `amount:${amount}`).entry!, storeRef.current.current())
+      patch(c.key, { entry, error: undefined, offline: true })
+      setLines((ls) => [...ls, { id: newId(), role: 'katy', text: entry.status === 'ready' ? 'Got it. Check it and tap Save.' : (entry.question ?? ''), cards: [], notice: away }])
+      setMood('nod')
+      return
+    }
+    const { completed, fresh: added } = mergeReply(open, reply.entries)
+    let recheck = false
+    const place = (key: string, raw: KatyEntry, prior?: Card) => {
+      const own = prior && !raw.photo_indexes?.length ? prior : undefined
+      const entry = checkReady(raw, storeRef.current.current())
+      if (!reply.offline && raw.status === 'ready' && entry.status !== 'ready') recheck = true
+      fresh[key] = { key, entry, photos: own?.photos ?? photos, uses: own?.uses ?? reply.photos, state: !reply.offline && entry.status === 'ready' ? 'saving' : 'draft', offline: reply.offline }
+      order.push(key)
+    }
+    for (const [key, raw] of completed) place(key, raw, open.find((c) => c.key === key))
+    for (const raw of added) place(newId(), raw)
+    const replaced = new Set(completed.keys())
+    const notice = away ?? (recheck ? 'I need one more check before saving this.' : undefined)
     setLines((ls) => [...ls.map((l) => (l.role === 'katy' ? { ...l, cards: l.cards.filter((k) => !replaced.has(k)) } : l)), { id: newId(), role: 'katy', text: reply.reply, cards: order, notice }])
     setCards((cs) => ({ ...cs, ...fresh }))
     } catch (err) {

@@ -1,13 +1,8 @@
-// Talking to the mascot. Claude does the understanding (supabase/functions/manna-mascot). A small rule-based
-// reader on the device stands in for it in demo mode, when the function has no key yet, or when it can't be
-// reached (offline). Either way nothing is saved until the person confirms each entry.
-import { supabase } from './supabase'
-import { mock } from './mock'
+// The phone's own reader for KATY: a small rule-based reader for typed words and on-device OCR for receipts.
+// It stands in for Claude (katy.ts) in demo mode, when the function has no key yet, when it can't be reached,
+// or over the monthly limit. Also keeps receipt photos (one upload per photo).
 import { addDays, today } from './dates'
-import { addDebt } from './actions'
 import type { Data } from './store'
-import type { useStore } from './store'
-import type { Tx } from './types'
 import { uploadPhoto, type Photo } from './photos'
 import { readReceipt, ReaderUnavailable, type ReadReceipt } from './receipt'
 
@@ -28,64 +23,6 @@ export type Entry = {
   /** a photo to keep with it: the receipt it was read from, or one added on a note */
   photo?: Photo
 }
-export type Turn = { role: 'user' | 'assistant'; text: string; entries?: Entry[] }
-
-/** Kinds a receipt photo belongs with. */
-const WITH_PHOTO: EntryKind[] = ['expense', 'income', 'giving', 'note']
-
-// set once the mascot function answers that it isn't there or has no key, so later messages don't wait on it
-let claudeOff = false
-
-/** Send a message (and maybe a photo of a receipt); get a reply and proposed entries. Without Claude (the demo,
- *  no key, or no connection) the phone reads it: rules for typed words, on-device OCR for photos. */
-export async function ask(message: string, history: Turn[], data: Data, photo?: Photo): Promise<{ reply: string; entries: Entry[] }> {
-  let out: { reply: string; entries: Entry[] }
-  if (mock || claudeOff) out = await readLocally(message, data, photo)
-  else {
-    try {
-      out = await askClaude(message, history, data, photo)
-    } catch (e) {
-      console.warn('KATY: Claude unavailable, reading on the phone instead.', e)
-      out = await readLocally(message, data, photo)
-    }
-  }
-  // the receipt goes along with what it was read into
-  if (photo) out.entries = out.entries.map((e) => (WITH_PHOTO.includes(e.kind) ? { ...e, photo } : e))
-  return out
-}
-
-async function askClaude(message: string, history: Turn[], data: Data, photo?: Photo): Promise<{ reply: string; entries: Entry[] }> {
-  const context = {
-    today: today(),
-    tithePercent: data.settings.tithe_percent,
-    accounts: data.accounts.filter((a) => !a.archived).map((a) => ({ id: a.id, name: a.name, kind: a.kind })),
-    categories: data.categories.filter((c) => !c.archived).map((c) => ({ id: c.id, name: c.name, kind: c.kind })),
-    people: data.people.map((p) => ({ name: p.name })),
-    // KATY's memory: the notes still open, so she can answer about them
-    notes: data.notes.filter((n) => !n.done_at).map((n) => ({ body: n.body, person: n.person, amount: n.amount, remind_on: n.remind_on, saved_on: n.created_at?.slice(0, 10) ?? null })),
-  }
-  const { data: out, error } = await supabase.functions.invoke('manna-mascot', {
-    body: { message, history: history.map((t) => ({ role: t.role, text: t.text })), context, image: photo ? { media_type: photo.type, data: photo.base64 } : undefined },
-  })
-  if (error) {
-    const res = (error as { context?: Response }).context
-    // not deployed, or deployed without a key: stop asking it this session
-    if (res?.status === 404 || res?.status === 503) claudeOff = true
-    // the function's own message is friendlier than the transport error
-    const detail = await res?.json?.().catch(() => null)
-    throw new Error(detail?.error ?? 'I couldn’t reach my thinking just now.')
-  }
-  return { reply: out.reply ?? '', entries: (out.entries ?? []).map((e: Entry) => fill(e, data)) }
-}
-
-/** Give an entry a category when it has none, so it always saves cleanly. */
-function fill(e: Entry, data: Data): Entry {
-  if (['expense', 'income', 'giving'].includes(e.kind) && !e.category_id) {
-    const other = data.categories.find((c) => c.kind === e.kind && !c.archived && c.name === 'Other') ?? data.categories.find((c) => c.kind === e.kind && !c.archived)
-    return { ...e, category_id: other?.id }
-  }
-  return e
-}
 
 // one upload per photo, even when a receipt becomes two entries
 const uploaded = new WeakMap<Photo, Promise<string>>()
@@ -97,37 +34,6 @@ export function keepPhoto(userId: string, photo: Photo): Promise<string> {
     uploaded.set(photo, path)
   }
   return path
-}
-
-/** Save one confirmed entry. */
-export async function save(s: ReturnType<typeof useStore>, e: Entry) {
-  const photo = e.photo && WITH_PHOTO.includes(e.kind) ? await keepPhoto(s.data.settings.user_id, e.photo) : null
-  if (e.kind === 'note')
-    return s.insert('notes', { body: (e.note ?? '').trim(), person: e.person?.trim() || null, amount: e.amount > 0 ? e.amount : null, remind_on: e.remind_on || null, done_at: null, image_path: photo })
-  if (e.kind === 'lend' || e.kind === 'borrow') {
-    return addDebt(s, {
-      personName: e.person ?? 'Someone',
-      direction: e.kind === 'lend' ? 'owed_to_me' : 'i_owe',
-      title: e.note?.trim() || (e.kind === 'lend' ? 'Loan' : 'Borrowed'),
-      principal: e.amount,
-      startedOn: e.occurred_on,
-      dueOn: null,
-      note: null,
-      accountId: e.account_id,
-    })
-  }
-  return s.insert('transactions', {
-    kind: e.kind,
-    amount: Math.round(e.amount * 100) / 100,
-    occurred_on: e.occurred_on,
-    account_id: e.account_id,
-    to_account_id: e.kind === 'transfer' ? e.to_account_id ?? null : null,
-    category_id: e.kind === 'transfer' ? null : e.category_id ?? null,
-    debt_id: null,
-    recurring_id: null,
-    note: e.note?.trim() || null,
-    receipt_path: photo,
-  } as Partial<Tx>)
 }
 
 // ---------------- demo mode: a small reader for everyday phrases ----------------

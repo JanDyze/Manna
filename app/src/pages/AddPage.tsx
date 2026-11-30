@@ -13,12 +13,12 @@ import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/Confirm'
 import { PickPhoto, Thumb } from '../components/Photo'
 import { removePhoto, type Photo } from '../lib/photos'
-import { ask, keepPhoto } from '../lib/assistant'
+import { keepPhoto } from '../lib/assistant'
 import { morph, morphing, settled } from '../lib/morph'
 import { ItemsEditor, PartyField } from '../components/Party'
 import { byUse, cleanItems, emptyParty, itemsSum, resolveParty, toDrafts, type ItemDraft, type PartyDraft } from '../lib/parties'
 import { recordEntry } from '../lib/record'
-import type { KatyKind } from '../lib/katy'
+import { askKaty, type KatyKind } from '../lib/katy'
 
 const KINDS: { kind: TxKind; label: string }[] = [
   { kind: 'expense', label: 'Expense' },
@@ -156,16 +156,17 @@ export function AddPage() {
     if (!read) return
     setReading(true)
     try {
-      const out = await ask('', [], data, p)
+      const noTotal = 'I couldn’t make out the total. Type it in and I’ll keep the photo.'
+      const out = await askKaty({ message: '', photos: [p], history: [], drafts: [], data: store.current() })
       const e = out.entries.find((x) => x.kind === 'expense' || x.kind === 'income' || x.kind === 'giving')
-      if (!e) return setHeard(out.reply || 'I couldn’t make out the total. Type it in and I’ll keep the photo.')
+      if (!e) return setHeard(out.reply || noTotal)
       setKind(e.kind as TxKind)
-      setAmount(String(e.amount))
+      if (e.amount != null) setAmount(String(e.amount))
       if (e.note) setNote(e.note)
       if (e.category_id) setCategoryId(e.category_id)
       if (e.account_id) setAccountId(e.account_id)
       if (e.occurred_on) setDate(e.occurred_on)
-      setHeard(out.reply || 'Filled in from the receipt. Check it before saving.')
+      setHeard(e.amount == null ? noTotal : out.reply || 'Filled in from the receipt. Check it before saving.')
     } catch (err) {
       setHeard((err as Error).message)
     } finally {

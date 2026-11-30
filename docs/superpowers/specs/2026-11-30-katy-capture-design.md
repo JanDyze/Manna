@@ -25,7 +25,8 @@ A monthly per-user limit keeps the Claude bill bounded.
 
 ### Opening
 The centre + button in the bottom bar opens the **capture sheet** (a full-height bottom sheet) instead of
-`/add`. "Tell KATY" and the camera button on Today open the same sheet (the camera pre-attaches the photo).
+`/add`. "Tell KATY" on Today opens the same sheet. The sheet accepts initial photos (pre-attached to the
+composer) for future use; nothing opens it with a photo yet.
 The header shows KATY and a **Fill it in myself** link that opens `/add`.
 
 The composer has a multi-line message box (placeholder "What did you spend or receive?"), a photo button
@@ -154,8 +155,9 @@ with `resolveParty`'s photo path.
 ### Database (MigraineTracker migration `20261201000000_manna_ai_usage.sql`)
 - `manna.ai_usage (user_id uuid, month date, messages int, photos int, units int, updated_at, primary key (user_id, month))`.
   RLS: owner can select; no insert/update/delete for `authenticated`.
-- `manna.use_ai(p_user uuid, p_units int, p_cap int) returns int`: atomically adds `p_units` only when
-  `units + p_units <= p_cap` (or `p_cap` is null), returning the new total, or `-1` when refused. Executable by
+- `manna.use_ai(p_user uuid, p_messages int, p_photos int, p_cap int) returns int`: atomically adds
+  `p_messages + p_photos` units (and the message and photo counts) only when the new units stay `<= p_cap` (or
+  `p_cap` is null), returning the new total, or `-1` when refused. Negative values give a refund. Executable by
   `service_role` only.
 
 ### `manna-mascot` function
@@ -172,7 +174,7 @@ with `resolveParty`'s photo path.
 - `lib/assistant.ts`: new request and response types, multiple photos, drafts; on-phone reader returns drafts.
 - `components/capture/` (new): `CaptureSheet.tsx`, `Composer.tsx`, `SavedCard.tsx`, `DraftCard.tsx`;
   replaces `components/MascotChat.tsx`.
-- The centre + button and Today's "Tell KATY" and camera open the capture sheet; `/add` remains for
+- The centre + button and Today's "Tell KATY" open the capture sheet; `/add` remains for
   "Fill it in myself" and Edit. `AddPage` saves through `lib/record.ts`.
 - `lib/version.ts`: a "What's new" entry.
 
