@@ -36,9 +36,9 @@ export async function ensureParty(store: ReturnType<typeof useStore>, k: PartyKi
   const name = d.name.trim()
   if (!name) return { id: null, created: false, photoPath: null }
   const table = partyTable(k)
-  const list = partyList(store.data, k)
+  const list = partyList(store.current(), k)
   const existing = (d.id ? list.find((p) => p.id === d.id && same(p.name, name)) : undefined) ?? findByName(list, name)
-  const photo = d.photo ? await keepPhoto(store.data.settings.user_id, d.photo) : null
+  const photo = d.photo ? await keepPhoto(store.current().settings.user_id, d.photo) : null
   if (existing) {
     if (photo) {
       await store.update(table, existing.id, { photo_path: photo })

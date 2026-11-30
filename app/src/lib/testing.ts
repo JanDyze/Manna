@@ -39,25 +39,27 @@ export function baseData(): Data {
   }
 }
 
-/** A store whose insert/update/remove change `store.data` in place, like the real one does in mock mode. */
+/** A store like the real one: `data` stays the snapshot it was created with, `current()` is the latest. */
 export function fakeStore(data: Data): Store {
+  let latest = data
   const s = {
     data,
+    current: () => latest,
     loading: false,
     error: null,
     async insert<T extends TableName>(table: T, row: Partial<Tables[T]>) {
       const saved = { ...row, id: crypto.randomUUID(), created_at: new Date().toISOString() } as unknown as Tables[T]
-      s.data = { ...s.data, [table]: [...(s.data[table] as Tables[T][]), saved] }
+      latest = { ...latest, [table]: [...(latest[table] as Tables[T][]), saved] }
       return saved
     },
     async update<T extends TableName>(table: T, id: string, patch: Partial<Tables[T]>) {
-      const rows = s.data[table] as Tables[T][]
+      const rows = latest[table] as Tables[T][]
       const saved = { ...rows.find((r) => (r as { id: string }).id === id), ...patch } as Tables[T]
-      s.data = { ...s.data, [table]: rows.map((r) => ((r as { id: string }).id === id ? saved : r)) }
+      latest = { ...latest, [table]: rows.map((r) => ((r as { id: string }).id === id ? saved : r)) }
       return saved
     },
     async remove(table: TableName, id: string) {
-      s.data = { ...s.data, [table]: (s.data[table] as { id: string }[]).filter((r) => r.id !== id) }
+      latest = { ...latest, [table]: (latest[table] as { id: string }[]).filter((r) => r.id !== id) }
     },
     async saveSettings() {},
   }

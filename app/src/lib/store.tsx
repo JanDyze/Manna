@@ -43,6 +43,8 @@ const ORDER: Partial<Record<TableName, [string, boolean]>> = {
 
 type Store = {
   data: Data
+  /** the latest data, even right after a write (`data` is the snapshot of one render) */
+  current: () => Data
   loading: boolean
   error: string | null
   insert: <T extends TableName>(table: T, row: Partial<Tables[T]>) => Promise<Tables[T]>
@@ -97,7 +99,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const put = useCallback(<T extends TableName>(table: T, row: Tables[T]) => {
-    setData((d) => ({ ...d, [table]: [...(d[table] as Tables[T][]).filter((r) => r.id !== row.id), row] }))
+    const d = dataRef.current
+    const next = { ...d, [table]: [...(d[table] as Tables[T][]).filter((r) => r.id !== row.id), row] }
+    dataRef.current = next
+    setData(next)
   }, [])
 
   const insert = useCallback(
@@ -138,7 +143,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.from(table).delete().eq('id', id)
       if (error) throw new Error(error.message)
     }
-    setData((d) => ({ ...d, [table]: (d[table] as { id: string }[]).filter((r) => r.id !== id) }))
+    const d = dataRef.current
+    const next = { ...d, [table]: (d[table] as { id: string }[]).filter((r) => r.id !== id) }
+    dataRef.current = next
+    setData(next)
   }, [])
 
   const saveSettings = useCallback(async (patch: Partial<Settings>) => {
@@ -146,10 +154,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.from('settings').update(patch).eq('user_id', dataRef.current.settings.user_id)
       if (error) throw new Error(error.message)
     }
-    setData((d) => ({ ...d, settings: { ...d.settings, ...patch } }))
+    const d = dataRef.current
+    const next = { ...d, settings: { ...d.settings, ...patch } }
+    dataRef.current = next
+    setData(next)
   }, [])
 
-  const value = useMemo(() => ({ data, loading, error, insert, update, remove, saveSettings }), [data, loading, error, insert, update, remove, saveSettings])
+  const current = useCallback(() => dataRef.current, [])
+  const value = useMemo(() => ({ data, current, loading, error, insert, update, remove, saveSettings }), [data, current, loading, error, insert, update, remove, saveSettings])
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }
 

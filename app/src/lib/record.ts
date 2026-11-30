@@ -114,9 +114,19 @@ export function checkReady(e: KatyEntry, data: Data, on = today(), now = Date.no
 
 /** Save a ready entry. `photos` are the message's photos; `uses` says which are a place's or person's picture. */
 export async function recordEntry(store: Store, e: KatyEntry, photos: Photo[] = [], uses: PhotoUse[] = [], opts: RecordOptions = {}): Promise<UndoRecord> {
-  const { data } = store
-  const uid = data.settings.user_id
   const rec: UndoRecord = { txIds: [], photoPaths: [] }
+  try {
+    return await save(store, e, photos, uses, opts, rec)
+  } catch (err) {
+    // something may already be saved: take it back, so a failed save leaves nothing behind
+    await undoRecord(store, rec).catch(() => {})
+    throw err
+  }
+}
+
+async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[], opts: RecordOptions, rec: UndoRecord): Promise<UndoRecord> {
+  const data = store.current()
+  const uid = data.settings.user_id
   const receipt = (e.photo_indexes ?? []).map((i) => photos[i]).find(Boolean) ?? null
   const partyPhoto = (use: 'place' | 'person', name?: string) => {
     const u = uses.find((x) => x.use === use && (!x.name || !name || x.name.trim().toLowerCase() === name.trim().toLowerCase()))
@@ -163,8 +173,8 @@ export async function recordEntry(store: Store, e: KatyEntry, photos: Photo[] = 
   const transfer = e.kind === 'transfer'
   const none = { id: null, created: false, photoPath: null }
   const place = transfer ? none : await ensureParty(store, 'place', opts.place ?? { id: null, name: e.place ?? '', photo: partyPhoto('place', e.place) })
-  const person = transfer ? none : await ensureParty(store, 'person', opts.person ?? { id: null, name: e.person ?? '', photo: partyPhoto('person', e.person) })
   if (place.created && place.id) rec.createdPlace = { id: place.id, photoPath: place.photoPath }
+  const person = transfer ? none : await ensureParty(store, 'person', opts.person ?? { id: null, name: e.person ?? '', photo: partyPhoto('person', e.person) })
   if (person.created && person.id) rec.createdPerson = { id: person.id, photoPath: person.photoPath }
   const receiptPath = receipt ? await keepPhoto(uid, receipt) : null
   if (receiptPath) rec.photoPaths.push(receiptPath)
@@ -191,20 +201,20 @@ export async function recordEntry(store: Store, e: KatyEntry, photos: Photo[] = 
 
 /** Take a save back: its entries, loan, note or bill payment, and any person or place it created that nothing else uses. */
 export async function undoRecord(store: Store, rec: UndoRecord): Promise<void> {
-  const { data } = store
+  const data = store.current()
   const gone = new Set(rec.txIds)
   if (rec.debtId) for (const t of data.transactions) if (t.debt_id === rec.debtId) gone.add(t.id)
   for (const id of gone) await store.remove('transactions', id)
   if (rec.debtId) await store.remove('debts', rec.debtId)
   if (rec.noteId) await store.remove('notes', rec.noteId)
   if (rec.billId && rec.billBefore) await store.update('recurring', rec.billId, rec.billBefore)
-  const usedBy = (key: 'place_id' | 'person_id', id: string) => data.transactions.some((t) => !gone.has(t.id) && t[key] === id)
+  const usedBy = (key: 'place_id' | 'person_id', id: string) => store.current().transactions.some((t) => !gone.has(t.id) && t[key] === id)
   if (rec.createdPlace && !usedBy('place_id', rec.createdPlace.id)) {
     await store.remove('places', rec.createdPlace.id)
     void removePhoto(rec.createdPlace.photoPath)
   }
   const p = rec.createdPerson
-  if (p && !usedBy('person_id', p.id) && !data.debts.some((d) => d.id !== rec.debtId && d.person_id === p.id)) {
+  if (p && !usedBy('person_id', p.id) && !store.current().debts.some((d) => d.id !== rec.debtId && d.person_id === p.id)) {
     await store.remove('people', p.id)
     void removePhoto(p.photoPath)
   }

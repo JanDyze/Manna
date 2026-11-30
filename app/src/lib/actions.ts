@@ -11,7 +11,7 @@ type Store = ReturnType<typeof useStore>
  * the card. A bill with payments_left counts down, and the last payment finishes it (it stops reminding).
  */
 export async function payBill(s: Store, bill: Recurring, opts: { accountId?: string; amount?: number; on?: string } = {}) {
-  const accountId = opts.accountId ?? bill.account_id ?? s.data.accounts.find((a) => !a.archived && a.id !== bill.to_account_id)?.id
+  const accountId = opts.accountId ?? bill.account_id ?? s.current().accounts.find((a) => !a.archived && a.id !== bill.to_account_id)?.id
   if (!accountId) throw new Error('Add an account first, so Manna knows where the money came from.')
   const card = bill.kind === 'transfer'
   if (card && (!bill.to_account_id || bill.to_account_id === accountId)) throw new Error('Pick the card this payment goes to, and a different account to pay from.')
@@ -51,7 +51,7 @@ export async function addDebt(
   input: { personName: string; direction: Direction; title: string; principal: number; startedOn: string; dueOn: string | null; note: string | null; accountId: string | null },
 ) {
   const name = input.personName.trim()
-  let person = s.data.people.find((p) => p.name.toLowerCase() === name.toLowerCase())
+  let person = s.current().people.find((p) => p.name.trim().toLowerCase() === name.toLowerCase())
   if (!person) person = await s.insert('people', { name, note: null })
   const debt = await s.insert('debts', {
     person_id: person.id,
