@@ -42,6 +42,10 @@ export type KatyTurn = { role: 'user' | 'assistant'; text: string }
 export type KatyReply = { reply: string; entries: KatyEntry[]; photos: PhotoUse[]; usage: Usage | null; offline: boolean; limited?: { resetsOn: string } }
 export type UsualKind = 'expense' | 'income' | 'giving'
 
+const KINDS: readonly string[] = ['expense', 'income', 'giving', 'transfer', 'lend', 'borrow', 'note', 'bill_paid']
+const MISSING: readonly string[] = ['amount', 'what', 'account', 'to_account', 'grouping', 'duplicate', 'date']
+const cents = (n: number) => Math.round(n * 100) / 100
+
 /** Each kind's usual account: the one used most in the last 60 days, else the first cash account, else the first. */
 export function usualAccounts(data: Data, on = today()): Record<UsualKind, string | null> {
   const live = data.accounts.filter((a) => !a.archived).sort((a, b) => a.sort - b.sort)
@@ -88,11 +92,12 @@ export function normalize(raw: unknown): Omit<KatyReply, 'offline'> {
   const entries = (Array.isArray(r.entries) ? r.entries : []) as Record<string, unknown>[]
   return {
     reply: String(r.reply ?? ''),
-    entries: entries.map((e, i) => ({
+    entries: entries.filter((e) => e && typeof e.kind === 'string' && KINDS.includes(e.kind)).map((e, i) => ({
       ...(e as unknown as KatyEntry),
       ref: String(e.ref || `k${Date.now().toString(36)}${i}`),
       status: e.status === 'ready' ? 'ready' : 'needs',
-      amount: typeof e.amount === 'number' && e.amount > 0 ? e.amount : null,
+      amount: typeof e.amount === 'number' && e.amount > 0 ? cents(e.amount) : null,
+      missing: typeof e.missing === 'string' && MISSING.includes(e.missing) ? (e.missing as Missing) : undefined,
       items: Array.isArray(e.items) ? (e.items as TxItem[]).filter((x) => x && typeof x.name === 'string' && typeof x.amount === 'number' && x.amount > 0) : undefined,
       choices: Array.isArray(e.choices) ? (e.choices as Choice[]).filter((c) => c && typeof c.label === 'string' && typeof c.value === 'string') : undefined,
     })),
@@ -133,7 +138,9 @@ export function applyChoice(e: KatyEntry, value: string): { entry?: KatyEntry; s
   const field = value.slice(0, i)
   if (i > 0 && (FIELDS as readonly string[]).includes(field)) {
     const v = value.slice(i + 1)
-    const patch: Partial<KatyEntry> = field === 'amount' ? { amount: Number(v) } : { [field]: v, ...(field === 'account_id' && { account_assumed: false }) }
+    const n = Number(v)
+    if (field === 'amount' && (v.trim() === '' || !Number.isFinite(n) || n <= 0)) return { entry: e }
+    const patch: Partial<KatyEntry> = field === 'amount' ? { amount: cents(n) } : { [field]: v, ...(field === 'account_id' && { account_assumed: false }) }
     return { entry: answered({ ...e, ...patch }) }
   }
   return { send: value.startsWith('say:') ? value.slice(4) : value }
@@ -181,6 +188,10 @@ export async function askKaty(input: { message: string; photos: Photo[]; history
 /** This month's usage, for the "messages left" line before the first message. */
 export async function katyUsage(): Promise<Usage | null> {
   if (mock || katyOff) return null
-  const { data, error } = await supabase.functions.invoke('manna-mascot', { body: { usageOnly: true } })
-  return error ? null : ((data?.usage as Usage | undefined) ?? null)
+  try {
+    const { data, error } = await supabase.functions.invoke('manna-mascot', { body: { usageOnly: true } })
+    return error ? null : ((data?.usage as Usage | undefined) ?? null)
+  } catch {
+    return null
+  }
 }

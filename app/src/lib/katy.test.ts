@@ -1,7 +1,16 @@
-import { describe, expect, it } from 'vitest'
-import { applyChoice, buildContext, fromLocal, normalize, usualAccounts, type KatyEntry } from './katy'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { applyChoice, askKaty, buildContext, fromLocal, normalize, usualAccounts, type KatyEntry } from './katy'
 import { ACC, CAT, baseData } from './testing'
 import type { Tx } from './types'
+import type { Photo } from './photos'
+
+const invoke = vi.hoisted(() => vi.fn())
+vi.mock('./supabase', () => ({ supabase: { functions: { invoke } } }))
+vi.mock('./mock', () => ({ mock: false }))
+vi.mock('./assistant', async () => ({
+  ...(await vi.importActual<typeof import('./assistant')>('./assistant')),
+  readLocally: vi.fn(async () => ({ reply: 'Local', entries: [{ kind: 'expense', amount: 50, account_id: 'acc-wallet', occurred_on: '2026-11-30' }] })),
+}))
 
 const tx = (account_id: string, occurred_on: string, kind: Tx['kind'] = 'expense'): Tx => ({
   id: crypto.randomUUID(), kind, amount: 100, occurred_on, account_id, to_account_id: null, category_id: CAT.food, debt_id: null, recurring_id: null, note: null,
@@ -15,6 +24,14 @@ describe('usualAccounts', () => {
     const d = baseData()
     d.transactions = [tx(ACC.gcash, '2026-11-20'), tx(ACC.gcash, '2026-11-21'), tx(ACC.wallet, '2026-11-22'), tx(ACC.wallet, '2026-08-01'), tx(ACC.wallet, '2026-08-02'), tx(ACC.wallet, '2026-08-03'), tx(ACC.bdo, '2026-11-15', 'income')]
     expect(usualAccounts(d, '2026-11-30')).toEqual({ expense: ACC.gcash, income: ACC.bdo, giving: ACC.wallet })
+  })
+})
+
+describe('usualAccounts ties', () => {
+  it('prefers the account with the lower sort when used equally', () => {
+    const d = baseData()
+    d.transactions = [tx(ACC.bdo, '2026-11-20'), tx(ACC.gcash, '2026-11-21')]
+    expect(usualAccounts(d, '2026-11-30').expense).toBe(ACC.gcash)
   })
 })
 
@@ -41,6 +58,15 @@ describe('normalize', () => {
   })
 })
 
+describe('normalize hardening', () => {
+  it('drops unknown kinds and bad missing values, rounds amounts', () => {
+    const r = normalize({ entries: [{ kind: 'teleport', amount: 5 }, { kind: 'expense', missing: 'bogus', amount: 12.345 }] })
+    expect(r.entries).toHaveLength(1)
+    expect(r.entries[0].missing).toBeUndefined()
+    expect(r.entries[0].amount).toBe(12.35)
+  })
+})
+
 describe('fromLocal', () => {
   it('turns an on-phone reading into a draft, asking for a missing amount', () => {
     const e = fromLocal({ kind: 'expense', amount: 0, account_id: ACC.wallet, occurred_on: '2026-11-30', note: 'Receipt' }, 0)
@@ -62,6 +88,14 @@ describe('applyChoice', () => {
   it('parses amounts', () => {
     expect(applyChoice(draft, 'amount:250.5').entry?.amount).toBe(250.5)
   })
+  it('leaves the entry alone for a bad amount', () => {
+    expect(applyChoice(draft, 'amount:abc').entry).toBe(draft)
+    expect(applyChoice(draft, 'amount:').entry).toBe(draft)
+    expect(applyChoice(draft, 'amount:0').entry).toBe(draft)
+  })
+  it('rounds amounts to cents', () => {
+    expect(applyChoice(draft, 'amount:12.345').entry?.amount).toBe(12.35)
+  })
   it('confirms or skips a duplicate', () => {
     expect(applyChoice(draft, 'confirm:yes').entry?.confirmed).toBe(true)
     expect(applyChoice(draft, 'confirm:no').skip).toBe(true)
@@ -72,5 +106,51 @@ describe('applyChoice', () => {
   it('sends anything else back to KATY', () => {
     expect(applyChoice(draft, 'Separate receipts').send).toBe('Separate receipts')
     expect(applyChoice(draft, 'say:One receipt').send).toBe('One receipt')
+  })
+})
+
+const photo = { blob: new Blob(), url: 'u', base64: 'AAA', type: 'image/jpeg' } as Photo
+const err = (status: number, body: unknown) => ({ data: null, error: { context: new Response(JSON.stringify(body), { status }) } })
+
+describe('askKaty', () => {
+  beforeEach(() => {
+    invoke.mockReset()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+
+  it('passes the answer through and limits what it sends', async () => {
+    invoke.mockResolvedValue({ data: { reply: 'Saved', entries: [{ kind: 'expense', status: 'ready', amount: 90 }], photos: [], usage: { used: 3, limit: 100 } }, error: null })
+    const history = Array.from({ length: 12 }, (_, i) => ({ role: 'user' as const, text: String(i) }))
+    const drafts: KatyEntry[] = [{ ref: 'd1', status: 'needs', kind: 'expense', amount: 5, confirmed: true }]
+    const r = await askKaty({ message: 'coffee', photos: Array(6).fill(photo), history, drafts, data: baseData() })
+    expect(r.offline).toBe(false)
+    expect(r.usage).toEqual({ used: 3, limit: 100 })
+    expect(r.entries[0]).toMatchObject({ kind: 'expense', status: 'ready', amount: 90 })
+    const body = invoke.mock.calls[0][1].body
+    expect(body.images.length).toBe(4)
+    expect(body.history.length).toBe(8)
+    expect(body.drafts[0].confirmed).toBeUndefined()
+    expect(body.drafts[0].ref).toBe('d1')
+  })
+
+  it('falls back to the phone when over the limit', async () => {
+    invoke.mockResolvedValue(err(429, { error: 'x', resetsOn: '2026-12-01', usage: { used: 100, limit: 100 } }))
+    const r = await askKaty({ message: 'coffee', photos: [], history: [], drafts: [], data: baseData() })
+    expect(r.offline).toBe(true)
+    expect(r.limited?.resetsOn).toBe('2026-12-01')
+    expect(r.usage?.used).toBe(100)
+    expect(r.entries.length).toBeGreaterThan(0)
+    expect(r.entries.every((e) => e.status === 'needs')).toBe(true)
+  })
+
+  // last: a 503 switches KATY off for the rest of this module's life
+  it('stops calling the function after a 503', async () => {
+    invoke.mockResolvedValue(err(503, { error: 'no key' }))
+    const a = await askKaty({ message: 'a', photos: [], history: [], drafts: [], data: baseData() })
+    expect(a.offline).toBe(true)
+    expect(invoke).toHaveBeenCalledTimes(1)
+    const b = await askKaty({ message: 'b', photos: [], history: [], drafts: [], data: baseData() })
+    expect(b.offline).toBe(true)
+    expect(invoke).toHaveBeenCalledTimes(1)
   })
 })
