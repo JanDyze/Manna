@@ -29,6 +29,17 @@ export function findByName(list: (Person | Place)[], name: string) {
 }
 
 /**
+ * What a picture picked in the form becomes when the name is retyped. A picked logo belonged to the old name, so a
+ * new name drops it and gets its own tile; icons and photos stay, unless the new name is a different existing
+ * person or place, which keeps its own picture. undefined = no picture picked here.
+ */
+export function keepOnRename(p: string | null | undefined, list: (Person | Place)[], pickedId: string | undefined, name: string): string | null | undefined {
+  const other = findByName(list, name)
+  if (other && other.id !== pickedId) return undefined
+  return p?.startsWith('brand:') ? undefined : p
+}
+
+/**
  * Turn a draft into a person or place: the existing one, or a new one added now. A new photo goes into the gallery
  * and becomes its picture (the path is also kept in photo_path for older app versions); an explicit picture is
  * stored as is; a new place with neither gets its brand tile if it has one. Says whether it was created, the photo
@@ -58,7 +69,8 @@ export async function ensureParty(
     if (existing) {
       if (picture || photoPath) await store.update(table, existing.id, { ...(photoPath && { photo_path: photoPath }), ...(picture && { picture }) })
       // "No picture" chosen for one that had a picture
-      else if (d.picture === null && existing.picture) await store.update(table, existing.id, { picture: null })
+      // (an older photo_path would otherwise come back as the picture)
+      else if (d.picture === null && (existing.picture || existing.photo_path)) await store.update(table, existing.id, { picture: null, photo_path: null })
       if (photoPath && existing.photo_path && existing.photo_path !== photoPath && !store.current().gallery.some((g) => g.path === existing.photo_path)) void removePhoto(existing.photo_path)
       return { id: existing.id, created: false, photoPath: null, galleryId }
     }

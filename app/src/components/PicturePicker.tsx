@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { BRANDS, BRAND_GROUPS, brandByKey, brandFor } from '../lib/brands'
 import { addToGallery } from '../lib/gallery'
 import { autoPicture, parsePicture } from '../lib/picture'
-import { brandMatches, iconMatches } from '../lib/pictureSearch'
+import { brandMatches, iconLabel, iconMatches } from '../lib/pictureSearch'
 import { useStore } from '../lib/store'
 import { ICON_GROUPS } from './icons-more'
 import { Glyph } from './Glyph'
@@ -56,7 +56,7 @@ export function PicturePicker({ value, name, kind, onPick, onClose }: { value?: 
     )
   }
   const iconBtn = (n: string) => (
-    <button key={n} type="button" className="icon-pick" aria-pressed={current === `icon:${n}`} aria-label={n} title={n} onClick={() => choose(`icon:${n}`)}>
+    <button key={n} type="button" className="icon-pick" aria-pressed={current === `icon:${n}`} aria-label={iconLabel(n)} title={iconLabel(n)} onClick={() => choose(`icon:${n}`)}>
       <Glyph name={n} size={24} />
     </button>
   )

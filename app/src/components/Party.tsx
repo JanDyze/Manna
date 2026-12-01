@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Category, Person, Place } from '../lib/types'
 import { usePhotoUrl } from '../lib/photos'
-import { findByName, itemsSum, cleanItems, newItem, type ItemDraft, type PartyDraft, type PartyKind } from '../lib/parties'
+import { findByName, itemsSum, cleanItems, keepOnRename, newItem, type ItemDraft, type PartyDraft, type PartyKind } from '../lib/parties'
 import { peso } from '../lib/money'
 import { autoPicture } from '../lib/picture'
 import { Glyph } from './Glyph'
@@ -55,11 +55,12 @@ export function PartyField({
   const isNew = !!q && !picked
   const noun = kind === 'place' ? 'place' : 'person'
   const [choosing, setChoosing] = useState(false)
-  // a picked logo belonged to the old name, so a new name drops it and gets its own tile; icons and photos stay
-  const keepOnRename = (p: string | null | undefined) => (p?.startsWith('brand:') ? undefined : p)
+  const onType = (name: string) => onChange({ id: null, name, photo: value.photo, picture: keepOnRename(value.picture, options, picked?.id, name) })
   // a picture picked here wins; otherwise the one the chosen person or place already has
   const picture = value.picture !== undefined ? value.picture : (picked?.picture ?? null)
-  const hasPicture = !!(value.photo || picture || picked?.photo_path)
+  // "No picture" chosen here: the older photo isn't shown either (saving clears it)
+  const legacyPath = value.picture === undefined ? picked?.photo_path : null
+  const hasPicture = !!(value.photo || picture || legacyPath)
 
   return (
     <div className="field party-field">
@@ -68,12 +69,12 @@ export function PartyField({
       </label>
       <div className="party-input">
         <button type="button" className="party-photo" aria-label={hasPicture ? `Change the picture of this ${noun}` : `Add a picture of this ${noun}`} onClick={() => setChoosing(true)}>
-          <PartyAvatar kind={kind} name={value.name} picture={picture} src={value.photo?.url} path={picked?.photo_path} size={44} />
+          <PartyAvatar kind={kind} name={value.name} picture={picture} src={value.photo?.url} path={legacyPath} size={44} />
           <span className="party-cam">
             <Glyph name="camera" size={12} stroke={2.4} />
           </span>
         </button>
-        <input id={id} value={value.name} placeholder={placeholder} autoComplete="off" maxLength={kind === 'place' ? 80 : 60} onChange={(e) => onChange({ id: null, name: e.target.value, photo: value.photo, picture: keepOnRename(value.picture) })} />
+        <input id={id} value={value.name} placeholder={placeholder} autoComplete="off" maxLength={kind === 'place' ? 80 : 60} onChange={(e) => onType(e.target.value)} />
         {value.name && (
           <button type="button" className="icon-btn" aria-label={`Clear the ${noun}`} onClick={() => onChange({ id: null, name: '', photo: null })}>
             <Glyph name="close" size={18} />

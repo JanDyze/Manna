@@ -223,6 +223,8 @@ Until both are in Vault the job does nothing. Without `RESEND_API_KEY` the email
 
 The same as Might: Cloudflare Workers static assets.
 
+If the release adds a migration, run `npx supabase db push` (from `MigraineTracker`) before deploying the app, so the app never asks for a table the database doesn't have yet. (A missing `gallery` table alone doesn't stop the app from opening; it just shows an empty gallery.)
+
 1. `cd app && npm run build && npx wrangler deploy`
 2. Or connect the repo in Cloudflare with these settings:
    - root `app`
@@ -269,13 +271,13 @@ Columns: `transactions.place_id`, `transactions.person_id`, `transactions.items`
 Places, people, entries and breakdown items can each wear a picture. Tap any round or square picture (beside **Where?** and **Who?**, on an item in the breakdown, the **Picture** row on an entry's Details step, or the big picture on a person or place in Insights) and choose from four tabs:
 
 - **Icons**: Manna's own icon set, searchable, with a suggestion from the name ("Rice" → a rice bowl).
-- **Logos**: starter tiles for common Philippine stores, food chains, malls, transport and billers (`app/src/lib/brands.ts`), drawn by the app as a colored tile with the brand's initials. A new place named after one gets its tile by itself; places without a picture show it too.
+- **Logos**: starter tiles for common Philippine stores, food chains, malls, transport and billers (`app/src/lib/brands.ts`), drawn by the app as a colored tile with the brand's initials, plus the banks and e-wallets, which use the same logo images as accounts (see below). A new place named after one gets its tile by itself; places without a picture show it too.
 - **My gallery**: your own photos, kept once and reused anywhere.
 - **Photo**: take or choose a new photo; it goes into the gallery and becomes the picture.
 
 Without a pick, places show their brand tile (if any) or initials, people their initials, and entries and items the icon their words point to. **Settings → My gallery** lists your images: add several at once, give each a label, or delete one (Manna says what still uses it; those go back to their icon or initials).
 
-Stored as one short value on `places.picture`, `people.picture`, `transactions.picture` and each item's `picture` in `transactions.items`: `icon:<name>`, `brand:<key>` or `gallery:<id>`. Gallery rows live in `manna.gallery`; the files sit in the private `manna-receipts` bucket in your own folder (migration `20261202000000_manna_gallery.sql`). Older `photo_path` photos still show until a new picture is picked.
+Stored as one short value on `places.picture`, `people.picture`, `transactions.picture` and each item's `picture` in `transactions.items`: `icon:<name>`, `brand:<key>` or `gallery:<id>`. Gallery rows live in `manna.gallery`; the files sit in the private `manna-receipts` bucket in your own folder (migration `20261202000000_manna_gallery.sql`). When the migration runs, existing place and person photos (`photo_path`) become gallery images and those places' and people's picture; `photo_path` is still written for older app versions. Choosing "No picture" or deleting the gallery image clears it too.
 
 ## Receipt photos
 

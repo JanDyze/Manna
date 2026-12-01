@@ -36,17 +36,27 @@ export function usesLine(u: ReturnType<typeof galleryUses>): string {
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? '')
 }
 
-/** Remove an image: its uses inside breakdown items are cleared here; places, people and entries by the database (and here, for the in-memory copy). */
+/**
+ * Remove an image. The row goes first; the database then clears it wherever it was the picture (places, people,
+ * entries and inside breakdown items) and an older photo_path that pointed at the same file. The in-memory copy
+ * is patched to match (in demo mode that is the only copy). Safe to call again.
+ */
 export async function deleteGallery(store: Store, id: string) {
   const v = `gallery:${id}`
   const img = store.current().gallery.find((g) => g.id === id)
-  for (const t of store.current().transactions) {
-    if (!(t.items ?? []).some((i) => i.picture === v)) continue
-    await store.update('transactions', t.id, { items: (t.items ?? []).map((i) => (i.picture === v ? { ...i, picture: null } : i)) } as Partial<Tx>)
-  }
   await store.remove('gallery', id)
-  for (const p of store.current().places) if (p.picture === v) await store.update('places', p.id, { picture: null })
-  for (const p of store.current().people) if (p.picture === v) await store.update('people', p.id, { picture: null })
-  for (const t of store.current().transactions) if (t.picture === v) await store.update('transactions', t.id, { picture: null } as Partial<Tx>)
+  const d = store.current()
+  const oldPath = (p: string | null | undefined) => !!img && p === img.path
+  for (const table of ['places', 'people'] as const)
+    for (const p of d[table])
+      if (p.picture === v || oldPath(p.photo_path)) store.local(table, p.id, { ...(p.picture === v && { picture: null }), ...(oldPath(p.photo_path) && { photo_path: null }) })
+  for (const t of d.transactions) {
+    const inItems = (t.items ?? []).some((i) => i.picture === v)
+    if (t.picture !== v && !inItems) continue
+    store.local('transactions', t.id, {
+      ...(t.picture === v && { picture: null }),
+      ...(inItems && { items: (t.items ?? []).map((i) => (i.picture === v ? { ...i, picture: null } : i)) }),
+    } as Partial<Tx>)
+  }
   if (img) void removePhoto(img.path)
 }

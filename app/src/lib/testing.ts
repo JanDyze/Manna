@@ -62,6 +62,9 @@ export function fakeStore(data: Data): Store {
     async remove(table: TableName, id: string) {
       latest = { ...latest, [table]: (latest[table] as { id: string }[]).filter((r) => r.id !== id) }
     },
+    local<T extends TableName>(table: T, id: string, patch: Partial<Tables[T]>) {
+      latest = { ...latest, [table]: (latest[table] as Tables[T][]).map((r) => ((r as { id: string }).id === id ? { ...r, ...patch } : r)) }
+    },
     async saveSettings() {},
   }
   return s as unknown as Store

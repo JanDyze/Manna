@@ -9,6 +9,7 @@ import { amountIn, readLocally, type Entry } from './assistant'
 import type { Data } from './store'
 import type { Photo } from './photos'
 import type { TxItem } from './types'
+import { parsePicture } from './picture'
 
 export type KatyKind = 'expense' | 'income' | 'giving' | 'transfer' | 'lend' | 'borrow' | 'note' | 'bill_paid'
 export type Missing = 'amount' | 'what' | 'account' | 'to_account' | 'grouping' | 'duplicate' | 'date'
@@ -88,6 +89,13 @@ export function buildContext(data: Data, now = Date.now()) {
   }
 }
 
+/** An item's picture only if it's one the app (and the database) accepts; anything else is dropped. */
+function keepPicture(i: TxItem): TxItem {
+  if (!('picture' in i)) return i
+  const { picture, ...rest } = i
+  return typeof picture === 'string' && parsePicture(picture) ? { ...rest, picture } : rest
+}
+
 /** The function's answer, with safe defaults for anything missing or odd. */
 export function normalize(raw: unknown): Omit<KatyReply, 'offline'> {
   const r = (raw ?? {}) as Record<string, unknown>
@@ -100,7 +108,8 @@ export function normalize(raw: unknown): Omit<KatyReply, 'offline'> {
       status: e.status === 'ready' ? 'ready' : 'needs',
       amount: typeof e.amount === 'number' && e.amount > 0 ? cents(e.amount) : null,
       missing: typeof e.missing === 'string' && MISSING.includes(e.missing) ? (e.missing as Missing) : undefined,
-      items: Array.isArray(e.items) ? (e.items as TxItem[]).filter((x) => x && typeof x.name === 'string' && typeof x.amount === 'number' && x.amount > 0) : undefined,
+      items: Array.isArray(e.items) ? (e.items as TxItem[]).filter((x) => x && typeof x.name === 'string' && typeof x.amount === 'number' && x.amount > 0).map(keepPicture) : undefined,
+      picture: typeof e.picture === 'string' && parsePicture(e.picture) ? e.picture : undefined,
       choices: Array.isArray(e.choices) ? (e.choices as Choice[]).filter((c) => c && typeof c.label === 'string' && typeof c.value === 'string') : undefined,
     })),
     photos: Array.isArray(r.photos) ? (r.photos as PhotoUse[]) : [],

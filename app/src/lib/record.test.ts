@@ -207,4 +207,14 @@ describe('saving with pictures', () => {
     expect(s.current().gallery.some((g) => g.id === 'g0')).toBe(true)
     expect(s.current().people[0].picture).not.toBe('gallery:g0')
   })
+  it('"No picture" on an existing party clears both the picture and the older photo', async () => {
+    const d = baseData()
+    d.places = [{ id: 'pl1', name: 'Aling Nena', note: null, photo_path: 'user-1/old.jpg', picture: null }]
+    d.people = [{ id: 'p1', name: 'Ana', note: null, photo_path: 'user-1/ana.jpg', picture: 'icon:user' }]
+    const s = fakeStore(d)
+    await ensureParty(s, 'place', { id: 'pl1', name: 'Aling Nena', photo: null, picture: null })
+    await ensureParty(s, 'person', { id: 'p1', name: 'Ana', photo: null, picture: null })
+    expect(s.current().places[0]).toMatchObject({ picture: null, photo_path: null })
+    expect(s.current().people[0]).toMatchObject({ picture: null, photo_path: null })
+  })
 })

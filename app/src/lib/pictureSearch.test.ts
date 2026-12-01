@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { brandByKey } from './brands'
-import { brandMatches, iconMatches } from './pictureSearch'
+import { brandMatches, iconLabel, iconMatches } from './pictureSearch'
 
 describe('picture search', () => {
   it('matches everything when empty', () => {
@@ -16,5 +16,17 @@ describe('picture search', () => {
     expect(brandMatches(b, 'jolli')).toBe(true)
     expect(brandMatches(b, 'chickenjoy')).toBe(true)
     expect(brandMatches(b, 'kfc')).toBe(false)
+  })
+})
+
+describe('icon labels', () => {
+  it('reads as words', () => {
+    expect(iconLabel('ricesack')).toBe('Rice sack')
+    expect(iconLabel('lpg')).toBe('LPG tank')
+    expect(iconLabel('rice')).toBe('Rice')
+    expect(iconLabel('first-aid')).toBe('First aid')
+  })
+  it('lets the search find an icon by its label', () => {
+    expect(iconMatches('ricesack', 'rice sack')).toBe(true)
   })
 })

@@ -43,6 +43,12 @@ const ORDER: Partial<Record<TableName, [string, boolean]>> = {
   balance_checks: ['checked_on', false],
 }
 
+/** Postgres "relation does not exist" (42P01) or PostgREST's "table not in the schema cache" (PGRST205). */
+export function missingTable(e: { code?: string; message?: string } | null | undefined): boolean {
+  if (!e) return false
+  return e.code === '42P01' || e.code === 'PGRST205' || /relation .* does not exist|could not find the table/i.test(e.message ?? '')
+}
+
 type Store = {
   data: Data
   /** the latest data, even right after a write (`data` is the snapshot of one render) */
@@ -52,6 +58,8 @@ type Store = {
   insert: <T extends TableName>(table: T, row: Partial<Tables[T]>) => Promise<Tables[T]>
   update: <T extends TableName>(table: T, id: string, patch: Partial<Tables[T]>) => Promise<Tables[T]>
   remove: (table: TableName, id: string) => Promise<void>
+  /** change the in-memory copy only, for what the database has already done itself (a trigger) */
+  local: <T extends TableName>(table: T, id: string, patch: Partial<Tables[T]>) => void
   saveSettings: (patch: Partial<Settings>) => Promise<void>
 }
 
@@ -84,6 +92,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return o ? q.order(o[0], { ascending: o[1] }) : q
         }),
       ])
+      // the gallery table comes with a newer migration: if the database doesn't have it yet, the app still opens
+      const gi = tables.indexOf('gallery') + 1
+      if (gi && missingTable(results[gi].error)) results[gi] = { ...results[gi], data: [], error: null } as (typeof results)[number]
       const failed = results.find((r) => r.error)
       if (failed?.error) throw new Error(failed.error.message)
       if (!alive) return
@@ -162,8 +173,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData(next)
   }, [])
 
+  const local = useCallback(<T extends TableName>(table: T, id: string, patch: Partial<Tables[T]>) => {
+    const d = dataRef.current
+    const next = { ...d, [table]: (d[table] as Tables[T][]).map((r) => (r.id === id ? { ...r, ...patch } : r)) }
+    dataRef.current = next
+    setData(next)
+  }, [])
+
   const current = useCallback(() => dataRef.current, [])
-  const value = useMemo(() => ({ data, current, loading, error, insert, update, remove, saveSettings }), [data, current, loading, error, insert, update, remove, saveSettings])
+  const value = useMemo(() => ({ data, current, loading, error, insert, update, remove, local, saveSettings }), [data, current, loading, error, insert, update, remove, local, saveSettings])
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }
 

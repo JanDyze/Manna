@@ -65,6 +65,22 @@ describe('normalize hardening', () => {
     expect(r.entries[0].missing).toBeUndefined()
     expect(r.entries[0].amount).toBe(12.35)
   })
+  it('keeps only pictures the app accepts, on items and on the entry', () => {
+    const r = normalize({ entries: [{ kind: 'expense', amount: 30, picture: 'http://x', items: [
+      { name: 'Rice', amount: 10, picture: 'icon:rice' },
+      { name: 'Eggs', amount: 10, picture: 'Icon:EGG' },
+      { name: 'Soap', amount: 10, picture: 'gallery:6f1c2b0e-1d2a-4c3b-9f00-1234567890ab' },
+      { name: 'Milk', amount: 10, picture: 5 },
+    ] }, { kind: 'expense', amount: 5, picture: 'brand:jollibee' }] })
+    expect(r.entries[0].picture).toBeUndefined()
+    expect(r.entries[0].items).toEqual([
+      { name: 'Rice', amount: 10, picture: 'icon:rice' },
+      { name: 'Eggs', amount: 10 },
+      { name: 'Soap', amount: 10, picture: 'gallery:6f1c2b0e-1d2a-4c3b-9f00-1234567890ab' },
+      { name: 'Milk', amount: 10 },
+    ])
+    expect(r.entries[1].picture).toBe('brand:jollibee')
+  })
 })
 
 describe('fromLocal', () => {
