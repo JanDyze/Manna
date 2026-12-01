@@ -25,11 +25,15 @@ export function GalleryPage() {
 
   async function add(ps: Photo[]) {
     setBusy(true)
+    let added = 0
     try {
-      for (const p of ps) await addToGallery(store, p)
+      for (const p of ps) {
+        await addToGallery(store, p)
+        added++
+      }
       toast(ps.length === 1 ? 'Added to your gallery' : `${ps.length} photos added`, 'happy')
     } catch (e) {
-      toast((e as Error).message, 'worry')
+      toast(added ? `${added} of ${ps.length} added. ${(e as Error).message}` : (e as Error).message, 'worry')
     } finally {
       setBusy(false)
     }
@@ -76,7 +80,6 @@ function ImageSheet({ image, onClose }: { image: GalleryImage; onClose: () => vo
   const sheet = useRef<SheetHandle>(null)
   const url = usePhotoUrl(image.path)
   const [label, setLabel] = useState(image.label ?? '')
-  const [busy, setBusy] = useState(false)
 
   async function rename() {
     if (label.trim() === (image.label ?? '')) return
@@ -97,14 +100,13 @@ function ImageSheet({ image, onClose }: { image: GalleryImage; onClose: () => vo
       tone: 'danger',
     })
     if (!ok) return
-    setBusy(true)
+    // put the sheet away first so its own cleanup (scroll lock, focus) runs whatever happens next
+    sheet.current?.close()
     try {
       await deleteGallery(store, image.id)
       toast('Deleted', 'nod')
-      sheet.current?.close()
     } catch (e) {
       toast((e as Error).message, 'worry')
-      setBusy(false)
     }
   }
 
@@ -123,7 +125,7 @@ function ImageSheet({ image, onClose }: { image: GalleryImage; onClose: () => vo
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
         />
       </div>
-      <button type="button" className="btn danger block" onClick={remove} disabled={busy}>
+      <button type="button" className="btn danger block" onClick={remove}>
         <Glyph name="trash" size={18} /> Delete
       </button>
     </Sheet>

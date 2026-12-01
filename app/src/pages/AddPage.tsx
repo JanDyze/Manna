@@ -205,7 +205,7 @@ export function AddPage() {
       // moved to another day: it joins that day's top until it's arranged there
       ...(editing && editing.day_order != null && date !== editing.occurred_on && { day_order: null }),
       // only sent when there's one, or one to clear, so older rows stay as they were
-      ...((picture || editing?.picture) && { picture }),
+      ...(!isLoan && (picture || editing?.picture) && { picture }),
     }
     setBusy(true)
     try {

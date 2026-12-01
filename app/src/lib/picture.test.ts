@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { autoPicture, formatPicture, parsePicture } from './picture'
+import { autoPicture, formatPicture, parsePicture, shownPicture } from './picture'
 import { brandFor, BRANDS } from './brands'
 
 describe('picture values', () => {
@@ -83,5 +83,19 @@ describe('autoPicture', () => {
     expect(autoPicture('item', 'Rice 5kg')).toBe('icon:ricesack')
     expect(autoPicture('item', null)).toBeNull()
     expect(autoPicture('entry', 'Jollibee')).toBe('icon:chicken')
+  })
+})
+
+describe('shownPicture', () => {
+  const g1 = '7d1c3b9e-2f4a-4c61-9a0e-5b8f2d6c1a01'
+  const g2 = '7d1c3b9e-2f4a-4c61-9a0e-5b8f2d6c1a02'
+  const canDraw = (p: { kind: string; name?: string; key?: string; id?: string }) =>
+    p.kind === 'icon' ? p.name === 'rice' : p.kind === 'brand' ? p.key === 'jollibee' : p.id === g1
+  it('draws the value when it can, else auto, else nothing', () => {
+    expect(shownPicture(`gallery:${g1}`, 'icon:rice', canDraw)).toEqual({ kind: 'gallery', id: g1 })
+    expect(shownPicture(`gallery:${g2}`, 'icon:rice', canDraw)).toEqual({ kind: 'icon', name: 'rice' })
+    expect(shownPicture('icon:nope', 'brand:jollibee', canDraw)).toEqual({ kind: 'brand', key: 'jollibee' })
+    expect(shownPicture(`gallery:${g2}`, 'brand:nope', canDraw)).toBeNull()
+    expect(shownPicture(null, null, canDraw)).toBeNull()
   })
 })

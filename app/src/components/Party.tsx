@@ -55,6 +55,8 @@ export function PartyField({
   const isNew = !!q && !picked
   const noun = kind === 'place' ? 'place' : 'person'
   const [choosing, setChoosing] = useState(false)
+  // a picked logo belonged to the old name, so a new name drops it and gets its own tile; icons and photos stay
+  const keepOnRename = (p: string | null | undefined) => (p?.startsWith('brand:') ? undefined : p)
   // a picture picked here wins; otherwise the one the chosen person or place already has
   const picture = value.picture !== undefined ? value.picture : (picked?.picture ?? null)
   const hasPicture = !!(value.photo || picture || picked?.photo_path)
@@ -71,7 +73,7 @@ export function PartyField({
             <Glyph name="camera" size={12} stroke={2.4} />
           </span>
         </button>
-        <input id={id} value={value.name} placeholder={placeholder} autoComplete="off" maxLength={kind === 'place' ? 80 : 60} onChange={(e) => onChange({ id: null, name: e.target.value, photo: value.photo, picture: value.picture })} />
+        <input id={id} value={value.name} placeholder={placeholder} autoComplete="off" maxLength={kind === 'place' ? 80 : 60} onChange={(e) => onChange({ id: null, name: e.target.value, photo: value.photo, picture: keepOnRename(value.picture) })} />
         {value.name && (
           <button type="button" className="icon-btn" aria-label={`Clear the ${noun}`} onClick={() => onChange({ id: null, name: '', photo: null })}>
             <Glyph name="close" size={18} />

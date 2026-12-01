@@ -23,6 +23,18 @@ export function formatPicture(p: Picture): string {
   return p.kind === 'icon' ? `icon:${p.name}` : p.kind === 'brand' ? `brand:${p.key}` : `gallery:${p.id}`
 }
 
+/**
+ * The picture to draw: `value` if this version can draw it, else `auto` if it can, else none (initials).
+ * `canDraw` says whether an icon, brand or gallery image is known (a deleted gallery image isn't).
+ */
+export function shownPicture(value: string | null | undefined, auto: string | null | undefined, canDraw: (p: Picture) => boolean): Picture | null {
+  for (const v of [value, auto]) {
+    const p = parsePicture(v)
+    if (p && canDraw(p)) return p
+  }
+  return null
+}
+
 /** The picture something gets when none was picked: a place's brand tile, an item's or entry's icon. */
 export function autoPicture(kind: 'place' | 'item' | 'entry', name: string | null | undefined): string | null {
   if (!name?.trim()) return null

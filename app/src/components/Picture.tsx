@@ -1,4 +1,4 @@
-import { parsePicture } from '../lib/picture'
+import { shownPicture } from '../lib/picture'
 import { brandByKey } from '../lib/brands'
 import { usePhotoUrl } from '../lib/photos'
 import { useStore } from '../lib/store'
@@ -11,12 +11,8 @@ import { Glyph, hasGlyph } from './Glyph'
  */
 export function Picture({ value, auto, name, size = 40, round = false, fallbackIcon }: { value?: string | null; auto?: string | null; name?: string; size?: number; round?: boolean; fallbackIcon?: string }) {
   const { data } = useStore()
-  // an icon or brand this version doesn't know draws as initials, like no picture at all
-  const known = (v?: string | null) => {
-    const p = parsePicture(v)
-    return p && (p.kind === 'icon' ? hasGlyph(p.name) : p.kind === 'brand' ? !!brandByKey(p.key) : true) ? p : null
-  }
-  const pic = known(value) ?? known(auto)
+  // an icon or brand this version doesn't know, or a gallery image that's gone, falls through to auto, then initials
+  const pic = shownPicture(value, auto, (p) => (p.kind === 'icon' ? hasGlyph(p.name) : p.kind === 'brand' ? !!brandByKey(p.key) : data.gallery.some((g) => g.id === p.id)))
   const brand = pic?.kind === 'brand' ? brandByKey(pic.key) : undefined
   const path = pic?.kind === 'gallery' ? data.gallery.find((g) => g.id === pic.id)?.path : null
   const url = usePhotoUrl(path)
