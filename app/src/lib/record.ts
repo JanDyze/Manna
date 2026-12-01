@@ -190,9 +190,10 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
   const none = { id: null, created: false, galleryId: null as string | null }
   const place = transfer ? none : await ensureParty(store, 'place', opts.place ?? { id: null, name: e.place ?? '', photo: partyPhoto('place', e.place) })
   if (place.created && place.id) rec.createdPlace = { id: place.id }
+  if (place.galleryId) rec.createdGallery.push(place.galleryId)
   const person = transfer ? none : await ensureParty(store, 'person', opts.person ?? { id: null, name: e.person ?? '', photo: partyPhoto('person', e.person) })
   if (person.created && person.id) rec.createdPerson = { id: person.id }
-  for (const g of [place.galleryId, person.galleryId]) if (g) rec.createdGallery.push(g)
+  if (person.galleryId) rec.createdGallery.push(person.galleryId)
   const receiptPath = receipt ? await keepPhoto(uid, receipt) : null
   if (receiptPath) rec.photoPaths.push(receiptPath)
   const items = !transfer && e.items?.length ? e.items : null

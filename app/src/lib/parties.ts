@@ -1,7 +1,7 @@
 // Who and where: the people and places money goes to or comes from, how often, and how much.
 import type { useStore } from './store'
 import type { Person, Place, Tx, TxItem } from './types'
-import { addToGallery } from './gallery'
+import { addToGallery, deleteGallery } from './gallery'
 import { autoPicture } from './picture'
 import { removePhoto, type Photo } from './photos'
 import { parseAmount } from './money'
@@ -54,14 +54,20 @@ export async function ensureParty(
     if (!before.has(g.id)) galleryId = g.id
     picture = `gallery:${g.id}`
   }
-  if (existing) {
-    if (picture || photoPath) await store.update(table, existing.id, { ...(photoPath && { photo_path: photoPath }), ...(picture && { picture }) })
-    if (photoPath && existing.photo_path && existing.photo_path !== photoPath && !store.current().gallery.some((g) => g.path === existing.photo_path)) void removePhoto(existing.photo_path)
-    return { id: existing.id, created: false, photoPath: null, galleryId }
+  try {
+    if (existing) {
+      if (picture || photoPath) await store.update(table, existing.id, { ...(photoPath && { photo_path: photoPath }), ...(picture && { picture }) })
+      if (photoPath && existing.photo_path && existing.photo_path !== photoPath && !store.current().gallery.some((g) => g.path === existing.photo_path)) void removePhoto(existing.photo_path)
+      return { id: existing.id, created: false, photoPath: null, galleryId }
+    }
+    if (!picture && k === 'place') picture = autoPicture('place', name)
+    const row = await store.insert(table, { name: name.slice(0, k === 'place' ? 80 : 60), note: null, ...(photoPath && { photo_path: photoPath }), ...(picture && { picture }) })
+    return { id: row.id, created: true, photoPath, galleryId }
+  } catch (err) {
+    // a gallery row this call added would be left with nothing pointing at it
+    if (galleryId) await deleteGallery(store, galleryId).catch(() => {})
+    throw err
   }
-  if (!picture && k === 'place') picture = autoPicture('place', name)
-  const row = await store.insert(table, { name: name.slice(0, k === 'place' ? 80 : 60), note: null, ...(photoPath && { photo_path: photoPath }), ...(picture && { picture }) })
-  return { id: row.id, created: true, photoPath, galleryId }
 }
 
 /** Turn a draft into an id (see ensureParty). */

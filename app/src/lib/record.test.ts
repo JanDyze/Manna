@@ -3,6 +3,7 @@ vi.mock('./assistant', async (orig) => ({ ...(await orig<typeof import('./assist
 vi.mock('./photos', async (orig) => ({ ...(await orig<typeof import('./photos')>()), removePhoto: vi.fn(async () => undefined) }))
 import { checkReady, findDuplicate, recordEntry, undoRecord } from './record'
 import { ACC, BILL_ID, CAT, baseData, fakeStore } from './testing'
+import { ensureParty } from './parties'
 import type { KatyEntry } from './katy'
 import type { Photo } from './photos'
 
@@ -169,5 +170,41 @@ describe('saving with pictures', () => {
     const s = fakeStore(baseData())
     await recordEntry(s, ready({ picture: 'icon:rice' }))
     expect(s.current().transactions[0].picture).toBe('icon:rice')
+  })
+  const failing = (table: string) => {
+    const s = fakeStore(baseData())
+    const insert = s.insert.bind(s)
+    s.insert = (async (t: string, row: unknown) => {
+      if (t === table) throw new Error('boom')
+      return insert(t as 'places', row as never)
+    }) as typeof s.insert
+    return s
+  }
+  it('leaves nothing behind when the person fails after the place was saved with a photo', async () => {
+    const s = failing('people')
+    await expect(
+      recordEntry(s, ready({ place: 'Aling Nena', person: 'Ana' }), [photo], [{ index: 0, use: 'place', name: 'Aling Nena' }]),
+    ).rejects.toThrow('boom')
+    expect(s.current().gallery).toHaveLength(0)
+    expect(s.current().places).toHaveLength(0)
+  })
+  it('removes the gallery row when the new place cannot be saved', async () => {
+    const s = failing('places')
+    await expect(ensureParty(s, 'place', { id: null, name: 'Aling Nena', photo })).rejects.toThrow('boom')
+    expect(s.current().gallery).toHaveLength(0)
+  })
+  it('stores an explicit picture on a new party', async () => {
+    const s = fakeStore(baseData())
+    await ensureParty(s, 'person', { id: null, name: 'Ana', photo: null, picture: 'icon:user' })
+    expect(s.current().people[0].picture).toBe('icon:user')
+  })
+  it('leaves the old gallery image when an existing party gets a new photo', async () => {
+    const d = baseData()
+    d.gallery = [{ id: 'g0', path: 'user-1/old.jpg', label: null } as never]
+    d.people = [{ id: 'p1', name: 'Ana', note: null, photo_path: 'user-1/old.jpg', picture: 'gallery:g0' }]
+    const s = fakeStore(d)
+    await ensureParty(s, 'person', { id: null, name: 'Ana', photo })
+    expect(s.current().gallery.some((g) => g.id === 'g0')).toBe(true)
+    expect(s.current().people[0].picture).not.toBe('gallery:g0')
   })
 })
