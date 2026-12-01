@@ -10,6 +10,7 @@ import { removePhoto } from '../lib/photos'
 import { Glyph } from '../components/Glyph'
 import { Mascot } from '../components/Mascot'
 import { TxAmount, txIcon, txTile } from '../components/Bits'
+import { Picture } from '../components/Picture'
 import { Reorder } from '../components/Reorder'
 import { HoldRow } from '../components/HoldRow'
 import { useSwipe } from '../lib/swipe'
@@ -180,7 +181,11 @@ export function ActivityPage() {
       <>
         <span className={`${txTile(t)} flip-tile${isPicked ? ' is-on' : ''}`}>
           <span className="flip-face">
-            <Glyph name={txIcon(t, t.category_id ? look.category.get(t.category_id) : undefined)} size={20} />
+            {t.picture ? (
+              <Picture value={t.picture} auto={`icon:${txIcon(t, t.category_id ? look.category.get(t.category_id) : undefined)}`} size={42} />
+            ) : (
+              <Glyph name={txIcon(t, t.category_id ? look.category.get(t.category_id) : undefined)} size={20} />
+            )}
           </span>
           <span className="flip-back" aria-hidden="true">
             <Glyph name="check" size={20} stroke={2.6} />

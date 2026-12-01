@@ -1,26 +1,32 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { Category, Person, Place } from '../lib/types'
 import { usePhotoUrl } from '../lib/photos'
 import { findByName, itemsSum, cleanItems, newItem, type ItemDraft, type PartyDraft, type PartyKind } from '../lib/parties'
 import { peso } from '../lib/money'
-import { initials } from './Bits'
+import { autoPicture } from '../lib/picture'
 import { Glyph } from './Glyph'
-import { PickPhoto } from './Photo'
+import { Picture } from './Picture'
+import { PicturePicker } from './PicturePicker'
 
-/** A person's or place's picture: their photo, or their initials on a soft tile (gold for places). */
-export function PartyAvatar({ kind, name, path, src, size = 40 }: { kind: PartyKind; name: string; path?: string | null; src?: string | null; size?: number }) {
-  const stored = usePhotoUrl(src ? null : path)
-  const url = src ?? stored
-  return (
-    <span className={`party-av ${kind}`} style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }} aria-hidden="true">
-      {url ? <img src={url} alt="" /> : name.trim() ? initials(name) : <Glyph name={kind === 'place' ? 'cart' : 'user'} size={Math.round(size * 0.45)} />}
-    </span>
-  )
+/**
+ * A person's or place's picture: the one picked for them, a place's brand tile, an older photo (photo_path), or
+ * their initials. Round for people, a rounded square for places. `src` shows a photo that isn't saved yet.
+ */
+export function PartyAvatar({ kind, name, picture, path, src, size = 40 }: { kind: PartyKind; name: string; picture?: string | null; path?: string | null; src?: string | null; size?: number }) {
+  const legacy = usePhotoUrl(src || picture ? null : path)
+  const url = src ?? legacy
+  if (url)
+    return (
+      <span className={`pic pic-img${kind === 'person' ? ' round' : ''}`} style={{ width: size, height: size }} aria-hidden="true">
+        <img src={url} alt="" />
+      </span>
+    )
+  return <Picture value={picture} auto={kind === 'place' ? autoPicture('place', name) : null} name={name} size={size} round={kind === 'person'} fallbackIcon={kind === 'place' ? 'cart' : 'user'} />
 }
 
 /**
  * "Where?" or "Who?": type a name or tap one used before. A name that isn't on the list yet is added when the
- * entry is saved. The round picture beside the box takes a photo of the place or person.
+ * entry is saved. The round picture beside the box chooses a picture: an icon, a logo, the gallery or a photo.
  */
 export function PartyField({
   kind,
@@ -30,7 +36,6 @@ export function PartyField({
   value,
   onChange,
   options,
-  onError,
 }: {
   kind: PartyKind
   id: string
@@ -40,7 +45,6 @@ export function PartyField({
   onChange: (d: PartyDraft) => void
   /** people or places, most used first */
   options: (Person | Place)[]
-  onError?: (msg: string) => void
 }) {
   const picked = value.id ? options.find((o) => o.id === value.id) : findByName(options, value.name)
   const q = value.name.trim().toLowerCase()
@@ -50,6 +54,10 @@ export function PartyField({
   }, [options, q, picked?.id])
   const isNew = !!q && !picked
   const noun = kind === 'place' ? 'place' : 'person'
+  const [choosing, setChoosing] = useState(false)
+  // a picture picked here wins; otherwise the one the chosen person or place already has
+  const picture = value.picture !== undefined ? value.picture : (picked?.picture ?? null)
+  const hasPicture = !!(value.photo || picture || picked?.photo_path)
 
   return (
     <div className="field party-field">
@@ -57,25 +65,34 @@ export function PartyField({
         {label} <span className="faint">(optional)</span>
       </label>
       <div className="party-input">
-        <PickPhoto className="party-photo" label={value.photo || picked?.photo_path ? `Change the photo of this ${noun}` : `Add a photo of this ${noun}`} onPick={(p) => onChange({ ...value, photo: p })} onError={onError}>
-          <PartyAvatar kind={kind} name={value.name} src={value.photo?.url} path={picked?.photo_path} size={44} />
+        <button type="button" className="party-photo" aria-label={hasPicture ? `Change the picture of this ${noun}` : `Add a picture of this ${noun}`} onClick={() => setChoosing(true)}>
+          <PartyAvatar kind={kind} name={value.name} picture={picture} src={value.photo?.url} path={picked?.photo_path} size={44} />
           <span className="party-cam">
             <Glyph name="camera" size={12} stroke={2.4} />
           </span>
-        </PickPhoto>
-        <input id={id} value={value.name} placeholder={placeholder} autoComplete="off" maxLength={kind === 'place' ? 80 : 60} onChange={(e) => onChange({ id: null, name: e.target.value, photo: value.photo })} />
+        </button>
+        <input id={id} value={value.name} placeholder={placeholder} autoComplete="off" maxLength={kind === 'place' ? 80 : 60} onChange={(e) => onChange({ id: null, name: e.target.value, photo: value.photo, picture: value.picture })} />
         {value.name && (
           <button type="button" className="icon-btn" aria-label={`Clear the ${noun}`} onClick={() => onChange({ id: null, name: '', photo: null })}>
             <Glyph name="close" size={18} />
           </button>
         )}
       </div>
+      {choosing && (
+        <PicturePicker
+          kind={kind}
+          name={value.name}
+          value={picture}
+          onPick={(v) => onChange({ ...value, photo: null, picture: v })}
+          onClose={() => setChoosing(false)}
+        />
+      )}
       {isNew && <p className="hint">New {noun}: “{value.name.trim()}” is added when you save.</p>}
       {shown.length > 0 && (
         <div className="chips scroll party-chips" role="group" aria-label={kind === 'place' ? 'Places used before' : 'People used before'}>
           {shown.map((o) => (
             <button key={o.id} type="button" className="chip party-chip" aria-pressed={picked?.id === o.id} onClick={() => onChange({ id: o.id, name: o.name, photo: null })}>
-              <PartyAvatar kind={kind} name={o.name} path={o.photo_path} size={26} />
+              <PartyAvatar kind={kind} name={o.name} picture={o.picture} path={o.photo_path} size={26} />
               {o.name}
             </button>
           ))}
@@ -110,6 +127,8 @@ export function ItemsEditor({
   const rest = Math.round((total - sum) * 100) / 100
   const set = (key: string, p: Partial<ItemDraft>) => onChange(items.map((i) => (i.key === key ? { ...i, ...p } : i)))
   const catName = fallbackCategory ? categories.find((c) => c.id === fallbackCategory)?.name : undefined
+  const [choosing, setChoosing] = useState<string | null>(null)
+  const chosen = choosing ? items.find((i) => i.key === choosing) : undefined
 
   return (
     <div className="items-editor">
@@ -118,6 +137,9 @@ export function ItemsEditor({
           {items.map((it, n) => (
             <li key={it.key} className="item-line">
               <div className="item-line-top">
+                <button type="button" className="item-pic" aria-label={it.picture ? `Change the picture of item ${n + 1}` : `Choose a picture for item ${n + 1}`} onClick={() => setChoosing(it.key)}>
+                  <Picture value={it.picture} auto={autoPicture('item', it.name)} name={it.name} size={36} fallbackIcon="tag" />
+                </button>
                 <input className="input" aria-label={`Item ${n + 1} name`} placeholder="Item, e.g. Rice" value={it.name} maxLength={80} onChange={(e) => set(it.key, { name: e.target.value })} />
                 <span className="item-amt">
                   <span className="cur">₱</span>
@@ -140,6 +162,9 @@ export function ItemsEditor({
             </li>
           ))}
         </ul>
+      )}
+      {chosen && (
+        <PicturePicker kind="item" name={chosen.name} value={chosen.picture ?? null} onPick={(v) => set(chosen.key, { picture: v })} onClose={() => setChoosing(null)} />
       )}
       <button type="button" className="btn soft sm items-add" onClick={() => onChange([...items, newItem(null)])}>
         <Glyph name="plus" size={16} /> Add an item

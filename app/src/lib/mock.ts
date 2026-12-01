@@ -1,6 +1,6 @@
 // Demo mode: open the app with ?mock (or ?mock=over, ?mock=new) to use made-up data that never
 // touches the database. ?hour=21 pretends it's that hour, to see the scene at dawn, day, dusk or night.
-import type { Account, BalanceCheck, Budget, Category, Debt, Goal, GoalEntry, Note, Person, Place, Recurring, Tx } from './types'
+import type { Account, BalanceCheck, Budget, Category, Debt, GalleryImage, Goal, GoalEntry, Note, Person, Place, Recurring, Tx } from './types'
 import type { Data } from './store'
 import { addDays, addMonths, endOfMonth, monthOf, shiftMonth, today } from './dates'
 
@@ -29,6 +29,28 @@ export const demoHour = h !== null && /^\d{1,2}(\.\d+)?$/.test(h) ? Math.min(23.
 
 let n = 0
 const id = (p: string) => `${p}-${++n}`
+
+// the demo gallery: two pictures drawn here, so demo mode shows gallery pictures without any upload
+const svg = (body: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">${body}</svg>`)}`
+const DEMO_PHOTOS: Record<string, string> = {
+  // a sari-sari store front: sky, a striped awning, the counter window and a sign
+  'demo/store-front.svg': svg(
+    '<rect width="120" height="120" fill="#cfe7f3"/><rect x="14" y="40" width="92" height="70" fill="#f3e3c3"/>' +
+      '<rect x="10" y="22" width="100" height="16" rx="3" fill="#2f6b4f"/><text x="60" y="34" font-family="sans-serif" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">SARI-SARI</text>' +
+      '<path d="M10 38h100l-6 12H16z" fill="#c94f3d"/><path d="M26 38h12l-2 12h-12zM50 38h12l-1 12H49zM74 38h12l2 12H76zM98 38h12l-6 12h-8z" fill="#fff"/>' +
+      '<rect x="24" y="58" width="50" height="26" fill="#5a4636"/><rect x="28" y="62" width="10" height="9" fill="#f2b84b"/><rect x="41" y="62" width="10" height="9" fill="#e86f5a"/><rect x="54" y="62" width="10" height="9" fill="#7fbf6a"/>' +
+      '<rect x="80" y="58" width="18" height="52" fill="#8b5e3c"/><circle cx="94" cy="85" r="1.6" fill="#f3e3c3"/><rect x="20" y="84" width="58" height="6" fill="#a87a4f"/>',
+  ),
+  // a smiling face with grey hair, for "Mama"
+  'demo/mama.svg': svg(
+    '<rect width="120" height="120" fill="#f6d9c8"/><circle cx="60" cy="54" r="30" fill="#9a9aa3"/><circle cx="60" cy="60" r="24" fill="#e7b58f"/>' +
+      '<path d="M36 52c4-16 44-16 48 0-10-8-38-8-48 0z" fill="#b8b8c0"/><circle cx="51" cy="60" r="2.6" fill="#3a2a22"/><circle cx="69" cy="60" r="2.6" fill="#3a2a22"/>' +
+      '<path d="M51 70c5 5 13 5 18 0" stroke="#3a2a22" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M24 120c4-22 18-30 36-30s32 8 36 30z" fill="#4f7cac"/>',
+  ),
+}
+
+/** In demo mode, the image for one of the demo gallery's paths. */
+export const demoPhoto = (path: string): string | null => DEMO_PHOTOS[path] ?? null
 
 export function mockData(): Data {
   n = 0
@@ -120,15 +142,21 @@ export function mockData(): Data {
     ...extra,
   })
 
+  const gallery: GalleryImage[] = [
+    { id: '7d1c3b9e-2f4a-4c61-9a0e-5b8f2d6c1a01', path: 'demo/store-front.svg', label: 'Aling Nena’s store', created_at: `${d(-6)}T09:00:00Z` },
+    { id: '7d1c3b9e-2f4a-4c61-9a0e-5b8f2d6c1a02', path: 'demo/mama.svg', label: 'Mama', created_at: `${d(-3)}T09:00:00Z` },
+  ]
   const people: Person[] = [
     { id: id('p'), name: 'Ate Joy', note: null },
     { id: id('p'), name: 'Marco', note: null },
     { id: id('p'), name: 'Kuya Paolo', note: null },
-    { id: id('p'), name: 'Mama', note: null },
+    { id: id('p'), name: 'Mama', note: null, picture: `gallery:${gallery[1].id}` },
     { id: id('p'), name: 'Kuya Ben', note: null },
   ]
   const who = (name: string) => people.find((p) => p.name === name)!.id
+  // no stored pictures: the brand tiles (Jollibee, Puregold, Grab…) come from their names
   const places: Place[] = ['Jollibee', 'Puregold', 'SM Hypermarket', 'Siomai House', 'Grab', 'SM Cinema', 'Uniqlo', 'Meralco', 'Netflix', 'Work', 'Church'].map((name) => ({ id: id('pl'), name, note: null }))
+  places.push({ id: id('pl'), name: 'Aling Nena’s store', note: null, picture: `gallery:${gallery[0].id}` })
   const at = (name: string) => places.find((p) => p.name === name)!.id
   const debts: Debt[] = [
     { id: id('debt'), person_id: people[0].id, direction: 'owed_to_me', title: 'Tuition help', principal: 3000, started_on: d(-20), due_on: addDays(t, 27), note: null, closed_at: null },
@@ -194,7 +222,15 @@ export function mockData(): Data {
     tx('expense', 520, d(-2), gcash, c('Food'), 'Jollibee with family', { place_id: at('Jollibee'), person_id: who('Mama') }),
     tx('expense', 1850, inMonth(6), gcash, c('Bills'), 'Meralco', { recurring_id: recurring[1].id, place_id: at('Meralco') }),
     tx('expense', 549, inMonth(7), bank, c('Subscriptions'), 'Netflix', { place_id: at('Netflix') }),
-    tx('expense', 899, inMonth(8), gcash, c('Fun'), 'Movie night', { place_id: at('SM Cinema') }),
+    tx('expense', 899, inMonth(8), gcash, c('Fun'), 'Movie night', { place_id: at('SM Cinema'), picture: 'icon:movie' }),
+    tx('expense', 96, d(0), wallet, c('Groceries'), '', {
+      place_id: at('Aling Nena’s store'),
+      items: [
+        { name: 'Eggs', amount: 48, category_id: null },
+        { name: 'Pandesal', amount: 30, category_id: c('Food') },
+        { name: 'Load', amount: 18, category_id: c('Bills'), picture: 'icon:simcard' },
+      ],
+    }),
     tx('expense', over ? 3400 : 640, inMonth(10), gcash, c('Shopping'), over ? 'New shoes' : 'Shirt', { place_id: at('Uniqlo') }),
     tx('expense', 420, inMonth(12), wallet, c('Transport'), 'Jeep and tricycle, week'),
     tx('expense', 1100, inMonth(5), wallet, c('Food'), 'Groceries for lunch packs'),
@@ -222,5 +258,5 @@ export function mockData(): Data {
     { id: id('chk'), checked_on: endOfMonth(`${lastMonth}-01`), month: lastMonth, account_id: gcash.id, recorded: 3315, actual: 3315, adjustment_id: null, note: null },
     { id: id('chk'), checked_on: endOfMonth(`${lastMonth}-01`), month: lastMonth, account_id: bank.id, recorded: 18200, actual: 18200, adjustment_id: null, note: null },
   ]
-  return { ...empty, budgets, people, places, debts, goals, goal_entries, recurring, transactions, notes, balance_checks }
+  return { ...empty, budgets, people, places, debts, goals, goal_entries, recurring, transactions, notes, balance_checks, gallery }
 }

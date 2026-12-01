@@ -29,6 +29,13 @@ export function galleryUses(data: Data, id: string) {
   }
 }
 
+/** "1 place, 2 people and 3 entries": what still shows an image (see galleryUses), or '' when nothing does. */
+export function usesLine(u: ReturnType<typeof galleryUses>): string {
+  const n = (k: number, one: string, many: string) => (k ? `${k} ${k === 1 ? one : many}` : '')
+  const parts = [n(u.places, 'place', 'places'), n(u.people, 'person', 'people'), n(u.entries, 'entry', 'entries'), n(u.items, 'entry’s breakdown', 'entries’ breakdowns')].filter(Boolean)
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? '')
+}
+
 /** Remove an image: its uses inside breakdown items are cleared here; places, people and entries by the database (and here, for the in-memory copy). */
 export async function deleteGallery(store: Store, id: string) {
   const v = `gallery:${id}`

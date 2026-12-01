@@ -5,11 +5,11 @@ import { peso } from '../lib/money'
 import { fromISODate, shiftMonth, thisMonth } from '../lib/dates'
 import { entryTitle } from '../lib/entry'
 import { isIn, isOut, isSpend, partyList, partyStats, partyTable, topItems, type PartyKind, type PartyStat } from '../lib/parties'
-import { keepPhoto } from '../lib/assistant'
-import { removePhoto } from '../lib/photos'
+import { autoPicture } from '../lib/picture'
 import { Glyph } from '../components/Glyph'
 import { PartyAvatar } from '../components/Party'
-import { PickPhoto } from '../components/Photo'
+import { Picture } from '../components/Picture'
+import { PicturePicker } from '../components/PicturePicker'
 import { TxAmount } from '../components/Bits'
 import { Sheet, type SheetHandle } from '../components/Sheet'
 import { useToast } from '../components/Toast'
@@ -105,6 +105,7 @@ export function InsightsView({ onOpenEntry }: { onOpenEntry: (id: string) => voi
           <ul className="list">
             {items.map((i) => (
               <li key={i.name} className="item" style={{ minHeight: 48 }}>
+                <Picture value={i.picture} auto={autoPicture('item', i.name)} name={i.name} size={36} fallbackIcon="tag" />
                 <span className="grow">
                   <span className="item-title">{i.name}</span>
                   <span className="item-sub" style={{ display: 'block' }}>{times(i.count)}</span>
@@ -144,7 +145,7 @@ function Ranking({ title, kind, stats, empty, tone, onOpen }: { title: string; k
               <li key={s.id}>
                 <button type="button" className="item rank-row" onClick={() => onOpen(s.id)}>
                   <span className="rank-n" aria-hidden="true">{n + 1}</span>
-                  <PartyAvatar kind={kind} name={p.name} path={p.photo_path} size={40} />
+                  <PartyAvatar kind={kind} name={p.name} picture={p.picture} path={p.photo_path} size={40} />
                   <span className="grow">
                     <span className="item-title">{p.name}</span>
                     <span className="item-sub" style={{ display: 'block' }}>
@@ -170,7 +171,7 @@ function Ranking({ title, kind, stats, empty, tone, onOpen }: { title: string; k
   )
 }
 
-/** One person or place: their photo, name, how much and how often, and their recent entries. */
+/** One person or place: their picture, name, how much and how often, and their recent entries. */
 function PartySheet({ kind, id, onOpenEntry, onClose }: { kind: PartyKind; id: string; onOpenEntry: (id: string) => void; onClose: () => void }) {
   const store = useStore()
   const { data } = store
@@ -180,6 +181,7 @@ function PartySheet({ kind, id, onOpenEntry, onClose }: { kind: PartyKind; id: s
   const p = partyList(data, kind).find((x) => x.id === id)
   const [name, setName] = useState(p?.name ?? '')
   const [busy, setBusy] = useState(false)
+  const [choosing, setChoosing] = useState(false)
   if (!p) return null
 
   const key = kind === 'place' ? 'place_id' : 'person_id'
@@ -190,14 +192,15 @@ function PartySheet({ kind, id, onOpenEntry, onClose }: { kind: PartyKind; id: s
   const inSum = ins.reduce((s, t) => s + t.amount, 0)
   const table = partyTable(kind)
 
-  async function photo(ph: Parameters<typeof keepPhoto>[1]) {
+  async function pick(v: string | null) {
     if (!p) return
+    // "No picture" also lets go of an older photo, so the initials show
+    const clearOld = v === null && !!p.photo_path
+    if (v === (p.picture ?? null) && !clearOld) return
     setBusy(true)
     try {
-      const path = await keepPhoto(data.settings.user_id, ph)
-      await store.update(table, p.id, { photo_path: path })
-      if (p.photo_path) void removePhoto(p.photo_path)
-      toast('Photo saved', 'happy')
+      await store.update(table, p.id, { picture: v, ...(clearOld && { photo_path: null }) })
+      toast(v ? 'Picture saved' : 'Picture removed', 'happy')
     } catch (e) {
       toast((e as Error).message, 'worry')
     } finally {
@@ -223,17 +226,18 @@ function PartySheet({ kind, id, onOpenEntry, onClose }: { kind: PartyKind; id: s
   return (
     <Sheet ref={sheet} label={p.name} className="party-sheet" focus="sheet" onClose={onClose}>
       <div className="party-hero">
-        <PickPhoto className="party-hero-photo" label={p.photo_path ? 'Change the photo' : 'Add a photo'} onPick={photo} onError={(m) => toast(m, 'worry')}>
-          <PartyAvatar kind={kind} name={p.name} path={p.photo_path} size={96} />
+        <button type="button" className="party-hero-photo" aria-label={p.picture || p.photo_path ? 'Change the picture' : 'Add a picture'} onClick={() => setChoosing(true)} disabled={busy}>
+          <PartyAvatar kind={kind} name={p.name} picture={p.picture} path={p.photo_path} size={96} />
           <span className="party-cam big">
             <Glyph name="camera" size={16} stroke={2.2} />
           </span>
-        </PickPhoto>
+        </button>
         <div className="party-name-row">
           <input className="input party-name" value={name} aria-label="Name" maxLength={kind === 'place' ? 80 : 60} onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} disabled={busy} />
         </div>
-        <p className="small muted">{kind === 'place' ? 'Place' : 'Person'} · tap the picture to {p.photo_path ? 'change' : 'add'} a photo</p>
+        <p className="small muted">{kind === 'place' ? 'Place' : 'Person'} · tap the picture to {p.picture || p.photo_path ? 'change' : 'choose'} it</p>
       </div>
+      {choosing && <PicturePicker kind={kind} name={p.name} value={p.picture ?? null} onPick={(v) => void pick(v)} onClose={() => setChoosing(false)} />}
 
       <dl className="party-stats">
         {outSum > 0 && (

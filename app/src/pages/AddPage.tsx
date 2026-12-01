@@ -16,6 +16,9 @@ import { removePhoto, type Photo } from '../lib/photos'
 import { keepPhoto } from '../lib/assistant'
 import { morph, morphing, settled } from '../lib/morph'
 import { ItemsEditor, PartyField } from '../components/Party'
+import { Picture } from '../components/Picture'
+import { PicturePicker } from '../components/PicturePicker'
+import { autoPicture } from '../lib/picture'
 import { byUse, cleanItems, emptyParty, itemsSum, resolveParty, toDrafts, type ItemDraft, type PartyDraft } from '../lib/parties'
 import { recordEntry } from '../lib/record'
 import { askKaty, type KatyKind } from '../lib/katy'
@@ -72,6 +75,9 @@ export function AddPage() {
   })
   const [items, setItems] = useState<ItemDraft[]>(() => toDrafts(editing?.items))
   const [itemsOpen, setItemsOpen] = useState(() => (editing?.items?.length ?? 0) > 0)
+  // the entry's own picture (optional): rows show it in place of the icon its words point to
+  const [picture, setPicture] = useState<string | null>(editing?.picture ?? null)
+  const [choosingPic, setChoosingPic] = useState(false)
 
   const isLoan = kind === 'debt_in' || kind === 'debt_out'
   /** who/where and a breakdown make sense for spending, money in and giving */
@@ -198,6 +204,8 @@ export function AddPage() {
       ...((history || editing?.affects_balance === false) && { affects_balance: !history }),
       // moved to another day: it joins that day's top until it's arranged there
       ...(editing && editing.day_order != null && date !== editing.occurred_on && { day_order: null }),
+      // only sent when there's one, or one to clear, so older rows stay as they were
+      ...((picture || editing?.picture) && { picture }),
     }
     setBusy(true)
     try {
@@ -231,6 +239,7 @@ export function AddPage() {
             category_id: kind === 'transfer' ? undefined : (categoryId ?? undefined),
             note: note.trim() || undefined,
             occurred_on: date,
+            picture: !isLoan && picture ? picture : undefined,
             items: kept.length ? kept : undefined,
             photo_indexes: receipt ? [0] : undefined,
           },
@@ -315,7 +324,6 @@ export function AddPage() {
       value={place}
       onChange={setPlace}
       options={placeOptions}
-      onError={setError}
     />
   )
   const personField = (
@@ -327,7 +335,6 @@ export function AddPage() {
       value={person}
       onChange={setPerson}
       options={personOptions}
-      onError={setError}
     />
   )
 
@@ -500,6 +507,27 @@ export function AddPage() {
                 </span>
               </label>
             )}
+
+            {!isLoan && (
+              <div className="receipt-field">
+                <button type="button" className="item-pic" aria-label={picture ? 'Change the picture' : 'Choose a picture'} onClick={() => setChoosingPic(true)}>
+                  <Picture value={picture} auto={autoPicture('entry', note)} size={44} fallbackIcon="image" />
+                </button>
+                <div className="grow">
+                  <p className="label">Picture</p>
+                  <p className="tiny muted">{picture ? 'Shown with this entry in your lists' : 'An icon, logo or photo for this entry'}</p>
+                </div>
+                <button type="button" className="btn soft sm" onClick={() => setChoosingPic(true)}>
+                  {picture ? 'Change' : 'Choose'}
+                </button>
+                {picture && (
+                  <button type="button" className="icon-btn" aria-label="Remove the picture" onClick={() => setPicture(null)}>
+                    <Glyph name="trash" size={18} />
+                  </button>
+                )}
+              </div>
+            )}
+            {choosingPic && <PicturePicker kind="entry" name={note} value={picture} onPick={setPicture} onClose={() => setChoosingPic(false)} />}
 
             {!isLoan && (
               <div className="receipt-field">

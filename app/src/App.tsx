@@ -21,6 +21,7 @@ import { SettingsPage } from './pages/SettingsPage'
 import { OnboardingPage } from './pages/OnboardingPage'
 import { NotesPage } from './pages/NotesPage'
 import { CheckPage } from './pages/CheckPage'
+import { GalleryPage } from './pages/GalleryPage'
 import { syncPush } from './lib/push'
 
 function Gate() {
@@ -108,6 +109,7 @@ function Ready() {
       <Route path="/settings" element={<SettingsPage />} />
       <Route path="/notes" element={<NotesPage />} />
       <Route path="/check" element={<CheckPage />} />
+      <Route path="/gallery" element={<GalleryPage />} />
       <Route element={<Layout />}>
         <Route path="/" element={<TodayPage />} />
         <Route path="/activity" element={<ActivityPage />} />

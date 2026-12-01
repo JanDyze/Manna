@@ -30,6 +30,7 @@ export function PicturePicker({ value, name, kind, onPick, onClose }: { value?: 
   const current = value ?? null
 
   function choose(v: string | null) {
+    setError(null)
     onPick(v)
     sheet.current?.close()
   }
@@ -64,7 +65,7 @@ export function PicturePicker({ value, name, kind, onPick, onClose }: { value?: 
     <Sheet ref={sheet} title="Choose a picture" onClose={onClose}>
       <div className="icon-groups pic-tabs" role="tablist" aria-label="Kinds of picture">
         {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="icon-group" onClick={() => setTab(t.id)}>
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="icon-group" onClick={() => (setTab(t.id), setQ(''), setError(null))}>
             {t.label}
           </button>
         ))}

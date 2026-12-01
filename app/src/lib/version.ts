@@ -18,6 +18,18 @@ export type Release = {
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.7.0',
+    date: '2026-12-01',
+    title: 'Pictures for places, people and items',
+    notes: [
+      { icon: 'snap', text: 'Tap the picture beside Where? or Who?, on a breakdown item, or on an entry’s Details step, and choose an icon, a logo, one of your photos, or take a new one.' },
+      { icon: 'cart', text: 'Starter logos for stores, food chains, malls, rides and billers. Places named Jollibee, Puregold or Grab wear their tile without you lifting a finger.' },
+      { icon: 'sparkles', text: 'My gallery (in Settings) keeps your own photos to reuse: a sari-sari store, Mama, your favorite carinderia. Give them labels, add several at once, or delete one.' },
+      { icon: 'ricesack', text: 'About 50 new icons for groceries, personal care, home, health and getting around, from a rice sack and LPG tank to a beep card and padala.' },
+      { icon: 'list', text: 'Activity, the entry sheet and Insights show the pictures, including “What you buy most”.' },
+    ],
+  },
+  {
     version: '0.6.0',
     date: '2026-12-01',
     title: 'Just tell KATY',

@@ -84,7 +84,7 @@ Open http://localhost:5181/?mock for sample data. Nothing is saved in this mode.
 Manna shares the OneDyze Supabase project with Might (and Kept), so it also shares Might's local stack.
 Its tables live in their own `manna` schema; logins are shared, so sign in with your Might account.
 
-- Migrations in `MigraineTracker/supabase/migrations/`: `20261117000000_manna_schema.sql`, `20261118000000_manna_onboarding.sql`, `20261118000100_manna_no_bank_default.sql`, `20261118000200_manna_notes.sql`, `20261118000300_manna_balance_checks.sql`, `20261118000400_manna_receipts.sql`, `20261118000500_manna_connector_keys.sql`, `20261120000000_manna_notifications.sql`, `20261130000000_manna_places_items.sql`
+- Migrations in `MigraineTracker/supabase/migrations/`: `20261117000000_manna_schema.sql`, `20261118000000_manna_onboarding.sql`, `20261118000100_manna_no_bank_default.sql`, `20261118000200_manna_notes.sql`, `20261118000300_manna_balance_checks.sql`, `20261118000400_manna_receipts.sql`, `20261118000500_manna_connector_keys.sql`, `20261120000000_manna_notifications.sql`, `20261130000000_manna_places_items.sql`, `20261201000000_manna_ai_usage.sql`, `20261202000000_manna_gallery.sql`
 - `MigraineTracker/supabase/config.toml` exposes `manna` and allows Manna's dev address (port 5181) for sign-in redirects
 - `app/.env.local` points at the same local API and key as Might
 
@@ -256,13 +256,26 @@ Accounts named after a bank or e-wallet (BDO, BPI, Metrobank, Landbank, UnionBan
 
 ## Who, where, and the breakdown
 
-On the Category step of an entry (spending, money in, giving), **Where did you spend it?** (or **Where from?**) and **For or with someone?** (or **Who sent it?**, **Given to**) take a place and a person. Type a name or tap one used before; a new name is added when the entry is saved. The round picture beside each box takes a photo of the store or person.
+On the Category step of an entry (spending, money in, giving), **Where did you spend it?** (or **Where from?**) and **For or with someone?** (or **Who sent it?**, **Given to**) take a place and a person. Type a name or tap one used before; a new name is added when the entry is saved. The round picture beside each box chooses their picture (see below).
 
 On the Details step, **Break down this total** splits the amount into items, each with its own category ("Rice ₱320, Groceries; Shampoo ₱240, Shopping"). The items can add up to less than the total (the rest stays under the entry's category) but not more. Budgets and the plan count each item under its own category (`categoryShares` in `app/src/lib/money.ts`, mirrored in `manna-mcp/money.ts`).
 
-**Activity → Insights** ranks where you spend the most, who you spend on or send to, who you receive from, and the items you buy most, for this month, 3 months, this year or all time. Tap a person or place to see their totals and recent entries, rename them, or add a photo.
+**Activity → Insights** ranks where you spend the most, who you spend on or send to, who you receive from, and the items you buy most, for this month, 3 months, this year or all time. Tap a person or place to see their totals and recent entries, rename them, or change their picture.
 
 Columns: `transactions.place_id`, `transactions.person_id`, `transactions.items` (jsonb), `people.photo_path`, and the `places` table. Photos go in the same private `manna-receipts` bucket as receipts (migration `20261130000000_manna_places_items.sql`).
+
+## Pictures and My gallery
+
+Places, people, entries and breakdown items can each wear a picture. Tap any round or square picture (beside **Where?** and **Who?**, on an item in the breakdown, the **Picture** row on an entry's Details step, or the big picture on a person or place in Insights) and choose from four tabs:
+
+- **Icons**: Manna's own icon set, searchable, with a suggestion from the name ("Rice" → a rice bowl).
+- **Logos**: starter tiles for common Philippine stores, food chains, malls, transport and billers (`app/src/lib/brands.ts`), drawn by the app as a colored tile with the brand's initials. A new place named after one gets its tile by itself; places without a picture show it too.
+- **My gallery**: your own photos, kept once and reused anywhere.
+- **Photo**: take or choose a new photo; it goes into the gallery and becomes the picture.
+
+Without a pick, places show their brand tile (if any) or initials, people their initials, and entries and items the icon their words point to. **Settings → My gallery** lists your images: add several at once, give each a label, or delete one (Manna says what still uses it; those go back to their icon or initials).
+
+Stored as one short value on `places.picture`, `people.picture`, `transactions.picture` and each item's `picture` in `transactions.items`: `icon:<name>`, `brand:<key>` or `gallery:<id>`. Gallery rows live in `manna.gallery`; the files sit in the private `manna-receipts` bucket in your own folder (migration `20261202000000_manna_gallery.sql`). Older `photo_path` photos still show until a new picture is picked.
 
 ## Receipt photos
 

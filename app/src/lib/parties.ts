@@ -57,6 +57,8 @@ export async function ensureParty(
   try {
     if (existing) {
       if (picture || photoPath) await store.update(table, existing.id, { ...(photoPath && { photo_path: photoPath }), ...(picture && { picture }) })
+      // "No picture" chosen for one that had a picture
+      else if (d.picture === null && existing.picture) await store.update(table, existing.id, { picture: null })
       if (photoPath && existing.photo_path && existing.photo_path !== photoPath && !store.current().gallery.some((g) => g.path === existing.photo_path)) void removePhoto(existing.photo_path)
       return { id: existing.id, created: false, photoPath: null, galleryId }
     }
@@ -107,35 +109,39 @@ export function byUse(list: (Person | Place)[], txs: Tx[], k: PartyKind) {
   return [...list].sort((a, b) => (n.get(b.id) ?? 0) - (n.get(a.id) ?? 0) || a.name.localeCompare(b.name))
 }
 
-/** The items bought most, by name, from broken-down entries. */
+/** The items bought most, by name, from broken-down entries. `picture` is the latest one picked for that name. */
 export function topItems(txs: Tx[]) {
-  const by = new Map<string, { name: string; total: number; count: number }>()
+  const by = new Map<string, { name: string; total: number; count: number; picture: string | null; on: string }>()
   for (const t of txs) {
     if (!isOut(t)) continue
     for (const i of t.items ?? []) {
       const k = i.name.trim().toLowerCase()
       if (!k) continue
-      const s = by.get(k) ?? { name: i.name.trim(), total: 0, count: 0 }
+      const s = by.get(k) ?? { name: i.name.trim(), total: 0, count: 0, picture: null, on: '' }
+      if (i.picture && t.occurred_on >= s.on) {
+        s.picture = i.picture
+        s.on = t.occurred_on
+      }
       s.total = Math.round((s.total + i.amount) * 100) / 100
       s.count++
       by.set(k, s)
     }
   }
-  return [...by.values()].sort((a, b) => b.total - a.total)
+  return [...by.values()].map(({ name, total, count, picture }) => ({ name, total, count, picture })).sort((a, b) => b.total - a.total)
 }
 
 /** A breakdown line as it's typed. */
-export type ItemDraft = { key: string; name: string; amount: string; category_id: string | null }
+export type ItemDraft = { key: string; name: string; amount: string; category_id: string | null; picture?: string | null }
 
 export const newItem = (category_id: string | null): ItemDraft => ({ key: crypto.randomUUID(), name: '', amount: '', category_id })
 
 export const toDrafts = (items: TxItem[] | null | undefined): ItemDraft[] =>
-  (items ?? []).map((i) => ({ key: crypto.randomUUID(), name: i.name, amount: String(i.amount), category_id: i.category_id }))
+  (items ?? []).map((i) => ({ key: crypto.randomUUID(), name: i.name, amount: String(i.amount), category_id: i.category_id, ...(i.picture && { picture: i.picture }) }))
 
-/** The lines worth keeping: ones with an amount. A line with no name is just "Item". */
+/** The lines worth keeping: ones with an amount. A line with no name is just "Item". A picked picture rides along. */
 export function cleanItems(drafts: ItemDraft[]): TxItem[] {
   return drafts
-    .map((d) => ({ name: d.name.trim().slice(0, 80) || 'Item', amount: parseAmount(d.amount) ?? 0, category_id: d.category_id }))
+    .map((d) => ({ name: d.name.trim().slice(0, 80) || 'Item', amount: parseAmount(d.amount) ?? 0, category_id: d.category_id, ...(d.picture && { picture: d.picture }) }))
     .filter((i) => i.amount > 0)
 }
 

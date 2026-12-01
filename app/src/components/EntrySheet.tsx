@@ -12,6 +12,8 @@ import { Thumb } from './Photo'
 import { AccountMark, TxAmount, txIcon, txTile } from './Bits'
 import { useToast } from './Toast'
 import { PartyAvatar } from './Party'
+import { Picture } from './Picture'
+import { autoPicture } from '../lib/picture'
 import { Sheet, type SheetHandle } from './Sheet'
 
 const longDate = (s: string) => fromISODate(s).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
@@ -106,9 +108,13 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
         <div className="ticket-wrap">
           <article className={`ticket ticket-${t.kind}`}>
             <div className="ticket-top">
-              <span className={`${txTile(t)} ticket-tile`}>
-                <Glyph name={txIcon(t, cat)} size={26} />
-              </span>
+              {t.picture ? (
+                <Picture value={t.picture} auto={`icon:${txIcon(t, cat)}`} size={54} />
+              ) : (
+                <span className={`${txTile(t)} ticket-tile`}>
+                  <Glyph name={txIcon(t, cat)} size={26} />
+                </span>
+              )}
               <span className="ticket-pills">
                 <span className={`pill ${t.kind === 'income' || t.kind === 'debt_in' ? 'good' : t.kind === 'giving' ? 'gold' : ''}`}>{kindLabel(t, look)}</span>
                 {history && <span className="pill">History only</span>}
@@ -139,7 +145,7 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
                 <div>
                   <dt>{t.kind === 'income' ? 'From' : 'Where'}</dt>
                   <dd>
-                    <PartyAvatar kind="place" name={place.name} path={place.photo_path} size={22} /> {place.name}
+                    <PartyAvatar kind="place" name={place.name} picture={place.picture} path={place.photo_path} size={22} /> {place.name}
                   </dd>
                 </div>
               )}
@@ -147,7 +153,7 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
                 <div>
                   <dt>{t.kind === 'income' ? 'Sent by' : t.kind === 'giving' ? 'Given to' : 'For'}</dt>
                   <dd>
-                    <PartyAvatar kind="person" name={who.name} path={who.photo_path} size={22} /> {who.name}
+                    <PartyAvatar kind="person" name={who.name} picture={who.picture} path={who.photo_path} size={22} /> {who.name}
                   </dd>
                 </div>
               )}
@@ -197,6 +203,7 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
                     <ul>
                       {items.map((i, n) => (
                         <li key={n}>
+                          <Picture value={i.picture} auto={autoPicture('item', i.name)} name={i.name} size={22} fallbackIcon="tag" />
                           <span className="grow">
                             {i.name}
                             {i.category_id && i.category_id !== t.category_id && <span className="faint"> · {look.category.get(i.category_id)?.name}</span>}
@@ -206,6 +213,7 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
                       ))}
                       {t.amount - itemized > 0.004 && (
                         <li className="faint">
+                          <span className="ticket-item-gap" aria-hidden="true" />
                           <span className="grow">Not itemized</span>
                           <span className="num">{peso(t.amount - itemized)}</span>
                         </li>

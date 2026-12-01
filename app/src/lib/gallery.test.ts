@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 vi.mock('./assistant', async (orig) => ({ ...(await orig<typeof import('./assistant')>()), keepPhoto: vi.fn(async () => 'user-1/2026-11-30-abc.jpg') }))
 vi.mock('./photos', async (orig) => ({ ...(await orig<typeof import('./photos')>()), removePhoto: vi.fn(async () => undefined) }))
-import { addToGallery, deleteGallery, galleryUses, renameGallery } from './gallery'
+import { addToGallery, deleteGallery, galleryUses, renameGallery, usesLine } from './gallery'
 import { removePhoto } from './photos'
 import { ACC, baseData, fakeStore } from './testing'
 import type { Photo } from './photos'
@@ -27,5 +27,11 @@ describe('gallery', () => {
     expect(s.current().gallery).toHaveLength(0)
     expect(s.current().transactions[0].items?.[0].picture).toBeNull()
     expect(removePhoto).toHaveBeenCalledWith('user-1/2026-11-30-abc.jpg')
+  })
+  it('says what uses an image', () => {
+    expect(usesLine({ places: 0, people: 0, entries: 0, items: 0 })).toBe('')
+    expect(usesLine({ places: 1, people: 0, entries: 0, items: 0 })).toBe('1 place')
+    expect(usesLine({ places: 2, people: 1, entries: 0, items: 0 })).toBe('2 places and 1 person')
+    expect(usesLine({ places: 1, people: 2, entries: 3, items: 1 })).toBe('1 place, 2 people, 3 entries and 1 entry’s breakdown')
   })
 })

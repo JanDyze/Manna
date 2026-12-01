@@ -273,6 +273,7 @@ export function SettingsPage() {
       <Group title="Tools">
         <ul className="card flush list">
           <NavRow icon="pen" title="KATY’s notes" sub="Things to remember, without moving money" onClick={() => nav('/notes')} />
+          <NavRow icon="image" title="My gallery" sub="Your photos for places, people and items" end={<span className="pill">{data.gallery.length}</span>} onClick={() => nav('/gallery')} />
           <NavRow icon="paid" title="Month-end balance check" sub="Count what you have and compare it with the record" onClick={() => nav('/check')} />
           <NavRow icon="sparkles" title="Walk through setup again" sub="Accounts, categories, budgets and the tithe" onClick={() => nav('/welcome')} />
         </ul>

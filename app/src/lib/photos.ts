@@ -3,7 +3,7 @@
 // memory for the session.
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
-import { mock } from './mock'
+import { demoPhoto, mock } from './mock'
 
 /** A photo picked or taken, ready to show, send to KATY, or upload. */
 export type Photo = {
@@ -86,7 +86,7 @@ export async function removePhoto(path: string | null | undefined) {
 const links = new Map<string, { url: string; until: number }>()
 
 export async function photoUrl(path: string): Promise<string | null> {
-  if (mock) return memory.get(path) ?? null
+  if (mock) return memory.get(path) ?? demoPhoto(path)
   const hit = links.get(path)
   if (hit && hit.until > Date.now()) return hit.url
   const { data, error } = await supabase.storage.from('manna-receipts').createSignedUrl(path, 3600)

@@ -3,7 +3,7 @@ import { brandByKey } from '../lib/brands'
 import { usePhotoUrl } from '../lib/photos'
 import { useStore } from '../lib/store'
 import { initials } from './Bits'
-import { Glyph } from './Glyph'
+import { Glyph, hasGlyph } from './Glyph'
 
 /**
  * Draws a picture value (`icon:...`, `brand:...`, `gallery:...`), or `auto` when there is none, or the name's
@@ -11,7 +11,12 @@ import { Glyph } from './Glyph'
  */
 export function Picture({ value, auto, name, size = 40, round = false, fallbackIcon }: { value?: string | null; auto?: string | null; name?: string; size?: number; round?: boolean; fallbackIcon?: string }) {
   const { data } = useStore()
-  const pic = parsePicture(value) ?? parsePicture(auto)
+  // an icon or brand this version doesn't know draws as initials, like no picture at all
+  const known = (v?: string | null) => {
+    const p = parsePicture(v)
+    return p && (p.kind === 'icon' ? hasGlyph(p.name) : p.kind === 'brand' ? !!brandByKey(p.key) : true) ? p : null
+  }
+  const pic = known(value) ?? known(auto)
   const brand = pic?.kind === 'brand' ? brandByKey(pic.key) : undefined
   const path = pic?.kind === 'gallery' ? data.gallery.find((g) => g.id === pic.id)?.path : null
   const url = usePhotoUrl(path)
@@ -28,7 +33,7 @@ export function Picture({ value, auto, name, size = 40, round = false, fallbackI
   if (brand) {
     const light = brand.bg.toLowerCase() === '#ffffff'
     return (
-      <span className={`${cls} pic-brand${light ? ' bordered' : ''}`} style={{ ...box, background: brand.bg, color: brand.fg, fontSize: Math.round(size * (brand.label.length > 2 ? 0.28 : 0.38)) }} aria-hidden="true">
+      <span className={`${cls} pic-brand${light ? ' bordered' : ''}`} style={{ ...box, background: brand.bg, color: brand.fg, fontSize: Math.max(9, Math.round(size * (brand.label.length > 2 ? 0.28 : 0.38))) }} aria-hidden="true">
         {brand.logo ? <img src={brand.logo} alt="" /> : brand.label}
       </span>
     )

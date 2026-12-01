@@ -78,6 +78,9 @@ const PATHS: Record<string, string> = {
 
 export const GLYPHS = Object.keys(PATHS)
 
+/** Whether there's an icon by this name (anything else draws as a dot). */
+export const hasGlyph = (name: string) => name in ICON_MARKUP || name in MORE_MARKUP || name in PATHS
+
 /** Icons a category or goal can use, in the order the picker shows them (IconPicker groups them). */
 export const PICKABLE = ICON_GROUPS.flatMap((g) => g.icons)
 
