@@ -1,14 +1,15 @@
 // Who and where: the people and places money goes to or comes from, how often, and how much.
 import type { useStore } from './store'
 import type { Person, Place, Tx, TxItem } from './types'
-import { keepPhoto } from './assistant'
+import { addToGallery } from './gallery'
+import { autoPicture } from './picture'
 import { removePhoto, type Photo } from './photos'
 import { parseAmount } from './money'
 
 export type PartyKind = 'place' | 'person'
 
 /** A person or place as it's being typed in the form: an existing one (id), or a new name to add on save. */
-export type PartyDraft = { id: string | null; name: string; photo: Photo | null }
+export type PartyDraft = { id: string | null; name: string; photo: Photo | null; picture?: string | null }
 
 export const emptyParty: PartyDraft = { id: null, name: '', photo: null }
 
@@ -28,26 +29,39 @@ export function findByName(list: (Person | Place)[], name: string) {
 }
 
 /**
- * Turn a draft into a person or place: the existing one, or a new one added now. A new photo is kept with it
- * (replacing an old one). Says whether it was created, and the photo path it was created with, so a save can
- * be undone. Empty → null.
+ * Turn a draft into a person or place: the existing one, or a new one added now. A new photo goes into the gallery
+ * and becomes its picture (the path is also kept in photo_path for older app versions); an explicit picture is
+ * stored as is; a new place with neither gets its brand tile if it has one. Says whether it was created, the photo
+ * path and the gallery row this call added, so a save can be undone. Empty -> null.
  */
-export async function ensureParty(store: ReturnType<typeof useStore>, k: PartyKind, d: PartyDraft): Promise<{ id: string | null; created: boolean; photoPath: string | null }> {
+export async function ensureParty(
+  store: ReturnType<typeof useStore>,
+  k: PartyKind,
+  d: PartyDraft,
+): Promise<{ id: string | null; created: boolean; photoPath: string | null; galleryId: string | null }> {
   const name = d.name.trim()
-  if (!name) return { id: null, created: false, photoPath: null }
+  if (!name) return { id: null, created: false, photoPath: null, galleryId: null }
   const table = partyTable(k)
   const list = partyList(store.current(), k)
   const existing = (d.id ? list.find((p) => p.id === d.id && same(p.name, name)) : undefined) ?? findByName(list, name)
-  const photo = d.photo ? await keepPhoto(store.current().settings.user_id, d.photo) : null
-  if (existing) {
-    if (photo) {
-      await store.update(table, existing.id, { photo_path: photo })
-      if (existing.photo_path) void removePhoto(existing.photo_path)
-    }
-    return { id: existing.id, created: false, photoPath: null }
+  let photoPath: string | null = null
+  let galleryId: string | null = null
+  let picture: string | null = d.picture ?? null
+  if (d.photo) {
+    const before = new Set(store.current().gallery.map((g) => g.id))
+    const g = await addToGallery(store, d.photo, name)
+    photoPath = g.path
+    if (!before.has(g.id)) galleryId = g.id
+    picture = `gallery:${g.id}`
   }
-  const row = await store.insert(table, { name: name.slice(0, k === 'place' ? 80 : 60), note: null, ...(photo && { photo_path: photo }) })
-  return { id: row.id, created: true, photoPath: photo }
+  if (existing) {
+    if (picture || photoPath) await store.update(table, existing.id, { ...(photoPath && { photo_path: photoPath }), ...(picture && { picture }) })
+    if (photoPath && existing.photo_path && existing.photo_path !== photoPath && !store.current().gallery.some((g) => g.path === existing.photo_path)) void removePhoto(existing.photo_path)
+    return { id: existing.id, created: false, photoPath: null, galleryId }
+  }
+  if (!picture && k === 'place') picture = autoPicture('place', name)
+  const row = await store.insert(table, { name: name.slice(0, k === 'place' ? 80 : 60), note: null, ...(photoPath && { photo_path: photoPath }), ...(picture && { picture }) })
+  return { id: row.id, created: true, photoPath, galleryId }
 }
 
 /** Turn a draft into an id (see ensureParty). */

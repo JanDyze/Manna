@@ -35,6 +35,8 @@ export type KatyEntry = {
   choices?: Choice[]
   /** the person said "yes, save it" to a possible duplicate */
   confirmed?: boolean
+  /** the entry's own picture (see picture.ts) */
+  picture?: string | null
 }
 export type PhotoUse = { index: number; use: 'receipt' | 'place' | 'person' | 'other'; name?: string }
 export type Usage = { used: number; limit: number | null }

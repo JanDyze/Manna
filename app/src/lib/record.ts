@@ -7,6 +7,7 @@ import { peso } from './money'
 import { addDebt, payBill } from './actions'
 import { keepPhoto } from './assistant'
 import { removePhoto, type Photo } from './photos'
+import { deleteGallery, galleryUses } from './gallery'
 import { ensureParty, findByName, type PartyDraft } from './parties'
 import { usualAccounts, type Choice, type KatyEntry, type Missing, type PhotoUse } from './katy'
 
@@ -18,8 +19,10 @@ export type UndoRecord = {
   noteId?: string
   billId?: string
   billBefore?: { next_due: string; payments_left: number | null; active: boolean }
-  createdPlace?: { id: string; photoPath: string | null }
-  createdPerson?: { id: string; photoPath: string | null }
+  createdPlace?: { id: string }
+  createdPerson?: { id: string }
+  /** gallery images this save added (removed with it when nothing else uses them) */
+  createdGallery: string[]
   /** receipt and note photos kept by this save */
   photoPaths: string[]
 }
@@ -127,7 +130,7 @@ export function checkReady(e: KatyEntry, data: Data, on = today(), now = Date.no
 
 /** Save a ready entry. `photos` are the message's photos; `uses` says which are a place's or person's picture. */
 export async function recordEntry(store: Store, e: KatyEntry, photos: Photo[] = [], uses: PhotoUse[] = [], opts: RecordOptions = {}): Promise<UndoRecord> {
-  const rec: UndoRecord = { txIds: [], photoPaths: [] }
+  const rec: UndoRecord = { txIds: [], createdGallery: [], photoPaths: [] }
   try {
     return await save(store, e, photos, uses, opts, rec)
   } catch (err) {
@@ -168,7 +171,7 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
       accountId: e.account_id ?? null,
     })
     rec.debtId = debt.id
-    if (!existed) rec.createdPerson = { id: debt.person_id, photoPath: null }
+    if (!existed) rec.createdPerson = { id: debt.person_id }
     return rec
   }
 
@@ -184,11 +187,12 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
 
   // spending, money in, giving, transfers
   const transfer = e.kind === 'transfer'
-  const none = { id: null, created: false, photoPath: null }
+  const none = { id: null, created: false, galleryId: null as string | null }
   const place = transfer ? none : await ensureParty(store, 'place', opts.place ?? { id: null, name: e.place ?? '', photo: partyPhoto('place', e.place) })
-  if (place.created && place.id) rec.createdPlace = { id: place.id, photoPath: place.photoPath }
+  if (place.created && place.id) rec.createdPlace = { id: place.id }
   const person = transfer ? none : await ensureParty(store, 'person', opts.person ?? { id: null, name: e.person ?? '', photo: partyPhoto('person', e.person) })
-  if (person.created && person.id) rec.createdPerson = { id: person.id, photoPath: person.photoPath }
+  if (person.created && person.id) rec.createdPerson = { id: person.id }
+  for (const g of [place.galleryId, person.galleryId]) if (g) rec.createdGallery.push(g)
   const receiptPath = receipt ? await keepPhoto(uid, receipt) : null
   if (receiptPath) rec.photoPaths.push(receiptPath)
   const items = !transfer && e.items?.length ? e.items : null
@@ -203,6 +207,7 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
     recurring_id: null,
     note: e.note?.trim() || null,
     receipt_path: receiptPath,
+    ...(e.picture && { picture: e.picture }),
     ...(place.id && { place_id: place.id }),
     ...(person.id && { person_id: person.id }),
     ...(items && { items }),
@@ -224,12 +229,14 @@ export async function undoRecord(store: Store, rec: UndoRecord): Promise<void> {
   const usedBy = (key: 'place_id' | 'person_id', id: string) => store.current().transactions.some((t) => !gone.has(t.id) && t[key] === id)
   if (rec.createdPlace && !usedBy('place_id', rec.createdPlace.id)) {
     await store.remove('places', rec.createdPlace.id)
-    void removePhoto(rec.createdPlace.photoPath)
   }
   const p = rec.createdPerson
   if (p && !usedBy('person_id', p.id) && !store.current().debts.some((d) => d.id !== rec.debtId && d.person_id === p.id)) {
     await store.remove('people', p.id)
-    void removePhoto(p.photoPath)
+  }
+  for (const id of rec.createdGallery) {
+    const u = galleryUses(store.current(), id)
+    if (!u.places && !u.people && !u.entries && !u.items) await deleteGallery(store, id)
   }
   for (const path of rec.photoPaths) void removePhoto(path)
 }

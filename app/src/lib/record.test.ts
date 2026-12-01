@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+vi.mock('./assistant', async (orig) => ({ ...(await orig<typeof import('./assistant')>()), keepPhoto: vi.fn(async () => 'user-1/2026-11-30-abc.jpg') }))
+vi.mock('./photos', async (orig) => ({ ...(await orig<typeof import('./photos')>()), removePhoto: vi.fn(async () => undefined) }))
 import { checkReady, findDuplicate, recordEntry, undoRecord } from './record'
 import { ACC, BILL_ID, CAT, baseData, fakeStore } from './testing'
 import type { KatyEntry } from './katy'
+import type { Photo } from './photos'
 
 const ON = '2026-11-30'
 const ready = (e: Partial<KatyEntry>): KatyEntry => ({ ref: 'e1', status: 'ready', kind: 'expense', amount: 180, category_id: CAT.food, account_id: ACC.gcash, occurred_on: ON, ...e })
@@ -135,5 +138,36 @@ describe('recordEntry and undoRecord', () => {
     }) as unknown as typeof s.insert
     await expect(recordEntry(s, ready({ place: 'Jollibee' }))).rejects.toThrow('offline')
     expect(s.current().places).toHaveLength(0)
+  })
+})
+
+describe('saving with pictures', () => {
+  const photo = { blob: new Blob(), url: 'blob:x', base64: 'AAA', type: 'image/jpeg' } as Photo
+  it('gives a new place its brand tile', async () => {
+    const s = fakeStore(baseData())
+    await recordEntry(s, ready({ place: 'Puregold Cubao' }))
+    expect(s.current().places[0].picture).toBe('brand:puregold')
+  })
+  it('puts a new person photo in the gallery, and undo removes both', async () => {
+    const s = fakeStore(baseData())
+    const rec = await recordEntry(s, ready({ person: 'Ana' }), [photo], [{ index: 0, use: 'person', name: 'Ana' }])
+    const g = s.current().gallery
+    expect(g).toHaveLength(1)
+    expect(s.current().people[0]).toMatchObject({ picture: `gallery:${g[0].id}`, photo_path: g[0].path })
+    await undoRecord(s, rec)
+    expect(s.current().people).toHaveLength(0)
+    expect(s.current().gallery).toHaveLength(0)
+  })
+  it('keeps an existing place picture when none is given', async () => {
+    const d = baseData()
+    d.places = [{ id: 'pl1', name: 'Aling Nena', note: null, picture: 'icon:store' }]
+    const s = fakeStore(d)
+    await recordEntry(s, ready({ place: 'Aling Nena' }))
+    expect(s.current().places[0].picture).toBe('icon:store')
+  })
+  it('stores an entry picture', async () => {
+    const s = fakeStore(baseData())
+    await recordEntry(s, ready({ picture: 'icon:rice' }))
+    expect(s.current().transactions[0].picture).toBe('icon:rice')
   })
 })
