@@ -130,6 +130,23 @@ export type BalanceCheck = {
   created_at?: string
 }
 
+/** An entry as a past chat with KATY shows it: words only, so it reads the same after the entry changes. */
+export type ChatEntry = {
+  kind: string
+  title: string
+  line?: string
+  amount: string
+  state: 'saved' | 'undone' | 'draft' | 'skipped'
+  /** the entry it saved, when it's an entry (open it from the chat) */
+  tx_id?: string | null
+}
+
+/** One line of a past chat with KATY. Photos aren't kept, only how many were sent. */
+export type ChatLine = { role: 'user' | 'katy'; text: string; at: string; photos?: number; notice?: string; entries?: ChatEntry[] }
+
+/** A conversation with KATY, kept so it can be read again or carried on. */
+export type KatyChat = { id: string; title: string; lines: ChatLine[]; created_at?: string; updated_at?: string }
+
 /** Every table the app reads and writes, with its row type. */
 export type Tables = {
   accounts: Account
@@ -145,6 +162,7 @@ export type Tables = {
   notes: Note
   balance_checks: BalanceCheck
   gallery: GalleryImage
+  katy_chats: KatyChat
 }
 
 export type TableName = keyof Tables

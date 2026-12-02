@@ -1,6 +1,6 @@
 // Demo mode: open the app with ?mock (or ?mock=over, ?mock=new) to use made-up data that never
 // touches the database. ?hour=21 pretends it's that hour, to see the scene at dawn, day, dusk or night.
-import type { Account, BalanceCheck, Budget, Category, Debt, GalleryImage, Goal, GoalEntry, Note, Person, Place, Recurring, Tx } from './types'
+import type { Account, BalanceCheck, Budget, Category, Debt, GalleryImage, Goal, GoalEntry, KatyChat, Note, Person, Place, Recurring, Tx } from './types'
 import type { Data } from './store'
 import { addDays, addMonths, endOfMonth, monthOf, shiftMonth, today } from './dates'
 
@@ -113,6 +113,7 @@ export function mockData(): Data {
     notes: [],
     balance_checks: [],
     gallery: [],
+    katy_chats: [],
   }
   if (s === 'new') return empty
 
@@ -258,5 +259,29 @@ export function mockData(): Data {
     { id: id('chk'), checked_on: endOfMonth(`${lastMonth}-01`), month: lastMonth, account_id: gcash.id, recorded: 3315, actual: 3315, adjustment_id: null, note: null },
     { id: id('chk'), checked_on: endOfMonth(`${lastMonth}-01`), month: lastMonth, account_id: bank.id, recorded: 18200, actual: 18200, adjustment_id: null, note: null },
   ]
-  return { ...empty, budgets, people, places, debts, goals, goal_entries, recurring, transactions, notes, balance_checks, gallery }
+  // one earlier talk with KATY, for Past chats
+  const chatAt = (h: number) => `${d(-1)}T${String(h).padStart(2, '0')}:00:00Z`
+  const katy_chats: KatyChat[] = [
+    {
+      id: id('chat'),
+      title: 'jeep 26, lunch 180 gcash',
+      created_at: chatAt(4),
+      updated_at: chatAt(4),
+      lines: [
+        { role: 'user', text: 'jeep 26, lunch 180 gcash', at: chatAt(4) },
+        {
+          role: 'katy',
+          text: 'Two for today: your jeep and lunch.',
+          at: chatAt(4),
+          entries: [
+            { kind: 'expense', title: 'Jeep', line: 'Transport · Wallet (usual)', amount: '−₱26', state: 'saved' },
+            { kind: 'expense', title: 'Lunch', line: 'Food · GCash', amount: '−₱180', state: 'saved' },
+          ],
+        },
+        { role: 'user', text: 'what did Jonathan ask?', at: chatAt(4) },
+        { role: 'katy', text: 'He asked if you could help with his father’s medicine. You said not yet; you wanted to pray and think about it first.', at: chatAt(4) },
+      ],
+    },
+  ]
+  return { ...empty, budgets, people, places, debts, goals, goal_entries, recurring, transactions, notes, balance_checks, gallery, katy_chats }
 }

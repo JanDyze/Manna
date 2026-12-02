@@ -22,6 +22,8 @@ type Props = {
 }
 
 const SLOP = 6 // px a finger moves before a press on the top becomes a drag
+/** The sheets open now, oldest first. */
+const openSheets: object[] = []
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
@@ -61,12 +63,16 @@ export function Sheet({ title, label, head, foot, className, bodyProps, focus = 
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    // a sheet opened over another (past chats over KATY, the picture picker over a place): Escape closes the top one only
+    const me = {}
+    openSheets.push(me)
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && openSheets.at(-1) === me && close()
     document.addEventListener('keydown', key)
     const el = box.current
     if (focus === 'sheet') el?.focus({ preventScroll: true })
     else el?.querySelector<HTMLElement>('.sheet-body input, .sheet-body select, .sheet-body textarea, .sheet-body button, .sheet-foot input, .sheet-foot button')?.focus({ preventScroll: true })
     return () => {
+      openSheets.splice(openSheets.indexOf(me), 1)
       document.removeEventListener('keydown', key)
       prev?.focus?.({ preventScroll: true })
     }

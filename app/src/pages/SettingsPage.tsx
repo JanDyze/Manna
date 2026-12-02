@@ -19,6 +19,8 @@ import { useToast } from '../components/Toast'
 import { ConnectClaudeSheet } from '../components/ConnectClaude'
 import { WhatsNewSheet } from '../components/WhatsNew'
 import { RemindersSheet, useReminderStatus } from '../components/Reminders'
+import { ChatHistory } from '../components/capture/ChatHistory'
+import { useCapture } from '../components/capture/CaptureProvider'
 import { turnOffPush } from '../lib/push'
 import { APP_VERSION, RELEASES } from '../lib/version'
 
@@ -76,6 +78,8 @@ export function SettingsPage() {
   const [claude, setClaude] = useState(false)
   const [news, setNews] = useState(false)
   const [reminders, setReminders] = useState(false)
+  const [chats, setChats] = useState(false)
+  const capture = useCapture()
   const [showHidden, setShowHidden] = useState(false)
   const reminderLine = useReminderStatus()
   const [theme, setTheme] = useState<ThemePref>(getThemePref())
@@ -335,6 +339,12 @@ export function SettingsPage() {
       <Group title="KATY and Claude">
         <ul className="card flush list">
           <NavRow icon="bell" title="Reminders" sub={reminderLine} onClick={() => setReminders(true)} />
+          <NavRow
+            icon="clock"
+            title="Past chats with KATY"
+            sub={data.katy_chats.length ? `${data.katy_chats.length} ${data.katy_chats.length === 1 ? 'conversation' : 'conversations'} to read again or carry on` : 'None yet'}
+            onClick={() => setChats(true)}
+          />
           <NavRow icon="message" title="Connect to Claude" sub="Ask about your money or record entries from Claude" onClick={() => setClaude(true)} />
         </ul>
       </Group>
@@ -374,6 +384,15 @@ export function SettingsPage() {
       {claude && <ConnectClaudeSheet onClose={() => setClaude(false)} />}
       {news && <WhatsNewSheet releases={RELEASES} onClose={() => setNews(false)} />}
       {reminders && <RemindersSheet onClose={() => setReminders(false)} />}
+      {chats && (
+        <ChatHistory
+          onContinue={(chat) => {
+            setChats(false)
+            capture.open([], chat)
+          }}
+          onClose={() => setChats(false)}
+        />
+      )}
     </div>
   )
 }

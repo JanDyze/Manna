@@ -5,7 +5,9 @@ import { peso } from '../../lib/money'
 import { fromISODate } from '../../lib/dates'
 import { applyChoice, askKaty, bareAmount, katyUsage, type KatyEntry, type KatyTurn, type PhotoUse, type Usage } from '../../lib/katy'
 import { checkReady, recordEntry, undoRecord, type UndoRecord } from '../../lib/record'
+import { chatKeeper, turnsFrom } from '../../lib/chats'
 import type { Photo } from '../../lib/photos'
+import type { ChatEntry, ChatLine, KatyChat } from '../../lib/types'
 import { Glyph } from '../Glyph'
 import { Mascot, type MascotAction } from '../Mascot'
 import { Speech as Typed } from '../Speech'
@@ -13,15 +15,18 @@ import { Sheet, type SheetHandle } from '../Sheet'
 import { Thumb } from '../Photo'
 import { useToast } from '../Toast'
 import { Composer } from './Composer'
-import { SavedCard } from './SavedCard'
+import { SavedCard, useEntryWords } from './SavedCard'
 import { DraftCard } from './DraftCard'
 import { mergeReply } from './mergeReply'
+import { ChatHistory } from './ChatHistory'
+import { useCapture } from './CaptureProvider'
 
 type CardState = 'draft' | 'saving' | 'saved' | 'undone' | 'skipped'
 type Card = { key: string; entry: KatyEntry; photos: Photo[]; uses: PhotoUse[]; state: CardState; undo?: UndoRecord; error?: string; offline: boolean }
-type Line = { id: string; role: 'user'; text: string; photos: Photo[] } | { id: string; role: 'katy'; text: string; cards: string[]; notice?: string }
+type Line = { id: string; at: string; role: 'user'; text: string; photos: Photo[] } | { id: string; at: string; role: 'katy'; text: string; cards: string[]; notice?: string }
 
 const newId = () => crypto.randomUUID()
+const now = () => new Date().toISOString()
 const longDay = (s: string) => (s ? fromISODate(s).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : 'the 1st')
 const TX_KINDS = ['expense', 'income', 'giving', 'transfer', 'bill_paid']
 
@@ -29,10 +34,18 @@ const TX_KINDS = ['expense', 'income', 'giving', 'transfer', 'bill_paid']
  * KATY's capture sheet: say what happened or send photos. Complete entries save at once (with Undo and
  * Change); anything missing comes back as a draft with one question and chips to answer.
  */
-export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: Photo[]; onClose: () => void }) {
+export function CaptureSheet({ initialPhotos = [], resume, onClose }: { initialPhotos?: Photo[]; resume?: KatyChat; onClose: () => void }) {
   const store = useStore()
   const nav = useNavigate()
   const toast = useToast()
+  const capture = useCapture()
+  // carrying on a past chat: what was said shows above (read only) and KATY hears it as the conversation so far
+  const [past] = useState<ChatLine[]>(() => resume?.lines ?? [])
+  const keeper = useRef(chatKeeper(store, resume?.id ?? null))
+  const [history, setHistory] = useState(false)
+  const words = useEntryWords()
+  const wordsRef = useRef(words)
+  wordsRef.current = words
   const sheet = useRef<SheetHandle>(null)
   const end = useRef<HTMLDivElement>(null)
   const [lines, setLines] = useState<Line[]>([])
@@ -47,6 +60,43 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
   const cardsRef = useRef(cards)
   cardsRef.current = cards
   const inflight = useRef(new Set<string>())
+  const linesRef = useRef(lines)
+  linesRef.current = lines
+
+  /** The whole conversation as it's kept: words and what became of each entry, no photos. */
+  function snapshot(): ChatLine[] {
+    const entry = (c: Card): ChatEntry => {
+      const w = wordsRef.current(c.entry)
+      const state = c.state === 'saving' ? (c.undo ? 'saved' : 'draft') : c.state
+      return { kind: c.entry.kind, title: w.title, ...(w.line && { line: w.line }), amount: w.amount, state, tx_id: c.undo?.txIds[0] ?? null }
+    }
+    const live: ChatLine[] = linesRef.current.map((l) =>
+      l.role === 'user'
+        ? { role: 'user', text: l.text, at: l.at, ...(l.photos.length > 0 && { photos: l.photos.length }) }
+        : {
+            role: 'katy',
+            text: l.text,
+            at: l.at,
+            ...(l.notice && { notice: l.notice }),
+            ...(l.cards.length > 0 && { entries: l.cards.map((k) => cardsRef.current[k]).filter(Boolean).map(entry) }),
+          },
+    )
+    return [...past, ...live]
+  }
+  // keep the chat as it goes (a moment after things settle), and once more when the sheet goes away
+  useEffect(() => {
+    if (!lines.length) return
+    const t = window.setTimeout(() => void keeper.current.save(snapshot()), 600)
+    return () => window.clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lines, cards])
+  useEffect(
+    () => () => {
+      if (linesRef.current.length) void keeper.current.save(snapshot())
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
 
   useEffect(() => {
     void katyUsage().then((u) => u && setUsage(u))
@@ -80,13 +130,13 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
 
   async function send(text: string, photos: Photo[]) {
     if (busy || (!text && !photos.length)) return
-    const history: KatyTurn[] = lines.map((l) =>
+    const history: KatyTurn[] = [...turnsFrom(past), ...lines.map((l): KatyTurn =>
       l.role === 'user'
         ? { role: 'user', text: l.text || `(sent ${l.photos.length} photo${l.photos.length === 1 ? '' : 's'})` }
         : { role: 'assistant', text: [l.text, ...l.cards.map((k) => cardsRef.current[k]).filter((c) => c?.state === 'saved').map(summary)].filter(Boolean).join(' · ') },
-    )
+    )]
     const open = Object.values(cardsRef.current).filter((c) => c.state === 'draft')
-    setLines((ls) => [...ls, { id: newId(), role: 'user', text, photos }])
+    setLines((ls) => [...ls, { id: newId(), at: now(), role: 'user', text, photos }])
     setBusy(true)
     setMood('think')
     const fresh: Record<string, Card> = {}
@@ -106,7 +156,7 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
       const c = waiting[0]
       const entry = checkReady(applyChoice(c.entry, `amount:${amount}`).entry!, storeRef.current.current())
       patch(c.key, { entry, error: undefined, offline: true })
-      setLines((ls) => [...ls, { id: newId(), role: 'katy', text: entry.status === 'ready' ? 'Got it. Check it and tap Save.' : (entry.question ?? ''), cards: [], notice: away }])
+      setLines((ls) => [...ls, { id: newId(), at: now(), role: 'katy', text: entry.status === 'ready' ? 'Got it. Check it and tap Save.' : (entry.question ?? ''), cards: [], notice: away }])
       setMood('nod')
       return
     }
@@ -123,7 +173,7 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
     for (const raw of added) place(newId(), raw)
     const replaced = new Set(completed.keys())
     const notice = away ?? (recheck ? 'I need one more check before saving this.' : undefined)
-    setLines((ls) => [...ls.map((l) => (l.role === 'katy' ? { ...l, cards: l.cards.filter((k) => !replaced.has(k)) } : l)), { id: newId(), role: 'katy', text: reply.reply, cards: order, notice }])
+    setLines((ls) => [...ls.map((l) => (l.role === 'katy' ? { ...l, cards: l.cards.filter((k) => !replaced.has(k)) } : l)), { id: newId(), at: now(), role: 'katy', text: reply.reply, cards: order, notice }])
     setCards((cs) => ({ ...cs, ...fresh }))
     } catch (err) {
       toast(`KATY couldn’t answer: ${(err as Error).message}`, 'worry')
@@ -210,6 +260,9 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
       >
         Fill it in myself
       </button>
+      <button type="button" className="icon-btn" aria-label="Past chats" onClick={() => setHistory(true)}>
+        <Glyph name="clock" size={22} />
+      </button>
       <button type="button" className="icon-btn" aria-label="Close" onClick={() => sheet.current?.close()}>
         <Glyph name="close" size={22} />
       </button>
@@ -220,7 +273,23 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
 
   return (
     <Sheet ref={sheet} label="Tell KATY" className="chat capture" head={head} foot={foot} bodyProps={{ className: 'chat-log', 'aria-live': 'polite' }} onClose={closed}>
-      {lines.length === 0 && (
+      {past.map((l, i) => (
+        <div key={`past-${i}`} className={`chat-line ${l.role === 'user' ? 'user' : 'assistant'} is-past`}>
+          {l.photos ? <p className="small muted chat-photo-note">{l.photos === 1 ? '1 photo' : `${l.photos} photos`}</p> : null}
+          {l.text && <p className="chat-bubble">{l.text}</p>}
+          {!!l.entries?.length && (
+            <p className="small muted chat-past-entries">
+              {l.entries.map((e) => `${e.state === 'saved' ? '✓' : '✗'} ${e.title} ${e.amount}`.trim()).join(' · ')}
+            </p>
+          )}
+        </div>
+      ))}
+      {past.length > 0 && (
+        <p className="chat-divider small muted">
+          Carrying on from {resume?.updated_at ? new Date(resume.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'before'}
+        </p>
+      )}
+      {lines.length === 0 && past.length === 0 && (
         <div className="chat-line assistant">
           <p className="chat-bubble">What did you spend or receive? Type it, or send photos of receipts. I’ll ask only if something’s missing.</p>
         </div>
@@ -266,6 +335,16 @@ export function CaptureSheet({ initialPhotos = [], onClose }: { initialPhotos?: 
         </div>
       )}
       <div ref={end} />
+      {history && (
+        <ChatHistory
+          currentId={keeper.current.id}
+          onContinue={(chat) => {
+            setHistory(false)
+            capture.open([], chat)
+          }}
+          onClose={() => setHistory(false)}
+        />
+      )}
     </Sheet>
   )
 }

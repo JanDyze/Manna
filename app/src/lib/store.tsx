@@ -20,7 +20,11 @@ const EMPTY: Data = {
   notes: [],
   balance_checks: [],
   gallery: [],
+  katy_chats: [],
 }
+
+/** Tables that come with newer migrations: on a database without them yet the app still opens, with them empty. */
+const OPTIONAL: TableName[] = ['gallery', 'katy_chats']
 
 // Postgres numeric arrives as a string from some clients; keep money as numbers everywhere.
 const MONEY = ['opening_balance', 'amount', 'principal', 'target', 'tithe_percent', 'tithe_amount', 'recorded', 'actual', 'credit_limit'] as const
@@ -40,6 +44,7 @@ const ORDER: Partial<Record<TableName, [string, boolean]>> = {
   goal_entries: ['occurred_on', false],
   notes: ['created_at', false],
   gallery: ['created_at', false],
+  katy_chats: ['updated_at', false],
   balance_checks: ['checked_on', false],
 }
 
@@ -93,9 +98,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return o ? q.order(o[0], { ascending: o[1] }) : q
         }),
       ])
-      // the gallery table comes with a newer migration: if the database doesn't have it yet, the app still opens
-      const gi = tables.indexOf('gallery') + 1
-      if (gi && missingTable(results[gi].error)) results[gi] = { ...results[gi], data: [], error: null } as (typeof results)[number]
+      // tables from newer migrations (the gallery, KATY's chats): if the database doesn't have them yet, the app still opens
+      for (const t of OPTIONAL) {
+        const i = tables.indexOf(t) + 1
+        if (i && missingTable(results[i].error)) results[i] = { ...results[i], data: [], error: null } as (typeof results)[number]
+      }
       const failed = results.find((r) => r.error)
       if (failed?.error) throw new Error(failed.error.message)
       if (!alive) return

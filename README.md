@@ -16,7 +16,7 @@ The Today screen is a living scene of the Israelite camp in the wilderness:
 - **The palms are Elim's** (Exodus 15:27). The layers drift apart a little as you scroll.
 - **The golden pot of manna** (Hebrews 9:4) was laid up before the LORD so later generations would remember His provision (Exodus 16:32–34). Here it stands for your savings, provision laid up wisely (Proverbs 21:20). It fills as your goals grow, and tapping it opens Goals.
 - **Quail come in at evening** (Exodus 16:13) when income arrived in the last few days. They take a few quick beats, then glide, and they cross only now and then.
-- **The mascot is KATY: Keeper of All Thy Yield.** The name also nods to *katiwala*, Tagalog for steward, the one entrusted with someone else's goods. She has the warmth of a caring ate. KATY reacts:
+- **The mascot is KATY: Keeper of All Thy Yield.** The name also nods to *katiwala*, Tagalog for steward, the one entrusted with someone else's goods. She has the warmth of a caring older sister, but she never calls herself “ate”: she is just KATY. KATY reacts:
   - it waves in the morning;
   - it looks alert when a bill is due within 3 days, or today, or is late;
   - it worries when you're over budget;
