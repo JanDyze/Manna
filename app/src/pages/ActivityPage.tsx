@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLookups, useStore } from '../lib/store'
 import type { Tx } from '../lib/types'
-import { byDay, monthTotals, peso, pesoShort, signed } from '../lib/money'
+import { byDay, monthTotals, peso, pesoShort, signed, signedFor } from '../lib/money'
 import { fromISODate, monthLabel, monthOf, shiftMonth, thisMonth, today, daysBetween } from '../lib/dates'
 import { canCopy, copyOf, entrySub, entryTitle } from '../lib/entry'
 import { removePhoto } from '../lib/photos'
@@ -16,6 +16,7 @@ import { HoldRow } from '../components/HoldRow'
 import { useSwipe } from '../lib/swipe'
 import { EntrySheet } from '../components/EntrySheet'
 import { useToast } from '../components/Toast'
+import { AccountFilter, accountFrom, inAccount } from '../components/AccountFilter'
 import { InsightsView } from './InsightsView'
 
 type FilterKey = 'all' | 'spent' | 'in' | 'given' | 'moves' | 'loans'
@@ -53,6 +54,9 @@ export function ActivityPage() {
   const filter = (FILTERS.some((f) => f.key === params.get('f')) ? params.get('f') : 'all') as FilterKey
   const openId = params.get('e')
   const insights = params.get('v') === 'insights'
+  // one account only (entries and insights); an account that's gone shows everything
+  const account = accountFrom(data.accounts, params.get('a'))
+  const accountId = account?.id ?? null
   const setParam = (k: string, v: string | null, push = false) =>
     setParams(
       (p) => {
@@ -85,6 +89,7 @@ export function ActivityPage() {
   const scope = useMemo(
     () =>
       data.transactions.filter((t) => {
+        if (!inAccount(accountId)(t)) return false
         if (!q) return monthOf(t.occurred_on) === month
         // searching looks across every month
         const cat = t.category_id ? look.category.get(t.category_id)?.name : ''
@@ -95,16 +100,20 @@ export function ActivityPage() {
         const items = (t.items ?? []).map((i) => i.name).join(' ')
         return `${t.note ?? ''} ${cat ?? ''} ${acc ?? ''} ${who ?? ''} ${person ?? ''} ${place ?? ''} ${items} ${t.amount}`.toLowerCase().includes(q)
       }),
-    [data.transactions, month, q, look],
+    [data.transactions, month, q, look, accountId],
   )
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.key, scope.filter(f.test).length])), [scope])
   const shown = useMemo(() => scope.filter(FILTERS.find((f) => f.key === filter)!.test), [scope, filter])
   const days = byDay(shown)
-  const totals = useMemo(() => monthTotals(data.transactions, month), [data.transactions, month])
-  const kept = totals.income - totals.spent - totals.given
+  const totals = useMemo(() => monthTotals(data.transactions.filter(inAccount(accountId)), month), [data.transactions, month, accountId])
+  // one account: its real change this month, transfers in and out included (they aren't income or spending overall)
+  const kept = accountId
+    ? Math.round(data.transactions.filter((t) => monthOf(t.occurred_on) === month && inAccount(accountId)(t)).reduce((s, t) => s + signedFor(t, accountId), 0) * 100) / 100
+    : totals.income - totals.spent - totals.given
   const isNow = month === thisMonth()
   const swipe = useSwipe(!isNow ? () => setMonth(shiftMonth(month, 1)) : undefined, () => setMonth(shiftMonth(month, -1)), !picking)
-  const canArrange = !q && filter === 'all' && !picking
+  // arranging needs the whole day in view, so not while one account is picked
+  const canArrange = !q && filter === 'all' && !picking && !accountId
 
   // the open entry was deleted (or the link is old): drop it from the address quietly
   useEffect(() => {
@@ -113,7 +122,7 @@ export function ActivityPage() {
   }, [openId, data.transactions])
 
   // back where we were in the list
-  const memoKey = `${month}|${filter}`
+  const memoKey = `${month}|${filter}|${accountId ?? ''}`
   useLayoutEffect(() => {
     if (memo.key === memoKey && listRef.current) listRef.current.scrollTop = memo.top
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -210,6 +219,14 @@ export function ActivityPage() {
     )
   }
 
+  const pickAccount = (id: string | null) => {
+    setParam('a', id)
+    setPeek(null)
+    setPicked(new Set())
+    listRef.current?.scrollTo({ top: 0 })
+  }
+  const accountChip = <AccountFilter value={accountId} onChange={pickAccount} />
+
   const views = (
     <div className="seg act-views" role="group" aria-label="View">
       <button type="button" aria-pressed={!insights} onClick={() => setParam('v', null)}>
@@ -232,9 +249,13 @@ export function ActivityPage() {
             </div>
           </div>
           {views}
+          <div className="chips scroll act-chips" role="group" aria-label="Account">
+            {accountChip}
+          </div>
         </header>
         <div className="act-list" data-scroller>
           <InsightsView
+            accountId={accountId}
             onOpenEntry={(id) =>
               setParams(
                 (p) => {
@@ -311,8 +332,8 @@ export function ActivityPage() {
 
         {q ? (
           <p className="act-found small muted">
-            {shown.length === 0 ? 'Nothing found yet' : `${shown.length} ${shown.length === 1 ? 'entry' : 'entries'} across every month`}
-            {shown.length > 0 && <span className="num"> · {peso(shown.reduce((s, t) => s + signed(t), 0), { sign: true })}</span>}
+            {shown.length === 0 ? 'Nothing found yet' : `${shown.length} ${shown.length === 1 ? 'entry' : 'entries'} across every month${account ? ` in ${account.name}` : ''}`}
+            {shown.length > 0 && <span className="num"> · {peso(shown.reduce((s, t) => s + signedFor(t, accountId), 0), { sign: true })}</span>}
           </p>
         ) : (
           <MonthCard
@@ -321,6 +342,7 @@ export function ActivityPage() {
             txs={scope}
             totals={totals}
             kept={kept}
+            accountName={account?.name}
             compact={compact}
             peek={peek}
             onDay={goToDay}
@@ -332,6 +354,8 @@ export function ActivityPage() {
         )}
 
         <div className="chips scroll act-chips" role="group" aria-label="Show">
+          {accountChip}
+          <span className="chip-sep" aria-hidden="true" />
           {FILTERS.map((f) => (
             <button
               key={f.key}
@@ -360,15 +384,17 @@ export function ActivityPage() {
                 {q
                   ? 'Nothing matches that.'
                   : filter !== 'all'
-                    ? `No ${FILTERS.find((f) => f.key === filter)!.label.toLowerCase()} entries in ${monthLabel(month, false)}.`
-                    : isNow
+                    ? `No ${FILTERS.find((f) => f.key === filter)!.label.toLowerCase()} entries ${account ? `for ${account.name} ` : ''}in ${monthLabel(month, false)}.`
+                    : account
+                      ? `Nothing in ${account.name} in ${monthLabel(month, false)}.`
+                      : isNow
                       ? 'Nothing here yet this month. Tap the star to add your first entry.'
                       : 'Nothing recorded this month.'}
               </p>
             </div>
           ) : (
             days.map((g) => {
-              const net = g.txs.reduce((s, t) => s + signed(t), 0)
+              const net = g.txs.reduce((s, t) => s + signedFor(t, accountId), 0)
               const arrange = canArrange && arranging === g.day
               const diff = daysBetween(g.day, today())
               const name = diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : weekday(g.day)
@@ -465,6 +491,7 @@ function MonthCard({
   txs,
   totals,
   kept,
+  accountName,
   compact,
   peek,
   onDay,
@@ -475,6 +502,8 @@ function MonthCard({
   txs: Tx[]
   totals: ReturnType<typeof monthTotals>
   kept: number
+  /** one account picked: kept is its change this month */
+  accountName?: string
   compact: boolean
   peek: string | null
   onDay: (day: string) => void
@@ -563,7 +592,13 @@ function MonthCard({
             })}
           </div>
           <p className={`month-kept${kept < 0 ? ' is-short' : ''}`}>
-            <span className="hand">{kept >= 0 ? `${peso(kept)} kept so far` : `${peso(-kept)} more out than in`}</span>
+            <span className="hand">
+              {accountName
+                ? `${kept >= 0 ? '+' : '−'}${peso(Math.abs(kept))} in ${accountName} this month`
+                : kept >= 0
+                  ? `${peso(kept)} kept so far`
+                  : `${peso(-kept)} more out than in`}
+            </span>
             {filter === 'all' && <span className="month-legend tiny"><span className="rhythm-in" /> payday</span>}
           </p>
         </div>

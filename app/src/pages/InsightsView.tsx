@@ -13,6 +13,7 @@ import { PicturePicker } from '../components/PicturePicker'
 import { TxAmount } from '../components/Bits'
 import { Sheet, type SheetHandle } from '../components/Sheet'
 import { useToast } from '../components/Toast'
+import { inAccount } from '../components/AccountFilter'
 
 type Period = 'month' | '3m' | 'year' | 'all'
 const PERIODS: { key: Period; label: string }[] = [
@@ -37,12 +38,12 @@ function inPeriod(t: Tx, p: Period) {
  * Insights: where the money goes most, who it goes to, and who it comes from. Built from the place and person
  * on each entry, and from broken-down items.
  */
-export function InsightsView({ onOpenEntry }: { onOpenEntry: (id: string) => void }) {
+export function InsightsView({ onOpenEntry, accountId = null }: { onOpenEntry: (id: string) => void; accountId?: string | null }) {
   const { data } = useStore()
   const [period, setPeriod] = useState<Period>('month')
   const [open, setOpen] = useState<{ kind: PartyKind; id: string } | null>(null)
 
-  const txs = useMemo(() => data.transactions.filter((t) => inPeriod(t, period)), [data.transactions, period])
+  const txs = useMemo(() => data.transactions.filter((t) => inPeriod(t, period) && inAccount(accountId)(t)), [data.transactions, period, accountId])
   const places = useMemo(() => partyStats(txs, 'place', isSpend), [txs])
   const sentTo = useMemo(() => partyStats(txs, 'person', isOut), [txs])
   const gotFrom = useMemo(() => partyStats(txs, 'person', isIn), [txs])
@@ -117,7 +118,7 @@ export function InsightsView({ onOpenEntry }: { onOpenEntry: (id: string) => voi
         </section>
       )}
 
-      {open && <PartySheet kind={open.kind} id={open.id} onOpenEntry={onOpenEntry} onClose={() => setOpen(null)} />}
+      {open && <PartySheet kind={open.kind} id={open.id} accountId={accountId} onOpenEntry={onOpenEntry} onClose={() => setOpen(null)} />}
     </div>
   )
 }
@@ -172,7 +173,7 @@ function Ranking({ title, kind, stats, empty, tone, onOpen }: { title: string; k
 }
 
 /** One person or place: their picture, name, how much and how often, and their recent entries. */
-function PartySheet({ kind, id, onOpenEntry, onClose }: { kind: PartyKind; id: string; onOpenEntry: (id: string) => void; onClose: () => void }) {
+function PartySheet({ kind, id, accountId, onOpenEntry, onClose }: { kind: PartyKind; id: string; accountId: string | null; onOpenEntry: (id: string) => void; onClose: () => void }) {
   const store = useStore()
   const { data } = store
   const look = useLookups()
@@ -185,7 +186,9 @@ function PartySheet({ kind, id, onOpenEntry, onClose }: { kind: PartyKind; id: s
   if (!p) return null
 
   const key = kind === 'place' ? 'place_id' : 'person_id'
-  const mine = data.transactions.filter((t) => t[key] === id).sort((a, b) => (a.occurred_on < b.occurred_on ? 1 : -1))
+  // with one account picked in Activity, only that account's entries here too
+  const mine = data.transactions.filter((t) => t[key] === id && inAccount(accountId)(t)).sort((a, b) => (a.occurred_on < b.occurred_on ? 1 : -1))
+  const accountName = accountId ? data.accounts.find((a) => a.id === accountId)?.name : undefined
   const outs = mine.filter(isOut)
   const ins = mine.filter(isIn)
   const outSum = outs.reduce((s, t) => s + t.amount, 0)
@@ -236,6 +239,7 @@ function PartySheet({ kind, id, onOpenEntry, onClose }: { kind: PartyKind; id: s
           <input className="input party-name" value={name} aria-label="Name" maxLength={kind === 'place' ? 80 : 60} onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} disabled={busy} />
         </div>
         <p className="small muted">{kind === 'place' ? 'Place' : 'Person'} · tap the picture to {p.picture || p.photo_path ? 'change' : 'choose'} it</p>
+        {accountName && <p className="small muted">Showing {accountName} only</p>}
       </div>
       {choosing && <PicturePicker kind={kind} name={p.name} value={p.picture ?? null} onPick={(v) => void pick(v)} onClose={() => setChoosing(false)} />}
 

@@ -247,5 +247,18 @@ export function signed(t: Tx): number {
   return -t.amount
 }
 
+/**
+ * How an entry moves one account: like signed(), but a transfer counts out of the account it left and into the one
+ * it reached, and an entry of another account counts nothing. With no account, it's signed().
+ */
+export function signedFor(t: Tx, accountId: string | null): number {
+  if (!accountId) return signed(t)
+  if (t.kind === 'transfer') {
+    if (t.to_account_id === accountId && t.account_id !== accountId) return t.amount
+    return t.account_id === accountId ? -t.amount : 0
+  }
+  return t.account_id === accountId ? signed(t) : 0
+}
+
 export const isSameMonth = (a: string, b: string) => monthOf(a) === monthOf(b)
 export { fromISODate }

@@ -1,10 +1,32 @@
 import { describe, expect, it } from 'vitest'
-import { fixedTithe, flipSign, parseAmount, parseSigned, tithe, titheRule } from './money'
+import { fixedTithe, flipSign, parseAmount, parseSigned, signed, signedFor, tithe, titheRule } from './money'
 import type { Category, Tx } from './types'
 
 const cats: Category[] = [{ id: 'c-tithe', name: 'Tithe', kind: 'giving', icon: 'wheat', sort: 0, archived: false }]
 const tx = (kind: Tx['kind'], amount: number, occurred_on: string, category_id: string | null = null): Tx =>
   ({ id: crypto.randomUUID(), kind, amount, occurred_on, account_id: 'a', to_account_id: null, category_id, debt_id: null, recurring_id: null, note: null }) as Tx
+
+describe('one account’s change (Activity filtered to an account)', () => {
+  const move = { ...tx('transfer', 3000, '2026-12-02'), account_id: 'bdo', to_account_id: 'gcash' }
+  it('counts a transfer into the account as in, and out of it as out', () => {
+    expect(signedFor(move, 'gcash')).toBe(3000)
+    expect(signedFor(move, 'bdo')).toBe(-3000)
+    expect(signedFor(move, 'wallet')).toBe(0)
+  })
+  it('is the usual sign for everything else, and with no account', () => {
+    expect(signedFor(move, null)).toBe(signed(move))
+    expect(signedFor(tx('expense', 180, '2026-12-02'), 'a')).toBe(-180)
+    expect(signedFor(tx('income', 500, '2026-12-02'), 'a')).toBe(500)
+  })
+  it('counts nothing for another account’s entry', () => {
+    expect(signedFor(tx('expense', 180, '2026-12-02'), 'gcash')).toBe(0)
+    expect(signedFor(tx('income', 500, '2026-12-02'), 'gcash')).toBe(0)
+  })
+  it('adds up to the account’s real change over a month', () => {
+    const month = [move, { ...tx('expense', 8315, '2026-12-02'), account_id: 'gcash' }, { ...tx('income', 1500, '2026-12-02'), account_id: 'gcash' }, tx('expense', 999, '2026-12-02')]
+    expect(month.reduce((s, t) => s + signedFor(t, 'gcash'), 0)).toBe(3000 - 8315 + 1500)
+  })
+})
 
 describe('the tithe', () => {
   const txs = [tx('income', 30000, '2026-12-01'), tx('giving', 1000, '2026-12-02', 'c-tithe'), tx('income', 99999, '2026-11-30')]
