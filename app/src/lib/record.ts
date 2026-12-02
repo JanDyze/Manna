@@ -7,7 +7,7 @@ import { debtLeft, nextDue, peso } from './money'
 import { addDebt, moveForGoal, payBill, recordPayment, savingsAccounts } from './actions'
 import { keepPhoto } from './assistant'
 import { removePhoto, type Photo } from './photos'
-import { deleteGallery, galleryUses } from './gallery'
+import { addToGallery, deleteGallery, galleryUses } from './gallery'
 import { ensureParty, findByName, type PartyDraft } from './parties'
 import { usualAccounts, type Choice, type KatyEntry, type Missing, type PhotoUse } from './katy'
 
@@ -245,7 +245,11 @@ export async function recordEntry(store: Store, e: KatyEntry, photos: Photo[] = 
 async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[], opts: RecordOptions, rec: UndoRecord): Promise<UndoRecord> {
   const data = store.current()
   const uid = data.settings.user_id
-  const receipt = (e.photo_indexes ?? []).map((i) => photos[i]).find(Boolean) ?? null
+  // a photo KATY saw as the thing itself (use "item") is the entry's picture; any other of its photos is its receipt
+  const isItem = (i: number) => uses.some((u) => u.index === i && u.use === 'item')
+  const own = e.photo_indexes ?? []
+  const itemPhoto = e.kind === 'note' ? null : (own.filter(isItem).map((i) => photos[i]).find(Boolean) ?? null)
+  const receipt = own.filter((i) => e.kind === 'note' || !isItem(i)).map((i) => photos[i]).find(Boolean) ?? null
   const partyPhoto = (use: 'place' | 'person', name?: string) => {
     const u = uses.find((x) => x.use === use && (!x.name || !name || x.name.trim().toLowerCase() === name.trim().toLowerCase()))
     return u ? (photos[u.index] ?? null) : null
@@ -345,6 +349,14 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
   if (person.created && person.id) rec.createdPerson = { id: person.id }
   if (person.galleryId) rec.createdGallery.push(person.galleryId)
   const receiptPath = receipt ? await keepPhoto(uid, receipt) : null
+  // their photo of it, kept in the gallery (so it can be reused), unless a picture was already chosen
+  let picture = e.picture ?? null
+  if (!picture && itemPhoto && !transfer) {
+    const before = new Set(store.current().gallery.map((g) => g.id))
+    const g = await addToGallery(store, itemPhoto, e.items?.[0]?.name ?? e.note ?? null)
+    if (!before.has(g.id)) rec.createdGallery.push(g.id)
+    picture = `gallery:${g.id}`
+  }
   if (receiptPath) rec.photoPaths.push(receiptPath)
   const items = !transfer && e.items?.length ? e.items : null
   const tx = await store.insert('transactions', {
@@ -359,7 +371,7 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
     note: e.note?.trim() || null,
     receipt_path: receiptPath,
     ...(e.details?.trim() && { details: e.details.trim().slice(0, 2000) }),
-    ...(e.picture && { picture: e.picture }),
+    ...(picture && { picture }),
     ...(place.id && { place_id: place.id }),
     ...(person.id && { person_id: person.id }),
     ...(items && { items }),

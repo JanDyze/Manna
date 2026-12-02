@@ -56,7 +56,8 @@ export type KatyEntry = {
   frequency?: Frequency
   next_due?: string
 }
-export type PhotoUse = { index: number; use: 'receipt' | 'place' | 'person' | 'other'; name?: string }
+/** What a photo shows. item: the thing itself (a drink, a dish, something bought), which becomes the entry's picture. */
+export type PhotoUse = { index: number; use: 'receipt' | 'item' | 'place' | 'person' | 'other'; name?: string }
 export type Usage = { used: number; limit: number | null }
 export type KatyTurn = { role: 'user' | 'assistant'; text: string }
 export type KatyReply = { reply: string; entries: KatyEntry[]; photos: PhotoUse[]; usage: Usage | null; offline: boolean; limited?: { resetsOn: string } }
@@ -207,11 +208,26 @@ export function applyChoice(e: KatyEntry, value: string, label?: string): { entr
 let katyOff = false
 const WITH_PHOTO: readonly string[] = ['expense', 'income', 'giving', 'note']
 
+// words that say a photo is a receipt, not the thing bought
+const RECEIPT_WORDS = /\b(receipts?|resibo|invoice|official receipt|o\.r\.)\b/i
+
+/** Sent with a photo: is it of the thing itself (the amount typed, no word of a receipt) rather than a receipt? */
+export const photoIsItem = (message: string) => !!amountIn(message) && !RECEIPT_WORDS.test(message)
+
 async function offline(message: string, photos: Photo[], data: Data): Promise<KatyReply> {
   const local = await readLocally(message, data, photos[0])
-  // the first photo goes with what it was read into
-  const withPhoto = (e: Entry): Entry => (photos[0] && WITH_PHOTO.includes(e.kind) ? { ...e, photo: photos[0] } : e)
-  return { reply: local.reply, entries: local.entries.map((e, i) => fromLocal(withPhoto(e), i)), photos: [], usage: null, offline: true }
+  // with the amount typed, a photo is most likely of the thing itself (their iced coffee): it becomes the first
+  // entry's picture. With no amount, it was read as a receipt and stays one.
+  const asItem = !!photos[0] && photoIsItem(message)
+  // the first photo goes with what it was read into (as a picture, only with the first entry)
+  const withPhoto = (e: Entry, i: number): Entry => (photos[0] && WITH_PHOTO.includes(e.kind) && (!asItem || i === 0) ? { ...e, photo: photos[0] } : e)
+  return {
+    reply: local.reply,
+    entries: local.entries.map((e, i) => fromLocal(withPhoto(e, i), i)),
+    photos: asItem ? [{ index: 0, use: 'item' }] : [],
+    usage: null,
+    offline: true,
+  }
 }
 
 /** Send a message (and photos) to KATY. Falls back to the phone's reader when Claude isn't available. */
