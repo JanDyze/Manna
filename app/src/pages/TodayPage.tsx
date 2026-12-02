@@ -81,14 +81,9 @@ export function TodayPage() {
   const expected = plan.total * (dayOfMonth / (dayOfMonth + plan.days - 1))
   const pace = plan.total > 0 ? Math.max(0, Math.min(1, (plan.spent - expected) / Math.max(plan.total * 0.25, 1))) : 0
   const tone: Tone = over ? 'bad' : plan.pct > 85 ? 'gold' : 'good'
-  // each day's spending this month, for the chart; and the three categories it went to most
+  // each day's spending this month, for the chart
   const daily = new Array<number>(Number(endOfMonth(t).slice(8, 10))).fill(0)
   for (const x of data.transactions) if (x.kind === 'expense' && monthOf(x.occurred_on) === month) daily[Number(x.occurred_on.slice(8, 10)) - 1] += x.amount
-  const top = data.categories
-    .filter((c) => c.kind === 'expense' && (totals.byCategory.get(c.id) ?? 0) > 0)
-    .map((c) => ({ c, amt: totals.byCategory.get(c.id)! }))
-    .sort((a, b) => b.amt - a.amt)
-    .slice(0, 3)
 
   async function markPaid(id: string) {
     const bill = data.recurring.find((r) => r.id === id)
@@ -127,44 +122,33 @@ export function TodayPage() {
       </Scene>
 
       <div className="page" style={{ paddingTop: 0 }}>
-        {/* the manna on the ground, in numbers: what's left of the month's budget and what that makes each day */}
-        <Link to="/plan/budgets" className={`manna-strip${over ? ' is-over' : ''}`}>
-          <span className="manna-strip-icon" aria-hidden="true"><Glyph name={over ? 'sun' : 'wheat'} size={18} /></span>
-          {plan.total > 0 ? (
-            over ? (
-              <span className="grow">The ground is bare: <strong className="num">{peso(-plan.left)}</strong> over budget</span>
-            ) : (
-              <>
-                <span className="grow manna-strip-label">Manna left this month</span>
-                <span className="num manna-strip-amt">
-                  <strong>{peso(plan.left)}</strong>
-                  <small>{peso(Math.floor(plan.perDay))} a day</small>
-                </span>
-              </>
-            )
-          ) : (
-            <span className="grow manna-strip-label">Set a budget to see manna on the ground</span>
-          )}
-          <Glyph name="fwd" size={16} className="faint" />
-          {plan.total > 0 && !over && <span className="manna-strip-meter" style={{ '--k': mannaShare ?? 0 } as CSSProperties} aria-hidden="true" />}
-        </Link>
-
         <Wallet available={available} have={picture.have} owed={picture.owed} accounts={accounts} bal={bal} />
 
-        <QuickActions onKaty={() => capture.open()} />
-
+        {/* the month's budget: the manna still on the ground (what's left, and what that makes each day), and the spending so far */}
         <Link to="/plan/budgets" className="card card-link spend-card">
           {plan.total > 0 ? (
             <div className="spend-top">
               <Ring pct={plan.pct} tone={tone} />
               <div className="grow" style={{ minWidth: 0 }}>
-                <p className="eyebrow">{fromISODate(t).toLocaleDateString('en-US', { month: 'long' })} spending</p>
-                <p className="num" style={{ marginTop: 2 }}>
-                  <span className="mid-num">{peso(plan.spent)}</span> <span className="muted small">of {peso(plan.total)}</span>
-                </p>
-                <p className={`small ${over || plan.spent > expected ? 'bad' : 'muted'}`}>
-                  {over ? `Over by ${peso(-plan.left)}` : plan.spent > expected ? `${peso(Math.round(plan.spent - expected))} ahead of an even pace` : 'On pace'}
-                </p>
+                {over ? (
+                  <>
+                    <p className="eyebrow">{fromISODate(t).toLocaleDateString('en-US', { month: 'long' })} spending</p>
+                    <p className="num" style={{ marginTop: 2 }}>
+                      <span className="mid-num">{peso(plan.spent)}</span> <span className="muted small">of {peso(plan.total)}</span>
+                    </p>
+                    <p className="small bad">The ground is bare: {peso(-plan.left)} over budget</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="eyebrow">Manna left this month</p>
+                    <p className="num" style={{ marginTop: 2 }}>
+                      <span className="mid-num">{peso(plan.left)}</span> <span className="muted small">{peso(Math.floor(plan.perDay))} a day</span>
+                    </p>
+                    <p className={`small ${plan.spent > expected ? 'bad' : 'muted'}`}>
+                      {peso(plan.spent)} of {peso(plan.total)} spent · {plan.spent > expected ? `${peso(Math.round(plan.spent - expected))} ahead of an even pace` : 'on pace'}
+                    </p>
+                  </>
+                )}
               </div>
               <Glyph name="fwd" size={18} className="faint" />
             </div>
@@ -179,19 +163,6 @@ export function TodayPage() {
             </div>
           )}
           {totals.spent > 0 && <SpendChart daily={daily} today={dayOfMonth} budget={plan.total} tone={plan.total > 0 ? tone : 'good'} month={t} />}
-          {top.length > 0 && (
-            <ul className="top-spend" aria-label="Where it went">
-              {top.map(({ c, amt }) => (
-                <li key={c.id}>
-                  <span className="top-spend-ic"><Glyph name={c.icon} size={16} /></span>
-                  <span className="top-spend-name ellipsis">{c.name}</span>
-                  <span className="top-spend-bar" aria-hidden="true"><span style={{ width: `${(amt / top[0].amt) * 100}%` }} /></span>
-                  <span className="top-spend-amt num">{peso(Math.round(amt))}</span>
-                  <span className="top-spend-pct num">{Math.round((amt / totals.spent) * 100)}%</span>
-                </li>
-              ))}
-            </ul>
-          )}
         </Link>
 
         {checkDue(data, t) && (
@@ -219,32 +190,24 @@ export function TodayPage() {
           </section>
         )}
 
-        <section className={`card${ti.done ? ' quiet' : ''}`} style={ti.done ? { background: 'var(--gold-soft)' } : undefined}>
-          <div className="row">
-            <Tile icon="wheat" tone="gold" />
-            <div className="grow">
-              <p style={{ fontWeight: 600 }}>{ti.done ? 'Tithe set apart' : ti.due > 0 ? 'Tithe to give' : 'Tithe'}</p>
-              <p className="small muted">
-                {ti.fixed != null
-                  ? `A set ${peso(ti.fixed)} each month`
-                  : ti.income > 0
-                    ? `${data.settings.tithe_percent}% of ${peso(ti.income)} received this month`
-                    : 'Nothing received yet this month'}
-              </p>
-            </div>
-            {ti.done ? (
-              <span className="pill good"><Glyph name="check" size={14} stroke={2.4} />{peso(ti.given)}</span>
-            ) : ti.due > 0 ? (
+        {ti.due > 0 && !ti.done && (
+          <section className="card">
+            <div className="row">
+              <Tile icon="wheat" tone="gold" />
+              <div className="grow">
+                <p style={{ fontWeight: 600 }}>Tithe to give</p>
+                <p className="small muted">
+                  {ti.fixed != null ? `A set ${peso(ti.fixed)} each month` : `${data.settings.tithe_percent}% of ${peso(ti.income)} received this month`}
+                </p>
+              </div>
               <Link to="/add?kind=giving" className="btn sm gold">Give {peso(Math.max(0, ti.due - ti.given))}</Link>
-            ) : null}
-          </div>
-          {!ti.done && ti.due > 0 && (
+            </div>
             <div className="tithe-progress">
               <div className="bar"><span className="gold" style={{ width: `${Math.min(100, (ti.given / ti.due) * 100)}%` }} /></div>
               <p className="tiny muted num">{peso(ti.given)} of {peso(ti.due)} set apart</p>
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
         <section className="card flush">
           <div className="card-head" style={{ margin: '12px 0 0' }}>
@@ -417,30 +380,6 @@ function Wallet({ available, have, owed, accounts, bal }: { available: number; h
 }
 
 type Tone = 'good' | 'gold' | 'bad'
-
-/** The kinds the gold + doesn't start on, one tap away; and KATY. */
-function QuickActions({ onKaty }: { onKaty: () => void }) {
-  return (
-    <nav className="quick" aria-label="Quick actions">
-      <Link to="/add?kind=income" className="quick-btn">
-        <span className="quick-ic good"><Glyph name="wallet" size={22} /></span>
-        Received
-      </Link>
-      <Link to="/add?kind=transfer" className="quick-btn">
-        <span className="quick-ic"><Glyph name="swap" size={22} /></span>
-        Transfer
-      </Link>
-      <Link to="/add?kind=giving" className="quick-btn">
-        <span className="quick-ic gold"><Glyph name="hands" size={22} /></span>
-        Give
-      </Link>
-      <button type="button" className="quick-btn" onClick={onKaty}>
-        <span className="quick-ic cape"><Glyph name="chat" size={22} /></span>
-        Ask KATY
-      </button>
-    </nav>
-  )
-}
 
 /**
  * The month so far as a line: spending adding up day by day, against the budget (dashed across the top)

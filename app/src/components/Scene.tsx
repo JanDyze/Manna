@@ -93,6 +93,28 @@ const SPARKS = [
  * with KATY resting on the right of the fire and the tent on its left.
  * After midnight it burns low.
  */
+/**
+ * Folded by day, the camp becomes a cover of its own instead of a crop of the full scene (which cut the dunes off
+ * mid-hill, differently at every width): the hour's sky, kept deep down to the horizon so KATY's words stay
+ * readable, and a low line of dunes along the foot for her to stand on. The dunes stretch rather than crop.
+ */
+function Cover({ s0, s1, s2, far, sand, shade }: { s0: string; s1: string; s2: string; far: string; sand: string; shade: string }) {
+  return (
+    <div className="scene-cover" aria-hidden="true" style={{ background: `linear-gradient(180deg, ${s0} 0%, ${s1} 62%, color-mix(in srgb, ${s1} 72%, ${s2}) 100%)` }}>
+      <svg className="scene-cover-dunes" viewBox="0 0 400 40" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="sc-cover-sand" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={sand} />
+            <stop offset="1" stopColor={shade} />
+          </linearGradient>
+        </defs>
+        <path d="M0 22 C 60 12 120 13 190 20 S 320 12 400 15 V40 H0 Z" fill={far} opacity=".55" />
+        <path d="M0 30 C 80 22 160 24 240 30 S 350 25 400 27 V40 H0 Z" fill="url(#sc-cover-sand)" />
+      </svg>
+    </div>
+  )
+}
+
 function Campfire({ far, near, sand, shade, low }: { far: string; near: string; sand: string; shade: string; low: boolean }) {
   return (
     // drawn at a fixed 1:1 scale, pinned to the right edge, so KATY (placed in CSS) always lands beside the fire;
@@ -246,7 +268,7 @@ export function Scene({ hour, manna, dry, pace = 0, jar, quail, festive, onJar, 
   return (
     <div
       ref={ref}
-      className={`scene scene-${phase}${darkSky ? ' scene-darksky' : ''}${dry ? ' is-dry' : ''}${collapsed ? ' is-collapsed' : ''}${campfire ? ' is-campfire' : ''}`}
+      className={`scene scene-${phase}${darkSky ? ' scene-darksky' : ''}${dry ? ' is-dry' : ''}${collapsed ? ' is-collapsed' : ''}${campfire ? ' is-campfire' : ''}${collapsed && !campfire ? ' has-cover' : ''}`}
     >
       <svg className="scene-art" viewBox="0 0 400 300" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
         <defs>
@@ -451,6 +473,7 @@ export function Scene({ hour, manna, dry, pace = 0, jar, quail, festive, onJar, 
         )}
       </svg>
       {campfire && <Campfire far={far} near={near} sand={sand} shade={shade} low={hour < 5} />}
+      {collapsed && !campfire && <Cover s0={s0} s1={s1} s2={s2} far={far} sand={sand} shade={shade} />}
       {/* folded, there is no room for the sun or moon to travel their arc behind the words: they rest on the right */}
       {collapsed && (moon && night ? <span className="scene-orb is-moon" aria-hidden="true" /> : sun ? <span className={`scene-orb is-sun${dry ? ' is-hot' : ''}`} aria-hidden="true" /> : null)}
       <div className="scene-stage">{children}</div>

@@ -299,7 +299,13 @@ h1, h2, h3, p { margin: 0; }
 .scene-fold:active::before { width: 30px; }
 .scene-fold:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 99px; }
 .scene.is-collapsed .scene-fold { bottom: 4px; }
-.scene-art { position: absolute; left: 0; top: 0; width: 100%; height: 330px; display: block; }
+.scene-art { position: absolute; left: 0; top: 0; width: 100%; height: 330px; display: block; transition: opacity .45s; }
+/* folded by day: the cover (Scene.tsx Cover) takes the place of the cropped camp */
+.scene.has-cover .scene-art { opacity: 0; }
+.scene-cover { position: absolute; inset: 0; pointer-events: none; animation: fade .45s ease-out; }
+.scene-cover-dunes { position: absolute; left: 0; bottom: 0; width: 100%; height: 34px; display: block; }
+/* only a thin seam into the page, so the dunes and KATY's words keep their colour */
+.scene.has-cover::after { height: 10px; }
 .scene::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; }
 .scene-stage { position: absolute; inset: 0; z-index: 1; }
 .scene-top { padding: calc(10px + var(--safe-t)) 14px 0 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -599,7 +605,7 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- Today: the main wallet card ---------- */
 .wallet {
-  position: relative; overflow: hidden; border-radius: 26px; padding: 18px 18px 16px; color: #f6efe0;
+  position: relative; overflow: hidden; border-radius: 26px; padding: 18px 18px 16px; color: #f6efe0; margin-top: 10px;
   background:
     radial-gradient(120% 90% at 100% 0%, rgb(224 165 68 / 22%), transparent 55%),
     linear-gradient(160deg, #24345a 0%, #1e2b45 55%, #172238 100%);
@@ -1245,8 +1251,8 @@ img, svg, a { -webkit-user-drag: none; }
 a, button, [role='button'] { -webkit-touch-callout: none; }
 
 /* cards that open something sink a touch while pressed */
-.card-link, .manna-strip { transition: transform .18s cubic-bezier(.3,.8,.3,1), box-shadow .18s; }
-.card-link:active, .manna-strip:active { transform: scale(.985); }
+.card-link { transition: transform .18s cubic-bezier(.3,.8,.3,1), box-shadow .18s; }
+.card-link:active { transform: scale(.985); }
 /* rows in a list light up behind the finger, edge to edge of the card */
 .list > li > :is(a, button).item:not(.hold-row) { position: relative; isolation: isolate; }
 .list > li > :is(a, button).item:not(.hold-row)::after {
@@ -1384,23 +1390,6 @@ html.is-scrolled :is(.page > .topbar, .page-head) { box-shadow: 0 1px 0 var(--li
   display: grid; place-items: center; background: var(--gold); color: #1e2b45;
 }
 
-/* ---------- Today: the manna strip under the camp ---------- */
-.manna-strip {
-  position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 9px 12px 11px 9px;
-  border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow);
-  color: inherit; text-decoration: none; font-size: 14px;
-}
-.manna-strip-icon { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--gold-soft); color: var(--gold-ink); }
-.manna-strip-icon .ic { --ic-accent: var(--gold); }
-.manna-strip-label { color: var(--ink-2); font-weight: 500; }
-.manna-strip-amt { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
-.manna-strip-amt strong { font-size: 16px; }
-.manna-strip-amt small { font-size: 12px; color: var(--ink-3); }
-/* how much manna is still on the ground, as a thin gold line along the foot */
-.manna-strip-meter { position: absolute; left: 0; bottom: 0; height: 3px; width: calc(var(--k) * 100%); background: var(--gold); border-radius: 0 3px 3px 0; transition: width .6s cubic-bezier(.3,.8,.3,1); }
-.manna-strip.is-over { background: var(--bad-soft); border-color: transparent; color: var(--bad); }
-.manna-strip.is-over .manna-strip-icon { background: rgb(255 255 255 / 40%); color: var(--bad); }
-
 /* ---------- Today: the camp is one calm band (sky, greeting, KATY), with what she says as a line in her hand ---------- */
 .scene.is-collapsed:has(.scene-say) { height: calc(172px + var(--safe-t)); }
 .scene-say {
@@ -1431,22 +1420,6 @@ body:has(.sheet.is-full) .mock-badge { opacity: 0; pointer-events: none; }
 .sheet-foot .chat-input { border-top: 0; }
 @media (prefers-reduced-motion: reduce) { .sheet, .sheet.is-snapping { transition: none; } }
 
-/* ---------- Today: quick actions under the wallet (the kinds the gold + doesn't start on, and KATY) ---------- */
-.quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: -2px; }
-.quick-btn {
-  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0 9px; min-width: 0;
-  border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow);
-  color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 500; text-decoration: none; cursor: pointer;
-  transition: transform .15s cubic-bezier(.3,.8,.3,1);
-}
-.quick-btn:active { transform: scale(.95); }
-.quick-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.quick-ic { width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; background: var(--sand); color: var(--ink); }
-.quick-ic .ic { --ic-accent: var(--gold); }
-.quick-ic.good { background: var(--good-soft); color: var(--good); }
-.quick-ic.gold { background: var(--gold-soft); color: var(--gold-ink); }
-.quick-ic.cape { background: color-mix(in srgb, var(--cape) 14%, var(--surface)); color: var(--cape); }
-
 /* ---------- Today: the month's spending as a line, and where it went ---------- */
 .spend-chart { --tone: var(--good); margin-top: 14px; color: var(--tone); }
 .spend-chart.gold { --tone: var(--gold); }
@@ -1467,15 +1440,6 @@ body:has(.sheet.is-full) .mock-badge { opacity: 0; pointer-events: none; }
 .spend-chart-today { position: absolute; top: 0; transform: translateX(-50%); color: var(--tone); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .spend-chart-dot { animation: none; } }
 
-.top-spend { list-style: none; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: grid; gap: 10px; }
-.top-spend li { display: grid; grid-template-columns: 28px minmax(0, 1fr) 64px auto 34px; align-items: center; gap: 8px; font-size: 13px; }
-.top-spend-ic { width: 28px; height: 28px; border-radius: 10px; display: grid; place-items: center; background: var(--sand); color: var(--ink); }
-.top-spend-ic .ic { --ic-accent: var(--gold); }
-.top-spend-name { font-weight: 500; }
-.top-spend-bar { height: 6px; border-radius: 99px; background: var(--track); overflow: hidden; }
-.top-spend-bar > span { display: block; height: 100%; border-radius: 99px; background: var(--cape); }
-.top-spend-amt { font-weight: 600; text-align: right; white-space: nowrap; }
-.top-spend-pct { font-size: 12px; color: var(--ink-3); text-align: right; }
 
 /* ---------- Today: tithe progress, and the two glance cards (goals, owed) ---------- */
 .tithe-progress { margin-top: 12px; display: grid; gap: 6px; }
