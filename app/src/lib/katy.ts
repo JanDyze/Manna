@@ -33,6 +33,8 @@ export type KatyEntry = {
   person?: string
   items?: TxItem[]
   note?: string
+  /** longer context they gave, kept with the entry (the note stays its title) */
+  details?: string
   occurred_on?: string
   remind_on?: string | null
   bill_id?: string

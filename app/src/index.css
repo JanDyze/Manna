@@ -1148,6 +1148,10 @@ html.vt-add-close::view-transition-old(root) { z-index: 1; animation: add-grow .
 .ticket-amt { margin: 4px 0 0; }
 .ticket-amt .amount { font-size: 38px; letter-spacing: -.02em; line-height: 1.1; }
 .ticket-date { font-size: 14px; color: var(--ink-2); margin-top: 2px; }
+/* an entry's details: its own lines, as written */
+.ticket-details { margin: 12px 0 0; padding: 10px 12px; border-radius: 14px; background: var(--sand); color: var(--ink); font-size: 14px; line-height: 1.4; text-align: left; white-space: pre-line; overflow-wrap: anywhere; }
+.details-label { display: block; margin-top: 12px; }
+.details-input { min-height: 76px; resize: vertical; line-height: 1.4; }
 .ticket-tear { position: relative; height: 1px; margin: 16px -18px 12px; background-image: linear-gradient(90deg, var(--sand-2) 55%, transparent 0); background-size: 10px 1.5px; background-repeat: repeat-x; }
 .ticket-tear::before, .ticket-tear::after { content: ''; position: absolute; top: -9px; width: 18px; height: 18px; border-radius: 99px; background: var(--bg); }
 .ticket-tear::before { left: -9px; }

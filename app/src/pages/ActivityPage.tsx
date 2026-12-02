@@ -98,7 +98,7 @@ export function ActivityPage() {
         const person = t.person_id ? look.person.get(t.person_id)?.name : ''
         const place = t.place_id ? look.place.get(t.place_id)?.name : ''
         const items = (t.items ?? []).map((i) => i.name).join(' ')
-        return `${t.note ?? ''} ${cat ?? ''} ${acc ?? ''} ${who ?? ''} ${person ?? ''} ${place ?? ''} ${items} ${t.amount}`.toLowerCase().includes(q)
+        return `${t.note ?? ''} ${t.details ?? ''} ${cat ?? ''} ${acc ?? ''} ${who ?? ''} ${person ?? ''} ${place ?? ''} ${items} ${t.amount}`.toLowerCase().includes(q)
       }),
     [data.transactions, month, q, look, accountId],
   )
@@ -292,7 +292,7 @@ export function ActivityPage() {
           <div className="act-top act-search">
             <span className="act-search-box">
               <Glyph name="search" size={18} />
-              <input type="search" placeholder="Notes, places, people, items, amounts" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus aria-label="Search every month" />
+              <input type="search" placeholder="Notes, details, places, people, items, amounts" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus aria-label="Search every month" />
             </span>
             <button className="link" onClick={() => (setSearching(false), setQuery(''))}>
               Done

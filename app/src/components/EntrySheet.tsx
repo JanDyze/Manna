@@ -129,6 +129,7 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
               <TxAmount tx={t} />
             </p>
             <p className="ticket-date">{longDate(t.occurred_on)}</p>
+            {t.details && <p className="ticket-details selectable">{t.details}</p>}
 
             <div className="ticket-tear" aria-hidden="true" />
 

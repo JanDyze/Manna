@@ -51,6 +51,8 @@ export function AddPage() {
   const [kind, setKind] = useState<TxKind>(startKind)
   const [amount, setAmount] = useState(editing ? String(editing.amount) : (params.get('amount') ?? ''))
   const [note, setNote] = useState(editing?.note ?? '')
+  // longer context than the note (which stays the entry's title)
+  const [details, setDetails] = useState(editing?.details ?? '')
   const [categoryId, setCategoryId] = useState<string | null>(editing?.category_id ?? null)
   const [accountId, setAccountId] = useState<string | null>(editing?.account_id ?? accounts[0]?.id ?? null)
   const [toAccountId, setToAccountId] = useState<string | null>(editing?.to_account_id ?? accounts[1]?.id ?? null)
@@ -227,6 +229,8 @@ export function AddPage() {
           if (editing.person_id) row.person_id = null
           if (editing.items?.length) row.items = null
         }
+        // only sent when there's some, or some to clear, so an older database without the column still saves
+        if (details.trim() || editing.details) row.details = details.trim() || null
         row.receipt_path = receipt ? await keepPhoto(data.settings.user_id, receipt) : keptPath
         await store.update('transactions', editing.id, row)
         if (editing.receipt_path && editing.receipt_path !== row.receipt_path) void removePhoto(editing.receipt_path)
@@ -242,6 +246,7 @@ export function AddPage() {
             to_account_id: kind === 'transfer' ? (toAccountId ?? undefined) : undefined,
             category_id: kind === 'transfer' ? undefined : (categoryId ?? undefined),
             note: note.trim() || undefined,
+            details: details.trim() || undefined,
             occurred_on: date,
             picture: !isLoan && picture ? picture : undefined,
             items: kept.length ? kept : undefined,
@@ -319,6 +324,10 @@ export function AddPage() {
         {noteLabel} <span className="faint">(optional)</span>
       </label>
       <input id="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === 'income' ? 'Salary, sideline, gift…' : kind === 'giving' ? 'Sunday tithe, missions…' : kind === 'transfer' ? 'Load GCash…' : 'Lunch, jeep fare…'} maxLength={120} />
+      <label htmlFor="details" className="details-label">
+        Details <span className="faint">(optional)</span>
+      </label>
+      <textarea id="details" className="input details-input" rows={3} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="Anything worth remembering about it" maxLength={2000} />
     </div>
   )
 

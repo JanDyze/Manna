@@ -338,6 +338,7 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
     recurring_id: null,
     note: e.note?.trim() || null,
     receipt_path: receiptPath,
+    ...(e.details?.trim() && { details: e.details.trim().slice(0, 2000) }),
     ...(e.picture && { picture: e.picture }),
     ...(place.id && { place_id: place.id }),
     ...(person.id && { person_id: person.id }),
