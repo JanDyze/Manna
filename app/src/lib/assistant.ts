@@ -3,7 +3,7 @@
 // or over the monthly limit. Also keeps receipt photos (one upload per photo).
 import { addDays, endOfMonth, nextDayOfMonth, today } from './dates'
 import type { Data } from './store'
-import type { Frequency } from './types'
+import type { Frequency, TxItem } from './types'
 import { answer, says } from './katyReads'
 import { uploadPhoto, type Photo } from './photos'
 import { readReceipt, ReaderUnavailable, type ReadReceipt } from './receipt'
@@ -24,6 +24,9 @@ export type Entry = {
   remind_on?: string | null
   /** a photo to keep with it: the receipt it was read from, or one added on a note */
   photo?: Photo
+  /** where it was bought, and the thing bought (as one item, so Insights can count it) */
+  place?: string
+  items?: TxItem[]
   /** goals, bills, loans: which one, and when (see KatyEntry) */
   goal_id?: string
   target_on?: string | null
@@ -48,7 +51,7 @@ export function keepPhoto(userId: string, photo: Photo): Promise<string> {
 // ---------------- demo mode: a small reader for everyday phrases ----------------
 
 const WORDS: [string, RegExp][] = [
-  ['Food', /\b(lunch|dinner|breakfast|merienda|snack|ulam|coffee|kape|jollibee|mcdo|food|eat|kain|milk ?tea)\b/i],
+  ['Food', /\b(lunch|dinner|breakfast|merienda|snack|ulam|coffee|kape|jollibee|mcdo|food|eat|kain|milk ?tea|cafe|café|macchiato|latte|americano|mocha|frapp\w*|cappuccino)\b/i],
   ['Transport', /\b(grab|jeep|jeepney|tricycle|trike|bus|mrt|lrt|pamasahe|fare|taxi|angkas|gas|gasoline|parking|toll)\b/i],
   ['Bills', /\b(meralco|electric|electricity|kuryente|water|tubig|internet|wifi|pldt|globe|converge|load|bill)\b/i],
   ['Rent', /\b(rent|upa)\b/i],
@@ -255,6 +258,36 @@ function readPlan(message: string, data: Data): { reply: string; entries: Entry[
   return null
 }
 
+const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+// words that end a store's name: an account, a day, another clause
+const PLACE_STOP = /^(via|using|with|for|from|to|today|yesterday|kahapon|ngayon|paid|by|on|and|saka|tapos|kanina|para)$/i
+// what was bought, unless it's only the kind of spending ("lunch at Jollibee" is a meal, not a product)
+const GENERIC = /^(lunch|dinner|breakfast|merienda|snacks?|food|meals?|ulam|groceries|grocery|shopping|fare|pamasahe|ride|load|bills?|gas|parking|stuff|things|payment|coffee|kape)$/i
+
+/**
+ * The store in a bit of text: one they've used before (anywhere in it), or the words after "at", "@" or "sa", up to
+ * four, stopping at an account, a day or another clause. Someone they know after "sa" is a person, not a store.
+ * Returns the name and what to take out of the note.
+ */
+export function placeIn(text: string, data: Pick<Data, 'places' | 'people' | 'accounts'>): { name: string; phrase: RegExp } | null {
+  const known = [...data.places].sort((a, b) => b.name.length - a.name.length).find((p) => says(text, p.name))
+  if (known) return { name: known.name, phrase: new RegExp(`(?:\\b(?:at|sa)\\s+|@\\s*)?${escRe(known.name)}`, 'i') }
+  const m = text.match(/(?:\b(?:at|sa)\b|@)\s*([^\s,.;!?][^,.;!?]*)/i)
+  if (!m) return null
+  const accountWords = new Set(data.accounts.flatMap((a) => a.name.toLowerCase().split(/\s+/)))
+  const words: string[] = []
+  for (const w of m[1].trim().split(/\s+/)) {
+    // a number on its own (an amount, "12", "3pm") ends it; "7-Eleven" doesn't
+    if (words.length >= 4 || PLACE_STOP.test(w) || accountWords.has(w.toLowerCase()) || /^₱?\d[\d,.:]*(am|pm|k)?$/i.test(w)) break
+    words.push(w)
+  }
+  if (!words.length) return null
+  const said = words.join(' ')
+  if (data.people.some((p) => p.name.toLowerCase() === said.toLowerCase())) return null
+  const name = words.map((w) => (/[A-Z]/.test(w) ? w : w[0].toUpperCase() + w.slice(1))).join(' ')
+  return { name, phrase: new RegExp(`(?:\\b(?:at|sa)\\b|@)\\s*${words.map(escRe).join('\\s+')}`, 'i') }
+}
+
 function readWords(message: string, data: Data): { reply: string; entries: Entry[] } {
   // questions about what KATY remembers
   if (ASK_NOTES.test(message)) {
@@ -297,12 +330,20 @@ function readWords(message: string, data: Data): { reply: string; entries: Entry
     const named = findAccount(chunk)
     let words = found.rest
     for (const a of named) words = words.replace(new RegExp(a.name, 'i'), ' ')
+    // where it was bought and who it was for, before the note is tidied ("sa" is also a word it drops)
+    const moving = /\b(lent|pinahiram|pautang|borrowed|utang ko|nangutang ako|transfer|moved?|cash ?in|withdr[ae]w)\b/i.test(chunk)
+    const store = moving ? null : placeIn(words, data)
+    if (store) words = words.replace(store.phrase, ' ')
+    const forWhom = moving ? undefined : data.people.find((p) => says(chunk, p.name))?.name
     const note = words
       .replace(/\b(yesterday|kahapon|today|from|to|via|using|sa|for|paid|spent|bought|got|received|lent|borrowed|transfer(red)?|moved?|i|my)\b/gi, ' ')
       .replace(/\s+/g, ' ')
       .trim()
     const label = note ? note[0].toUpperCase() + note.slice(1) : undefined
     const base = { amount: found.amount, account_id: named[0]?.id ?? cash.id, occurred_on: on }
+    // bought somewhere: the thing itself becomes an item, so "What you buy most" can count it
+    const bought = store && label && !GENERIC.test(label) ? [{ name: label.slice(0, 80), amount: found.amount, category_id: null }] : undefined
+    const tags = { ...(store && { place: store.name }), ...(forWhom && { person: forWhom }), ...(bought && { items: bought }) }
 
     const who = (re: RegExp) => chunk.match(re)?.[1]
     const lend = /\b(lent|pinahiram|pautang)\b/i.test(chunk) ? [chunk, who(/\b(?:to|kay|si)\s+([A-Z][\w-]+)/) ?? 'Someone'] : null
@@ -313,14 +354,14 @@ function readWords(message: string, data: Data): { reply: string; entries: Entry
       entries.push({ ...base, kind: 'transfer', account_id: named[0].id, to_account_id: named[1].id, note: label })
     else if (/\b(tithes?|ikapu|offering|handog|missions?|donat\w*)\b/i.test(chunk)) {
       const name = /\bmissions?\b/i.test(chunk) ? 'Missions' : /\b(offering|handog)\b/i.test(chunk) ? 'Offering' : /\bdonat/i.test(chunk) ? 'Helping others' : 'Tithe'
-      entries.push({ ...base, kind: 'giving', category_id: cat('giving', name), note: label })
+      entries.push({ ...base, ...tags, kind: 'giving', category_id: cat('giving', name), note: label })
     } else if (/\b(salary|sweldo|payday|received|got paid|income|bonus|freelance|gift from)\b/i.test(chunk)) {
       const name = /\b(salary|sweldo|payday)\b/i.test(chunk) ? 'Salary' : /\bfreelance|side\b/i.test(chunk) ? 'Side work' : /\bgift\b/i.test(chunk) ? 'Gift' : 'Other'
       const bank = named[0] ?? accounts.find((a) => a.kind === 'bank') ?? cash
-      entries.push({ ...base, kind: 'income', account_id: bank.id, category_id: cat('income', name), note: label })
+      entries.push({ ...base, ...tags, kind: 'income', account_id: bank.id, category_id: cat('income', name), note: label })
     } else {
       const hit = WORDS.find(([, re]) => re.test(chunk))
-      entries.push({ ...base, kind: 'expense', category_id: cat('expense', hit?.[0] ?? 'Other'), note: label })
+      entries.push({ ...base, ...tags, kind: 'expense', category_id: cat('expense', hit?.[0] ?? 'Other'), note: label })
     }
   }
 

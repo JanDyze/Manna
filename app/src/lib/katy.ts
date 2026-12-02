@@ -160,6 +160,8 @@ export function fromLocal(e: Entry, i: number): KatyEntry {
     occurred_on: e.occurred_on,
     remind_on: e.remind_on ?? null,
     photo_indexes: e.photo ? [0] : undefined,
+    ...(e.place && { place: e.place }),
+    ...(e.items?.length && { items: e.items }),
     ...(e.goal_id && { goal_id: e.goal_id }),
     ...(e.target_on && { target_on: e.target_on }),
     ...(e.debt_id && { debt_id: e.debt_id }),

@@ -20,7 +20,7 @@ const RULES: [RegExp, string][] = [
   [/bread|pandesal|bakery|bakeshop|ensaymada|donut|doughnut|\bbuns?\b/i, 'bread'],
   // coffee bought by the pack before coffee bought by the cup
   [/coffee pack|\b3 ?in ?1\b|nescafe|great taste|kopiko/i, 'coffeepack'],
-  [/iced coffee|coftea|cold brew|frapp/i, 'icedcoffee'],
+  [/iced coffee|coftea|cold brew|frapp|macchiato|\biced (latte|americano|mocha|caramel|spanish|vanilla|white mocha)/i, 'icedcoffee'],
   [/milk ?tea|boba|chatime|macao imperial|gong cha|tiger sugar/i, 'milktea'],
   // after milk tea ("Tiger Sugar" is milk tea); formula before milk ("Nido milk" is formula)
   [/formula|bonna|\bnido\b|enfagrow/i, 'formula'],
