@@ -713,6 +713,11 @@ h1, h2, h3, p { margin: 0; }
 .check-row { align-items: flex-start; padding-top: 12px; padding-bottom: 12px; }
 .check-input { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .check-input .onb-money { width: 128px; }
+.check-input .onb-money:has(input[aria-invalid='true']) { outline: 2px solid var(--bad); }
+.check-amount { display: flex; align-items: center; gap: 6px; }
+.check-amount .onb-money { width: 112px; }
+.check-sign { width: 34px; height: 44px; flex: none; border: 0; border-radius: 12px; background: var(--sand); color: var(--ink-2); font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
+.check-sign[aria-pressed='true'] { background: var(--primary); color: var(--on-primary); }
 .check-sum p.num { font-size: 17px; }
 .check-fix { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .check-note { height: 40px; font-size: 14px; }

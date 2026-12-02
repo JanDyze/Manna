@@ -28,6 +28,23 @@ export function parseAmount(s: string): number | null {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null
 }
 
+/**
+ * Like parseAmount, but zero and negatives count too (what an account really holds: "0", "-1,200", "−₱850" for card
+ * debt or an overdrawn wallet). null only when it isn't a number at all.
+ */
+export function parseSigned(s: string): number | null {
+  const t = s.replace(/[,\s₱]/g, '').replace(/^[−–]/, '-')
+  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(t)) return null
+  const n = Math.round(Number(t) * 100) / 100
+  return Object.is(n, -0) ? 0 : n
+}
+
+/** Flip the sign of what's typed in an amount field ("850" ↔ "-850"), keeping the rest as typed. */
+export function flipSign(s: string): string {
+  const t = s.trimStart()
+  return /^[-−–]/.test(t) ? t.slice(1) : `-${t}`
+}
+
 const round2 = (n: number) => Math.round(n * 100) / 100
 
 /** A card's standing: what's owed on it and, with a limit, what's left to spend. */

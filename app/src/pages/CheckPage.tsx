@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore, type Data } from '../lib/store'
-import { balances, budgetUse, monthTotals, parseAmount, peso } from '../lib/money'
+import { balances, budgetUse, flipSign, monthTotals, parseSigned, peso } from '../lib/money'
 import { fmtDate, monthLabel, shiftMonth, today } from '../lib/dates'
 import { goBack } from '../lib/back'
 import type { Tx } from '../lib/types'
@@ -46,7 +46,8 @@ export function CheckPage() {
   const rows = accounts.map((a) => {
     const recorded = Math.round((bal.get(a.id) ?? 0) * 100) / 100
     const typed = actual[a.id]
-    const real = typed === undefined || typed === '' ? null : parseAmount(typed) ?? null
+    // zero and negatives are real answers: an empty wallet, an overdrawn account, a card's debt
+    const real = typed === undefined || typed.trim() === '' ? null : parseSigned(typed)
     const diff = real === null ? null : Math.round((real - recorded) * 100) / 100
     return { a, recorded, real, diff, fix: fix[a.id] ?? (diff !== null && diff < 0 ? 'spent' : diff !== null && diff > 0 ? 'found' : 'leave') }
   })
@@ -143,10 +144,30 @@ export function CheckPage() {
                 )}
               </div>
               <div className="check-input">
-                <label className="onb-money">
-                  <span>₱</span>
-                  <input inputMode="decimal" placeholder="0" value={actual[r.a.id] ?? ''} onChange={(e) => setActual({ ...actual, [r.a.id]: e.target.value })} aria-label={`What ${r.a.name} actually has`} />
-                </label>
+                <div className="check-amount">
+                  {/* phone number pads often have no minus key: this flips the sign for card debt or an overdrawn account */}
+                  <button
+                    type="button"
+                    className="check-sign"
+                    aria-label={`Negative amount for ${r.a.name}`}
+                    aria-pressed={/^\s*[-−–]/.test(actual[r.a.id] ?? '')}
+                    onClick={(e) => {
+                      setActual({ ...actual, [r.a.id]: flipSign(actual[r.a.id] ?? '') })
+                      // back to the field, typing at the end, so tapping ± then the digits just works
+                      const input = e.currentTarget.parentElement?.querySelector('input')
+                      requestAnimationFrame(() => {
+                        input?.focus()
+                        input?.setSelectionRange(input.value.length, input.value.length)
+                      })
+                    }}
+                  >
+                    ±
+                  </button>
+                  <label className="onb-money">
+                    <span>₱</span>
+                    <input inputMode="decimal" placeholder="0" value={actual[r.a.id] ?? ''} onChange={(e) => setActual({ ...actual, [r.a.id]: e.target.value })} aria-label={`What ${r.a.name} actually has`} aria-invalid={!!actual[r.a.id]?.trim() && r.real === null && !/^\s*[-−–]\s*$/.test(actual[r.a.id])} />
+                  </label>
+                </div>
                 {r.real === null && (
                   <button type="button" className="link tiny" onClick={() => setActual({ ...actual, [r.a.id]: String(r.recorded) })}>
                     It matches
