@@ -1085,6 +1085,19 @@ html.vt-add-close::view-transition-old(root) { z-index: 1; animation: add-grow .
 .tile.good .flip-face { background: var(--good-soft); color: var(--good); }
 .tile.gold .flip-face { background: var(--gold-soft); color: var(--gold-ink); }
 .flip-back { background: var(--primary); color: var(--on-primary); transform: rotateY(180deg); }
+/* a row's picture: the store's or person's, or the banks' (components/EntryMark.tsx) */
+.flip-face.has-mark { background: none !important; }
+.mark { position: relative; width: 42px; height: 42px; display: block; }
+.mark > .pic, .mark > .tile, .mark > img.tile { width: 42px; height: 42px; }
+.mark-badge {
+  position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 99px; display: grid; place-items: center;
+  background: var(--surface); color: var(--ink-2); box-shadow: 0 0 0 2px var(--surface), 0 1px 3px rgb(30 43 69 / 18%);
+}
+.mark-badge .ic { --ic-accent: var(--gold); }
+.mark-badge.good { background: var(--good-soft); color: var(--good); }
+.mark-badge.gold { background: var(--gold-soft); color: var(--gold-ink); }
+/* while picking, the corner shows the pick circle instead */
+.act.is-picking .mark-badge { display: none; }
 .flip-tile.is-on .flip-face { transform: rotateY(-180deg); }
 .flip-tile.is-on .flip-back { transform: rotateY(0); }
 /* while picking, the unpicked tiles show an empty ring so it's clear they can be picked */
