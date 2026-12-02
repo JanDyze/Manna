@@ -124,7 +124,7 @@ export function TodayPage() {
       <div className="page" style={{ paddingTop: 0 }}>
         <Wallet available={available} have={picture.have} owed={picture.owed} accounts={accounts} bal={bal} />
 
-        {/* the month's budget: the manna still on the ground (what's left, and what that makes each day), and the spending so far */}
+        {/* the month's budget: what's left to spend (and what that makes each day), and the spending so far */}
         <Link to="/plan/budgets" className="card card-link spend-card">
           {plan.total > 0 ? (
             <div className="spend-top">
@@ -140,7 +140,7 @@ export function TodayPage() {
                   </>
                 ) : (
                   <>
-                    <p className="eyebrow">Manna left this month</p>
+                    <p className="eyebrow">Left to spend this month</p>
                     <p className="num" style={{ marginTop: 2 }}>
                       <span className="mid-num">{peso(plan.left)}</span> <span className="muted small">{peso(Math.floor(plan.perDay))} a day</span>
                     </p>

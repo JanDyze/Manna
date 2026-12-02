@@ -378,7 +378,7 @@ export function OnboardingPage({ again = false }: { again?: boolean }) {
               <span>Each month</span>
               <b className="num">{budgetTotal > 0 ? peso(budgetTotal) : 'No limits yet'}</b>
             </p>
-            <p className="small muted">This becomes the manna on your Today screen: what’s left for the month, shown as manna on the sand.</p>
+            <p className="small muted">Today shows what’s left of it each month, and how much you can spend a day.</p>
           </>
         )}
 

@@ -52,7 +52,7 @@ export type MoodInput = {
 export function mood(m: MoodInput): Mood {
   const hi = m.name ? `, ${m.name}` : ''
   if (m.firstRun) return { action: 'wave', line: `Welcome${hi}! Log what you spend and I'll keep count with you.` }
-  if (m.hour >= 22 || m.hour < 5) return { action: 'sleep', line: 'Rest well. Tomorrow there will be manna again.' }
+  if (m.hour >= 22 || m.hour < 5) return { action: 'sleep', line: 'Rest well. See you in the morning.' }
   if (m.billSoon && m.billSoon.days <= 0) return { action: 'alert', line: `${m.billSoon.title} is due ${m.billSoon.days < 0 ? 'and late' : 'today'}.` }
   if (m.noteToday) return { action: 'think', line: m.noteToday.person ? `Remember ${m.noteToday.person}? I kept a note for today.` : 'I kept a note for you today.' }
   if (m.checkDue) return { action: 'nod', line: 'Month’s end! Let’s count what you have and close the month.' }
@@ -62,6 +62,6 @@ export function mood(m: MoodInput): Mood {
   if (m.titheDone) return { action: 'give', line: 'Firstfruits set apart this month. Cheerful giving!' }
   if (m.titheDue > 0) return { action: 'think', line: 'Your tithe for this month is still to give.' }
   if (!m.hasBudget) return { action: 'think', line: 'Set a budget in Plan, and I’ll show you a daily portion.' }
-  if (m.hour < 11) return { action: 'wave', line: `Good morning${hi}! Fresh manna on the ground today.` }
+  if (m.hour < 11) return { action: 'wave', line: `Good morning${hi}! His mercies are new this morning.` }
   return { action: 'idle', line: 'Gather what you need today. There’s enough.' }
 }

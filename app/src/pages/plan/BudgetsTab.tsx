@@ -50,7 +50,7 @@ export function BudgetsTab() {
       ) : (
         <div className="empty">
           <Mascot action="think" size={100} />
-          <p>Give each category a monthly limit. Manna shows what’s left as manna on the ground on Today.</p>
+          <p>Give each category a monthly limit. Today shows what’s left to spend, and how much that is a day.</p>
         </div>
       )}
 
