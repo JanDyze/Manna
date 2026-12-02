@@ -75,6 +75,8 @@ export function buildContext(data: Data, now = Date.now()) {
   return {
     today: on,
     tithePercent: data.settings.tithe_percent,
+    // a set tithe each month instead of a share of income (null when it's a share)
+    titheAmount: data.settings.tithe_amount ?? null,
     accounts: data.accounts
       .filter((a) => !a.archived)
       .map((a) => ({ id: a.id, name: a.name, kind: a.kind, usualFor: (Object.keys(usual) as UsualKind[]).filter((k) => usual[k] === a.id) })),

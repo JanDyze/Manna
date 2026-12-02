@@ -1345,6 +1345,12 @@ html.is-scrolled :is(.page > .topbar, .page-head) { box-shadow: 0 1px 0 var(--li
 .set-pct { position: relative; width: 84px; flex: none; }
 .set-pct .input { padding-right: 28px; text-align: right; }
 .set-pct > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+/* a set tithe in pesos: wider, with ₱ in front */
+.set-pct.set-fixed { width: 116px; }
+.set-pct.set-fixed .input { padding-right: 12px; padding-left: 26px; }
+.set-pct.set-fixed > span { right: auto; left: 12px; }
+.set-tithe-mode { padding-top: 0; min-height: 0; }
+.set-tithe-mode .seg > button { min-height: 36px; font-size: 14px; }
 
 /* theme: a little picture of each, rather than three words */
 .set-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 12px; }

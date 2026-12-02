@@ -192,15 +192,32 @@ export function upcoming(recurring: Recurring[], days = 30, on = today()): Recur
   return recurring.filter((r) => r.active && r.next_due <= until).sort((a, b) => a.next_due.localeCompare(b.next_due))
 }
 
-/** Tithe: a share of this month's income, compared with what was given in a "Tithe" category (or all giving if none). */
-export function tithe(txs: Tx[], categories: Category[], month: string, percent: number) {
+/** A tithe set the person's way: a share of each month's income, or a fixed amount each month. */
+export type TitheSetting = { tithe_percent: number; tithe_amount?: number | null }
+
+/** The fixed monthly tithe, or null when it's a share of income. */
+export const fixedTithe = (s: TitheSetting): number | null => (s.tithe_amount == null ? null : Number(s.tithe_amount))
+
+/** "10% of income" or "₱2,000 a month": how the tithe is set, in a few words. */
+export function titheRule(s: TitheSetting): string {
+  const f = fixedTithe(s)
+  return f != null ? `${peso(f)} a month` : `${s.tithe_percent}% of income`
+}
+
+/**
+ * Tithe: what to set apart this month (a share of its income, or the fixed amount), compared with what was given in a
+ * "Tithe" category (or all giving if none).
+ */
+export function tithe(txs: Tx[], categories: Category[], month: string, setting: TitheSetting) {
+  const percent = setting.tithe_percent
+  const fixed = fixedTithe(setting)
   const totals = monthTotals(txs, month)
   const titheCats = new Set(categories.filter((c) => c.kind === 'giving' && /tithe/i.test(c.name)).map((c) => c.id))
   const given = titheCats.size
     ? round2(txs.filter((t) => t.kind === 'giving' && monthOf(t.occurred_on) === month && t.category_id && titheCats.has(t.category_id)).reduce((s, t) => s + t.amount, 0))
     : totals.given
-  const due = round2((totals.income * percent) / 100)
-  return { income: totals.income, due, given, done: due > 0 && given >= due - 0.005, otherGiving: round2(totals.given - given) }
+  const due = fixed != null ? round2(fixed) : round2((totals.income * percent) / 100)
+  return { income: totals.income, due, given, done: due > 0 && given >= due - 0.005, otherGiving: round2(totals.given - given), fixed }
 }
 
 /** Day groups for a list of transactions, newest first. */

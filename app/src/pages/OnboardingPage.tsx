@@ -86,7 +86,9 @@ export function OnboardingPage({ again = false }: { again?: boolean }) {
       }),
   )
   const [newCat, setNewCat] = useState<{ name: string; icon: string } | null>(null)
-  const [tithe, setTithe] = useState(String(data.settings.tithe_percent))
+  // a fixed tithe (set in Settings) stays unless a share is picked here: then nothing starts picked
+  const fixedTithe = data.settings.tithe_amount ?? null
+  const [tithe, setTithe] = useState(fixedTithe != null ? '' : String(data.settings.tithe_percent))
 
   const index = STEPS.indexOf(step)
   const go = (d: 1 | -1) => setStep(STEPS[Math.max(0, Math.min(STEPS.length - 1, index + d))])
@@ -147,8 +149,10 @@ export function OnboardingPage({ again = false }: { again?: boolean }) {
         }
       }
       const pct = Number(tithe)
+      const picked = !skip && tithe.trim() !== '' && Number.isFinite(pct) && pct >= 0 && pct <= 100
       await store.saveSettings({
-        ...(!skip && Number.isFinite(pct) && pct >= 0 && pct <= 100 ? { tithe_percent: pct } : {}),
+        // picking a share switches a fixed tithe back to a share of income
+        ...(picked ? { tithe_percent: pct, ...(fixedTithe != null && { tithe_amount: null }) } : {}),
         onboarded_at: data.settings.onboarded_at ?? new Date().toISOString(),
       })
       // someone just starting has nothing to compare against: no "what's new" for them
@@ -388,6 +392,9 @@ export function OnboardingPage({ again = false }: { again?: boolean }) {
                 </button>
               ))}
             </div>
+            {fixedTithe != null && tithe === '' && (
+              <p className="small muted">You set apart a fixed {peso(fixedTithe)} each month. Pick a share here only if you’d rather give a share of what comes in.</p>
+            )}
             <div className="field">
               <label htmlFor="onb-tithe">Or type your own</label>
               <div className="onb-money wide">

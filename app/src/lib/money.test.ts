@@ -1,5 +1,37 @@
 import { describe, expect, it } from 'vitest'
-import { flipSign, parseAmount, parseSigned } from './money'
+import { fixedTithe, flipSign, parseAmount, parseSigned, tithe, titheRule } from './money'
+import type { Category, Tx } from './types'
+
+const cats: Category[] = [{ id: 'c-tithe', name: 'Tithe', kind: 'giving', icon: 'wheat', sort: 0, archived: false }]
+const tx = (kind: Tx['kind'], amount: number, occurred_on: string, category_id: string | null = null): Tx =>
+  ({ id: crypto.randomUUID(), kind, amount, occurred_on, account_id: 'a', to_account_id: null, category_id, debt_id: null, recurring_id: null, note: null }) as Tx
+
+describe('the tithe', () => {
+  const txs = [tx('income', 30000, '2026-12-01'), tx('giving', 1000, '2026-12-02', 'c-tithe'), tx('income', 99999, '2026-11-30')]
+
+  it('is a share of the month’s income by default', () => {
+    const t = tithe(txs, cats, '2026-12', { tithe_percent: 10 })
+    expect(t).toMatchObject({ income: 30000, due: 3000, given: 1000, done: false, fixed: null })
+    expect(titheRule({ tithe_percent: 10 })).toBe('10% of income')
+  })
+
+  it('can be a set amount each month, whatever came in', () => {
+    const s = { tithe_percent: 10, tithe_amount: 2500 }
+    expect(fixedTithe(s)).toBe(2500)
+    expect(tithe(txs, cats, '2026-12', s)).toMatchObject({ due: 2500, given: 1000, done: false, fixed: 2500 })
+    // nothing received yet: a set tithe is still due
+    expect(tithe([], cats, '2027-01', s)).toMatchObject({ income: 0, due: 2500, done: false })
+    expect(tithe([...txs, tx('giving', 1500, '2026-12-20', 'c-tithe')], cats, '2026-12', s).done).toBe(true)
+    expect(titheRule(s)).toBe('₱2,500 a month')
+  })
+
+  it('treats a missing or null amount as a share (older databases)', () => {
+    expect(fixedTithe({ tithe_percent: 10, tithe_amount: null })).toBeNull()
+    expect(fixedTithe({ tithe_percent: 10 })).toBeNull()
+    // a set amount of zero means nothing is due
+    expect(tithe(txs, cats, '2026-12', { tithe_percent: 10, tithe_amount: 0 })).toMatchObject({ due: 0, done: false, fixed: 0 })
+  })
+})
 
 describe('what an account really holds (month-end check)', () => {
   it('takes zero and negatives, which parseAmount refuses', () => {

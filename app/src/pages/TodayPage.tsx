@@ -48,7 +48,7 @@ export function TodayPage() {
   const totals = useMemo(() => monthTotals(data.transactions, month), [data.transactions, month])
   const plan = monthPlan(data.budgets, totals, t)
   const over = plan.total > 0 && plan.left < 0
-  const ti = tithe(data.transactions, data.categories, month, data.settings.tithe_percent)
+  const ti = tithe(data.transactions, data.categories, month, data.settings)
   const bills = upcoming(data.recurring, 14, t).filter((r) => r.kind !== 'income')
   const soon = bills[0] ? { title: bills[0].title, days: daysBetween(t, bills[0].next_due) } : null
   const openDebts = data.debts.filter((d) => !d.closed_at)
@@ -223,9 +223,13 @@ export function TodayPage() {
           <div className="row">
             <Tile icon="wheat" tone="gold" />
             <div className="grow">
-              <p style={{ fontWeight: 600 }}>{ti.done ? 'Tithe set apart' : ti.income > 0 ? 'Tithe to give' : 'Tithe'}</p>
+              <p style={{ fontWeight: 600 }}>{ti.done ? 'Tithe set apart' : ti.due > 0 ? 'Tithe to give' : 'Tithe'}</p>
               <p className="small muted">
-                {ti.income > 0 ? `${data.settings.tithe_percent}% of ${peso(ti.income)} received this month` : 'Nothing received yet this month'}
+                {ti.fixed != null
+                  ? `A set ${peso(ti.fixed)} each month`
+                  : ti.income > 0
+                    ? `${data.settings.tithe_percent}% of ${peso(ti.income)} received this month`
+                    : 'Nothing received yet this month'}
               </p>
             </div>
             {ti.done ? (

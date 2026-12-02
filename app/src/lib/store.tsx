@@ -6,7 +6,7 @@ import { mock, mockData } from './mock'
 export type Data = { settings: Settings } & { [T in TableName]: Tables[T][] }
 
 const EMPTY: Data = {
-  settings: { user_id: '', currency: 'PHP', tithe_percent: 10, onboarded_at: null },
+  settings: { user_id: '', currency: 'PHP', tithe_percent: 10, tithe_amount: null, onboarded_at: null },
   accounts: [],
   categories: [],
   budgets: [],
@@ -23,7 +23,7 @@ const EMPTY: Data = {
 }
 
 // Postgres numeric arrives as a string from some clients; keep money as numbers everywhere.
-const MONEY = ['opening_balance', 'amount', 'principal', 'target', 'tithe_percent', 'recorded', 'actual', 'credit_limit'] as const
+const MONEY = ['opening_balance', 'amount', 'principal', 'target', 'tithe_percent', 'tithe_amount', 'recorded', 'actual', 'credit_limit'] as const
 function clean<T>(row: T): T {
   const r = { ...(row as Record<string, unknown>) }
   for (const k of MONEY) if (k in r && r[k] != null) r[k] = Number(r[k])
@@ -85,7 +85,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (seed.error) throw new Error(seed.error.message)
       const tables = Object.keys(EMPTY).filter((k) => k !== 'settings') as TableName[]
       const results = await Promise.all([
-        supabase.from('settings').select('user_id, currency, tithe_percent, onboarded_at').single(),
+        // every column, so a newer one (tithe_amount) is simply missing on an older database instead of failing the load
+        supabase.from('settings').select('*').single(),
         ...tables.map((t) => {
           const q = supabase.from(t).select('*').limit(10000)
           const o = ORDER[t]

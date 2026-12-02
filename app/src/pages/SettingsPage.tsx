@@ -7,7 +7,7 @@ import { applyTheme, getThemePref, type ThemePref } from '../lib/theme'
 import { mock } from '../lib/mock'
 import { goBack } from '../lib/back'
 import type { Account, AccountKind, Category, CategoryKind } from '../lib/types'
-import { balances, cardStatus, monthTotals, peso } from '../lib/money'
+import { balances, cardStatus, fixedTithe, monthTotals, parseSigned, peso } from '../lib/money'
 import { thisMonth } from '../lib/dates'
 import { ACCOUNT_ICON, ACCOUNT_KIND_LABEL, AccountMark, Tile, initials } from '../components/Bits'
 import { Glyph } from '../components/Glyph'
@@ -80,6 +80,10 @@ export function SettingsPage() {
   const reminderLine = useReminderStatus()
   const [theme, setTheme] = useState<ThemePref>(getThemePref())
   const [titheText, setTitheText] = useState(String(data.settings.tithe_percent))
+  // the tithe is a share of each month's income, or a set amount every month
+  const savedFixed = fixedTithe(data.settings)
+  const [titheMode, setTitheMode] = useState<'percent' | 'fixed'>(savedFixed != null ? 'fixed' : 'percent')
+  const [fixedText, setFixedText] = useState(savedFixed != null ? String(savedFixed) : '')
   const bal = useMemo(() => balances(data.accounts, data.transactions), [data.accounts, data.transactions])
   const income = useMemo(() => monthTotals(data.transactions, thisMonth()).income, [data.transactions])
 
@@ -101,9 +105,15 @@ export function SettingsPage() {
 
   const titheDraft = Number(titheText)
   const tithePct = titheText.trim() !== '' && Number.isFinite(titheDraft) && titheDraft >= 0 && titheDraft <= 100 ? titheDraft : data.settings.tithe_percent
-  const titheLine = income > 0 && tithePct > 0
-    ? `${peso(Math.round(income * tithePct) / 100)} this month`
-    : 'Share of each month’s income to set apart'
+  const fixedDraft = parseSigned(fixedText)
+  const titheLine =
+    titheMode === 'fixed'
+      ? fixedDraft != null && fixedDraft > 0
+        ? `${peso(fixedDraft)} each month`
+        : 'Same amount every month'
+      : income > 0 && tithePct > 0
+        ? `${peso(Math.round(income * tithePct) / 100)} this month`
+        : 'Share of each month’s income to set apart'
 
   async function saveTithe() {
     const v = Number(titheText)
@@ -111,6 +121,38 @@ export function SettingsPage() {
     if (v !== data.settings.tithe_percent) {
       await store.saveSettings({ tithe_percent: v })
       toast(`Tithe set to ${v}%`, 'give')
+    }
+  }
+
+  async function saveFixed() {
+    const v = parseSigned(fixedText)
+    // nothing typed yet, or not an amount: keep what's saved (and stay on "set amount" until one is typed)
+    if (v == null || v < 0 || v >= 1e9) return setFixedText(savedFixed != null ? String(savedFixed) : '')
+    const amount = Math.round(v * 100) / 100
+    if (amount === savedFixed) return
+    try {
+      await store.saveSettings({ tithe_amount: amount })
+      toast(`Tithe set to ${peso(amount)} a month`, 'give')
+    } catch (e) {
+      toast(`Couldn’t save: ${(e as Error).message}`, 'worry')
+    }
+  }
+
+  async function pickTitheMode(m: 'percent' | 'fixed') {
+    if (m === titheMode) return
+    setTitheMode(m)
+    if (m === 'fixed') {
+      // focus the amount, so choosing "set amount" and typing it is one motion
+      requestAnimationFrame(() => document.getElementById('tithe-fixed')?.focus())
+      return
+    }
+    if (savedFixed == null) return
+    try {
+      await store.saveSettings({ tithe_amount: null })
+      toast(`Tithe back to ${data.settings.tithe_percent}% of income`, 'give')
+    } catch (e) {
+      setTitheMode('fixed')
+      toast(`Couldn’t save: ${(e as Error).message}`, 'worry')
     }
   }
 
@@ -173,7 +215,7 @@ export function SettingsPage() {
         <dl className="set-stats">
           <div><dt>Accounts</dt><dd>{shown.length}</dd></div>
           <div><dt>Entries</dt><dd>{data.transactions.length.toLocaleString()}</dd></div>
-          <div><dt>Tithe</dt><dd>{data.settings.tithe_percent}%</dd></div>
+          <div><dt>Tithe</dt><dd>{savedFixed != null ? peso(savedFixed) : `${data.settings.tithe_percent}%`}</dd></div>
         </dl>
       </section>
 
@@ -213,22 +255,49 @@ export function SettingsPage() {
         <ul className="card flush list">
           <li className="item">
             <Tile icon="wheat" tone="gold" />
-            <label htmlFor="tithe" className="grow" style={{ minWidth: 0 }}>
+            <label htmlFor={titheMode === 'fixed' ? 'tithe-fixed' : 'tithe'} className="grow" style={{ minWidth: 0 }}>
               <span className="item-title" style={{ display: 'block' }}>Tithe</span>
               <span className="item-sub ellipsis" style={{ display: 'block' }}>{titheLine}</span>
             </label>
-            <div className="set-pct">
-              <input
-                id="tithe"
-                className="input"
-                inputMode="decimal"
-                enterKeyHint="done"
-                value={titheText}
-                onChange={(e) => setTitheText(e.target.value)}
-                onBlur={saveTithe}
-                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-              />
-              <span className="muted">%</span>
+            {titheMode === 'fixed' ? (
+              <div className="set-pct set-fixed">
+                <span className="muted">₱</span>
+                <input
+                  id="tithe-fixed"
+                  className="input"
+                  inputMode="decimal"
+                  enterKeyHint="done"
+                  placeholder="0"
+                  value={fixedText}
+                  onChange={(e) => setFixedText(e.target.value)}
+                  onBlur={saveFixed}
+                  onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                />
+              </div>
+            ) : (
+              <div className="set-pct">
+                <input
+                  id="tithe"
+                  className="input"
+                  inputMode="decimal"
+                  enterKeyHint="done"
+                  value={titheText}
+                  onChange={(e) => setTitheText(e.target.value)}
+                  onBlur={saveTithe}
+                  onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                />
+                <span className="muted">%</span>
+              </div>
+            )}
+          </li>
+          <li className="item set-tithe-mode">
+            <div className="seg grow" role="group" aria-label="How the tithe is set">
+              <button type="button" aria-pressed={titheMode === 'percent'} onClick={() => void pickTitheMode('percent')}>
+                Share of income
+              </button>
+              <button type="button" aria-pressed={titheMode === 'fixed'} onClick={() => void pickTitheMode('fixed')}>
+                Set amount
+              </button>
             </div>
           </li>
           {CAT_KINDS.map(({ kind, label, icon, tone }) => {

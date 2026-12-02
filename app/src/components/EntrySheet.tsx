@@ -268,7 +268,8 @@ function insight(t: Tx, data: ReturnType<typeof useStore>['data'], look: Look): 
     if (cat && n > 1) return { text: `${n} ${cat.name} entries in ${mName}, ${peso(spent)} in all.`, mood: 'think' }
     return null
   }
-  if (t.kind === 'income' && data.settings.tithe_percent > 0)
+  // a fixed tithe doesn't follow each income, so there's no share of this one to show
+  if (t.kind === 'income' && data.settings.tithe_amount == null && data.settings.tithe_percent > 0)
     return { text: `The ${data.settings.tithe_percent}% tithe on this is ${peso((t.amount * data.settings.tithe_percent) / 100)}.`, mood: 'give' }
   if (t.kind === 'giving') return { text: `${peso(monthTotals(data.transactions, month).given)} given in ${mName}. God loves a cheerful giver.`, mood: 'happy' }
   if (t.debt_id) {

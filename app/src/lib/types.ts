@@ -8,7 +8,14 @@ export type Frequency = 'weekly' | 'monthly' | 'yearly'
 export type BillKind = CategoryKind | 'transfer'
 export type Direction = 'owed_to_me' | 'i_owe'
 
-export type Settings = { user_id: string; currency: string; tithe_percent: number; onboarded_at: string | null }
+export type Settings = {
+  user_id: string
+  currency: string
+  tithe_percent: number
+  /** a set tithe each month in pesos; null (or missing on an older database) = tithe_percent of the month's income */
+  tithe_amount?: number | null
+  onboarded_at: string | null
+}
 
 export type Account = {
   id: string
