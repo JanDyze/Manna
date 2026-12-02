@@ -39,9 +39,9 @@ export function AccountFilter({ value, onChange }: { value: string | null; onCha
       </button>
       {open && (
         <Sheet ref={sheet} title="Show one account" focus="sheet" onClose={() => setOpen(false)}>
-          <ul className="card flush list" role="listbox" aria-label="Account">
+          <ul className="card flush list" aria-label="Accounts to show">
             <li>
-              <button type="button" className="item" role="option" aria-selected={!current} onClick={() => pick(null)}>
+              <button type="button" className="item" aria-pressed={!current} onClick={() => pick(null)}>
                 <Tile icon="wallet" />
                 <span className="grow item-title">All accounts</span>
                 {!current && <Glyph name="check" size={18} stroke={2.4} className="gold" />}
@@ -49,7 +49,7 @@ export function AccountFilter({ value, onChange }: { value: string | null; onCha
             </li>
             {list.map((a) => (
               <li key={a.id}>
-                <button type="button" className="item" role="option" aria-selected={current?.id === a.id} onClick={() => pick(a.id)} style={a.archived ? { opacity: 0.6 } : undefined}>
+                <button type="button" className="item" aria-pressed={current?.id === a.id} onClick={() => pick(a.id)} style={a.archived ? { opacity: 0.6 } : undefined}>
                   <AccountMark name={a.name} kind={a.kind} tile />
                   <span className="grow" style={{ minWidth: 0 }}>
                     <span className="item-title ellipsis" style={{ display: 'block' }}>{a.name}</span>

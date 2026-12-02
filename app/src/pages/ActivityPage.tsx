@@ -249,7 +249,7 @@ export function ActivityPage() {
             </div>
           </div>
           {views}
-          <div className="chips scroll act-chips" role="group" aria-label="Account">
+          <div className="chips scroll act-chips">
             {accountChip}
           </div>
         </header>
