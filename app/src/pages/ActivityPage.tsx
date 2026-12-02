@@ -30,7 +30,7 @@ const FILTERS: { key: FilterKey; label: string; dot: string; test: (t: Tx) => bo
 ]
 /** what the month's little chart counts, for each filter */
 const CHART_LABEL: Record<FilterKey, string> = { all: 'Out each day', spent: 'Spent each day', in: 'Received each day', given: 'Given each day', moves: 'Moved each day', loans: 'Loans each day' }
-const chartCounts = (f: FilterKey, t: Tx) => (f === 'all' ? t.kind === 'expense' || t.kind === 'giving' : FILTERS.find((x) => x.key === f)!.test(t))
+const chartCounts = (f: FilterKey, t: Tx) => !t.is_adjustment && (f === 'all' ? t.kind === 'expense' || t.kind === 'giving' : FILTERS.find((x) => x.key === f)!.test(t))
 
 const weekday = (s: string) => fromISODate(s).toLocaleDateString('en-US', { weekday: 'long' })
 const monthDay = (s: string, year = false) => fromISODate(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(year && { year: 'numeric' }) })
@@ -214,6 +214,7 @@ export function ActivityPage() {
         <span className="row-end">
           <TxAmount tx={t} />
           {t.affects_balance === false && <span className="row-tag">history</span>}
+          {t.is_adjustment && <span className="row-tag">balance fix</span>}
         </span>
       </>
     )
@@ -518,7 +519,7 @@ function MonthCard({
       const b = out[Number(t.occurred_on.slice(8, 10)) - 1]
       if (!b) continue
       b.any = true
-      if (t.kind === 'income') b.income = true
+      if (t.kind === 'income' && !t.is_adjustment) b.income = true
       if (chartCounts(filter, t)) b.v += t.amount
     }
     return out

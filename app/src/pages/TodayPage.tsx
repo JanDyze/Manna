@@ -57,8 +57,8 @@ export function TodayPage() {
   const goals = data.goals.filter((g) => !g.closed_at)
   const goalTarget = goals.reduce((s, g) => s + g.target, 0)
   const goalSavedSum = goals.reduce((s, g) => s + Math.min(g.target, goalSaved(g, data.goal_entries)), 0)
-  const recentIncome = data.transactions.some((x) => x.kind === 'income' && daysBetween(x.occurred_on, t) <= 3 && daysBetween(x.occurred_on, t) >= 0)
-  const incomeToday = data.transactions.some((x) => x.kind === 'income' && x.occurred_on === t)
+  const recentIncome = data.transactions.some((x) => x.kind === 'income' && !x.is_adjustment && daysBetween(x.occurred_on, t) <= 3 && daysBetween(x.occurred_on, t) >= 0)
+  const incomeToday = data.transactions.some((x) => x.kind === 'income' && !x.is_adjustment && x.occurred_on === t)
 
   const m = mood({
     hour,
@@ -83,7 +83,7 @@ export function TodayPage() {
   const tone: Tone = over ? 'bad' : plan.pct > 85 ? 'gold' : 'good'
   // each day's spending this month, for the chart
   const daily = new Array<number>(Number(endOfMonth(t).slice(8, 10))).fill(0)
-  for (const x of data.transactions) if (x.kind === 'expense' && monthOf(x.occurred_on) === month) daily[Number(x.occurred_on.slice(8, 10)) - 1] += x.amount
+  for (const x of data.transactions) if (x.kind === 'expense' && !x.is_adjustment && monthOf(x.occurred_on) === month) daily[Number(x.occurred_on.slice(8, 10)) - 1] += x.amount
 
   async function markPaid(id: string) {
     const bill = data.recurring.find((r) => r.id === id)

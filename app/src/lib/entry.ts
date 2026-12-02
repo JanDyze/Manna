@@ -31,6 +31,7 @@ export function entrySub(t: Tx, look: Look): string {
   const acc = look.account.get(t.account_id)?.name ?? ''
   if (t.kind === 'transfer') return `${acc} → ${(t.to_account_id && look.account.get(t.to_account_id)?.name) || ''}`
   if (t.debt_id) return `${loanLine(t, look)} · ${acc}`
+  if (t.is_adjustment) return `Balance fix · ${acc}`
   const cat = t.category_id ? look.category.get(t.category_id)?.name : ''
   // the place, when the title is the note; and who it was for or from
   const place = t.note && t.place_id ? look.place.get(t.place_id)?.name : ''
@@ -78,5 +79,8 @@ export function copyOf(t: Tx, on: string): Partial<Tx> {
   }
 }
 
-/** Loan money can't simply be copied: paying a loan twice is done from the loan, so it stays tidy. */
-export const canCopy = (t: Tx) => !t.debt_id
+/**
+ * Loan money can't simply be copied: paying a loan twice is done from the loan, so it stays tidy. A month-end
+ * balance fix belongs to its check, so it isn't copied either.
+ */
+export const canCopy = (t: Tx) => !t.debt_id && !t.is_adjustment

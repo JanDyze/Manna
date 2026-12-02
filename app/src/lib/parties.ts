@@ -90,10 +90,10 @@ export async function resolveParty(store: ReturnType<typeof useStore>, k: PartyK
 }
 
 /** What counts toward "where the money goes": spending and giving. Income counts toward "where it comes from". */
-export const isOut = (t: Tx) => t.kind === 'expense' || t.kind === 'giving'
-export const isIn = (t: Tx) => t.kind === 'income'
-/** Spending only: what "where you spend the most" ranks. */
-export const isSpend = (t: Tx) => t.kind === 'expense'
+export const isOut = (t: Tx) => (t.kind === 'expense' || t.kind === 'giving') && !t.is_adjustment
+export const isIn = (t: Tx) => t.kind === 'income' && !t.is_adjustment
+/** Spending only: what "where you spend the most" ranks. Balance fixes aren't spending. */
+export const isSpend = (t: Tx) => t.kind === 'expense' && !t.is_adjustment
 
 export type PartyStat = { id: string; total: number; count: number; last: string }
 

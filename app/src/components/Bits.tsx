@@ -33,6 +33,8 @@ export function TxAmount({ tx }: { tx: Tx }) {
  */
 export function txIcon(tx: Tx, cat?: Category): string {
   if (tx.kind === 'transfer') return 'swap'
+  // a month-end balance fix wears the check's own icon (Settings → Month-end balance check)
+  if (tx.is_adjustment) return 'paid'
   if (tx.kind === 'debt_in') return 'down'
   if (tx.kind === 'debt_out') return 'up'
   return iconFromNote(tx.note) ?? cat?.icon ?? 'dot'

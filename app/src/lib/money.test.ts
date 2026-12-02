@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { fixedTithe, flipSign, parseAmount, parseSigned, signed, signedFor, tithe, titheRule } from './money'
+import { balances, fixedTithe, flipSign, isFix, monthTotals, parseAmount, parseSigned, signed, signedFor, tithe, titheRule } from './money'
+import { isIn, isSpend } from './parties'
+import { canCopy } from './entry'
 import type { Category, Tx } from './types'
 
 const cats: Category[] = [{ id: 'c-tithe', name: 'Tithe', kind: 'giving', icon: 'wheat', sort: 0, archived: false }]
@@ -25,6 +27,30 @@ describe('one account’s change (Activity filtered to an account)', () => {
   it('adds up to the account’s real change over a month', () => {
     const month = [move, { ...tx('expense', 8315, '2026-12-02'), account_id: 'gcash' }, { ...tx('income', 1500, '2026-12-02'), account_id: 'gcash' }, tx('expense', 999, '2026-12-02')]
     expect(month.reduce((s, t) => s + signedFor(t, 'gcash'), 0)).toBe(3000 - 8315 + 1500)
+  })
+})
+
+describe('balance fixes from a month-end check', () => {
+  const acc = [{ id: 'a', name: 'GCash', kind: 'ewallet', opening_balance: 1000, sort: 0, archived: false }] as Parameters<typeof balances>[0]
+  const lunch = tx('expense', 180, '2026-12-02', 'c-food')
+  const pay = tx('income', 30000, '2026-12-01')
+  const lessFix = { ...tx('expense', 121, '2026-12-02'), is_adjustment: true }
+  const moreFix = { ...tx('income', 162.12, '2026-12-02'), is_adjustment: true }
+  const all = [lunch, pay, lessFix, moreFix]
+
+  it('move the balance', () => {
+    expect(balances(acc, all).get('a')).toBe(1000 - 180 + 30000 - 121 + 162.12)
+  })
+  it('are not the month’s spending or income, so budgets and the tithe ignore them', () => {
+    expect(monthTotals(all, '2026-12')).toMatchObject({ spent: 180, income: 30000 })
+    expect(tithe(all, cats, '2026-12', { tithe_percent: 10 }).due).toBe(3000)
+  })
+  it('stay out of Insights and can’t be copied with "again today"', () => {
+    expect(isFix(lessFix) && !isFix(lunch)).toBe(true)
+    expect(isSpend(lessFix) || isIn(moreFix)).toBe(false)
+    expect(isSpend(lunch) && isIn(pay)).toBe(true)
+    expect(canCopy(lessFix)).toBe(false)
+    expect(canCopy(lunch)).toBe(true)
   })
 })
 

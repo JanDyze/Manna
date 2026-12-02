@@ -116,12 +116,16 @@ export function categoryShares(t: Pick<Tx, 'amount' | 'category_id' | 'items'>):
   return [...out]
 }
 
+/** A balance fix from a month-end check: it moves the account's balance, but isn't spending or income. */
+export const isFix = (t: Pick<Tx, 'is_adjustment'>) => t.is_adjustment === true
+
 export type MonthTotals = { income: number; spent: number; given: number; byCategory: Map<string, number> }
 
 export function monthTotals(txs: Tx[], month: string): MonthTotals {
   const out: MonthTotals = { income: 0, spent: 0, given: 0, byCategory: new Map() }
   for (const t of txs) {
-    if (monthOf(t.occurred_on) !== month) continue
+    // balance fixes move balances only: never the month's spending, income, budgets or tithe
+    if (monthOf(t.occurred_on) !== month || isFix(t)) continue
     if (t.kind === 'income') out.income += t.amount
     else if (t.kind === 'expense') out.spent += t.amount
     else if (t.kind === 'giving') out.given += t.amount

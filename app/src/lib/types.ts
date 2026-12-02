@@ -101,6 +101,8 @@ export type Tx = {
   affects_balance?: boolean
   /** a few lines of context kept with it; the short note stays its title */
   details?: string | null
+  /** a balance fix from a month-end check: moves the balance, counted in no totals */
+  is_adjustment?: boolean
   /** where it sits within its day once arranged in Activity (1 = top); null = never arranged, shown first, newest first */
   day_order?: number | null
   created_at?: string

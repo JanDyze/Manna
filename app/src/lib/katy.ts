@@ -72,7 +72,7 @@ export function usualAccounts(data: Data, on = today()): Record<UsualKind, strin
   const since = addDays(on, -60)
   const pick = (kind: UsualKind) => {
     const n = new Map<string, number>()
-    for (const t of data.transactions) if (t.kind === kind && t.occurred_on >= since && t.occurred_on <= on) n.set(t.account_id, (n.get(t.account_id) ?? 0) + 1)
+    for (const t of data.transactions) if (t.kind === kind && !t.is_adjustment && t.occurred_on >= since && t.occurred_on <= on) n.set(t.account_id, (n.get(t.account_id) ?? 0) + 1)
     let best: string | null = null
     let most = 0
     for (const a of live) {

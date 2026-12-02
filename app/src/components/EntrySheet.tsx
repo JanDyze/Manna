@@ -118,6 +118,7 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
               <span className="ticket-pills">
                 <span className={`pill ${t.kind === 'income' || t.kind === 'debt_in' ? 'good' : t.kind === 'giving' ? 'gold' : ''}`}>{kindLabel(t, look)}</span>
                 {history && <span className="pill">History only</span>}
+                {t.is_adjustment && <span className="pill">Balance fix</span>}
               </span>
               <button type="button" className="icon-btn ticket-x" aria-label="Close" onClick={close}>
                 <Glyph name="close" size={20} />
@@ -255,6 +256,8 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
 function insight(t: Tx, data: ReturnType<typeof useStore>['data'], look: Look): { text: string; mood: MascotAction } | null {
   const month = monthOf(t.occurred_on)
   const mName = monthLabel(month, false)
+  if (t.is_adjustment)
+    return { text: `A balance fix from a month-end check: it brings the account to what you counted, and isn’t counted as ${t.kind === 'income' ? 'income' : 'spending'}.`, mood: 'nod' }
   if (t.kind === 'expense' && t.category_id) {
     const cat = look.category.get(t.category_id)
     const spent = monthTotals(data.transactions, month).byCategory.get(t.category_id) ?? 0

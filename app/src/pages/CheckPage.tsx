@@ -22,7 +22,8 @@ export function checkDue(data: Data, t = today()) {
   return !data.balance_checks.some((c) => c.month === closingMonth(t))
 }
 
-type Fix = 'spent' | 'found' | 'leave'
+/** fix: bring the record to what was counted (a balance fix, not spending or income); leave: just note the gap */
+type Fix = 'fix' | 'leave'
 
 /**
  * Month-end check: count what each account really holds and compare it with Manna's record. Any difference
@@ -49,7 +50,7 @@ export function CheckPage() {
     // zero and negatives are real answers: an empty wallet, an overdrawn account, a card's debt
     const real = typed === undefined || typed.trim() === '' ? null : parseSigned(typed)
     const diff = real === null ? null : Math.round((real - recorded) * 100) / 100
-    return { a, recorded, real, diff, fix: fix[a.id] ?? (diff !== null && diff < 0 ? 'spent' : diff !== null && diff > 0 ? 'found' : 'leave') }
+    return { a, recorded, real, diff, fix: fix[a.id] ?? (diff ? 'fix' : 'leave') }
   })
   const counted = rows.filter((r) => r.real !== null)
   const allCounted = counted.length === rows.length && rows.length > 0
@@ -67,22 +68,22 @@ export function CheckPage() {
 
   async function save() {
     setBusy(true)
-    const other = (kind: 'expense' | 'income') => data.categories.find((c) => c.kind === kind && c.name === 'Other' && !c.archived) ?? data.categories.find((c) => c.kind === kind && !c.archived)
     try {
       for (const r of counted) {
         let adjustment: Tx | null = null
-        if (r.diff && r.fix !== 'leave') {
-          const kind = r.fix === 'spent' ? 'expense' : 'income'
+        if (r.diff && r.fix === 'fix') {
+          // a balance fix: it moves the account to what was counted, and no total counts it
           adjustment = await store.insert('transactions', {
-            kind,
+            kind: r.diff < 0 ? 'expense' : 'income',
             amount: Math.abs(r.diff),
             occurred_on: t,
             account_id: r.a.id,
             to_account_id: null,
-            category_id: other(kind)?.id ?? null,
+            category_id: null,
             debt_id: null,
             recurring_id: null,
-            note: r.fix === 'spent' ? `Not logged (${monthLabel(month)} check)` : `Found (${monthLabel(month)} check)`,
+            note: `Balance fix (${monthLabel(month)} check)`,
+            is_adjustment: true,
           } as Partial<Tx>)
         }
         await store.insert('balance_checks', {
@@ -210,18 +211,14 @@ export function CheckPage() {
                       <strong>{r.a.name}</strong> · {r.diff! < 0 ? `${peso(-r.diff!)} less` : `${peso(r.diff!)} more`}
                     </p>
                     <div className="chips">
-                      {r.diff! < 0 ? (
-                        <button type="button" className="chip" aria-pressed={r.fix === 'spent'} onClick={() => setFix({ ...fix, [r.a.id]: 'spent' })}>Spending I forgot to log</button>
-                      ) : (
-                        <button type="button" className="chip" aria-pressed={r.fix === 'found'} onClick={() => setFix({ ...fix, [r.a.id]: 'found' })}>Money in I forgot to log</button>
-                      )}
+                      <button type="button" className="chip" aria-pressed={r.fix === 'fix'} onClick={() => setFix({ ...fix, [r.a.id]: 'fix' })}>Fix the balance</button>
                       <button type="button" className="chip" aria-pressed={r.fix === 'leave'} onClick={() => setFix({ ...fix, [r.a.id]: 'leave' })}>Leave it, just note it</button>
                     </div>
                     <input className="input check-note" placeholder="A note, like “probably snacks”" maxLength={200} value={notes[r.a.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.a.id]: e.target.value })} />
                   </div>
                 ))}
               <p className="tiny muted" style={{ marginTop: 8 }}>
-                Recording it adds one entry (category Other) so the record matches what you have. Leaving it keeps the record as is and remembers the gap.
+                Fixing it adds a balance fix so the account matches what you counted. It isn’t counted as spending or income, so your month’s totals stay as they are. Leaving it keeps the record as is and remembers the gap.
               </p>
             </div>
           )}
