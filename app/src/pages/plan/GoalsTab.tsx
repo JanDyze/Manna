@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import type { Goal } from '../../lib/types'
-import { goalSaved, parseAmount, peso } from '../../lib/money'
+import { balances, goalSaved, parseAmount, peso } from '../../lib/money'
+import { moveForGoal, savingsAccounts } from '../../lib/actions'
+import { usualAccounts } from '../../lib/katy'
 import { addMonths, daysBetween, endOfMonth, shortDate, today } from '../../lib/dates'
 import { DateField } from '../../components/DateField'
 import { Bar, Tile } from '../../components/Bits'
@@ -10,7 +13,7 @@ import { IconPicker } from '../../components/IconPicker'
 import { Mascot } from '../../components/Mascot'
 import { useConfirm } from '../../components/Confirm'
 import { Sheet } from '../../components/Sheet'
-import { MoneyField } from '../../components/Pickers'
+import { AccountChips, MoneyField } from '../../components/Pickers'
 import { useToast } from '../../components/Toast'
 
 /** Savings goals: provision laid up wisely (Proverbs 21:20), like the golden pot of manna kept before the LORD (Exodus 16:33; Hebrews 9:4). */
@@ -164,38 +167,98 @@ function GoalSheet({ goal, onClose }: { goal: Goal | null; onClose: () => void }
   )
 }
 
+/**
+ * Putting money into a goal (or taking it out). With a savings account, it also moves the money there, e.g. GCash →
+ * Maribank, so what's kept for the goal stops looking like money to spend; taking out can move it back.
+ */
 function AddMoneySheet({ goal, onClose }: { goal: Goal; onClose: () => void }) {
   const store = useStore()
+  const { data } = store
   const toast = useToast()
+  const nav = useNavigate()
   const [amount, setAmount] = useState('')
   const [takeOut, setTakeOut] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const saved = goalSaved(goal, store.data.goal_entries)
+  const saved = goalSaved(goal, data.goal_entries)
+  const bal = balances(data.accounts, data.transactions)
+
+  // where goal money is kept, and where spending money is
+  const savings = savingsAccounts(data.accounts)
+  const spending = data.accounts.filter((a) => !a.archived && a.kind !== 'savings' && a.kind !== 'card').sort((a, b) => a.sort - b.sort)
+  const usual = usualAccounts(data).expense
+  const [spendId, setSpendId] = useState(() => (spending.some((a) => a.id === usual) ? usual : spending[0]?.id) ?? null)
+  const [savingsId, setSavingsId] = useState(savings[0]?.id ?? null)
+  // putting in moves the money by default; taking out leaves it where it is unless asked
+  const [moveIn, setMoveIn] = useState(true)
+  const [moveOut, setMoveOut] = useState(false)
+  const canMove = savings.length > 0 && spending.length > 0
+  const moving = canMove && (takeOut ? moveOut : moveIn) && !!spendId && !!savingsId
 
   async function save(e: FormEvent) {
     e.preventDefault()
     const v = parseAmount(amount)
     if (!v) return setError('Enter an amount.')
     if (takeOut && v > saved) return setError(`There’s only ${peso(saved)} in this goal.`)
+    const move = moving ? (takeOut ? { from: savingsId!, to: spendId! } : { from: spendId!, to: savingsId! }) : null
     try {
-      await store.insert('goal_entries', { goal_id: goal.id, amount: takeOut ? -v : v, occurred_on: today(), note: null })
+      await moveForGoal(store, goal, takeOut ? -v : v, { move })
       const now = saved + (takeOut ? -v : v)
-      if (!takeOut && saved < goal.target && now >= goal.target) toast(`${goal.name} reached! Praise God!`, 'cheer')
-      else toast(takeOut ? `Took out ${peso(v)}` : `Kept ${peso(v)} for ${goal.name}`, takeOut ? 'nod' : 'happy')
+      const where = move ? ` · moved ${data.accounts.find((a) => a.id === move.from)?.name} → ${data.accounts.find((a) => a.id === move.to)?.name}` : ''
+      if (!takeOut && saved < goal.target && now >= goal.target) toast(`${goal.name} reached! Praise God!${where}`, 'cheer')
+      else toast(takeOut ? `Took out ${peso(v)}${where}` : `Kept ${peso(v)} for ${goal.name}${where}`, takeOut ? 'nod' : 'happy')
       onClose()
     } catch (err) {
       setError((err as Error).message)
     }
   }
 
+  const chips = (list: typeof spending, value: string | null, set: (id: string) => void, label: string) => (
+    <AccountChips accounts={list} value={value} onChange={set} balances={bal} label={label} />
+  )
+
   return (
     <Sheet title={goal.name} onClose={onClose}>
       <form onSubmit={save}>
         <div className="seg" role="group" aria-label="Direction">
-          <button type="button" aria-pressed={!takeOut} onClick={() => setTakeOut(false)}>Put in</button>
-          <button type="button" aria-pressed={takeOut} onClick={() => setTakeOut(true)}>Take out</button>
+          <button type="button" aria-pressed={!takeOut} onClick={() => (setTakeOut(false), setError(null))}>Put in</button>
+          <button type="button" aria-pressed={takeOut} onClick={() => (setTakeOut(true), setError(null))}>Take out</button>
         </div>
-        <MoneyField id="ge-amt" label="Amount" value={amount} onChange={setAmount} required hint={`${peso(saved)} saved of ${peso(goal.target)}. This only tracks the goal; move the money between accounts with a transfer if you keep it somewhere separate.`} />
+        <MoneyField id="ge-amt" label="Amount" value={amount} onChange={setAmount} required hint={`${peso(saved)} saved of ${peso(goal.target)}.`} />
+
+        {canMove ? (
+          <>
+            <label className="switch">
+              <input type="checkbox" checked={takeOut ? moveOut : moveIn} onChange={(e) => (takeOut ? setMoveOut : setMoveIn)(e.target.checked)} />
+              <span className="grow">
+                {takeOut ? 'Move it back too' : 'Move the money too'}
+                <span className="hint" style={{ display: 'block' }}>
+                  {takeOut ? 'Records a transfer from savings, so it’s ready to spend again.' : 'Records a transfer into savings, so it stops looking like money to spend.'}
+                </span>
+              </span>
+            </label>
+            {moving && (
+              <>
+                <section>
+                  <p className="label" style={{ marginBottom: 8 }}>From</p>
+                  {takeOut ? chips(savings, savingsId, setSavingsId, 'From savings') : chips(spending, spendId, setSpendId, 'From account')}
+                </section>
+                <section>
+                  <p className="label" style={{ marginBottom: 8 }}>{takeOut ? 'Back to' : 'Into'}</p>
+                  {takeOut ? chips(spending, spendId, setSpendId, 'Back to account') : chips(savings, savingsId, setSavingsId, 'Into savings')}
+                </section>
+              </>
+            )}
+          </>
+        ) : (
+          <p className="hint">
+            This only counts it for the goal. To keep goal money apart from what you spend, add a <strong>Savings</strong> account (
+            <button type="button" className="link" onClick={() => nav('/settings#accounts')}>
+              Settings → Accounts
+            </button>
+            ); then putting money in moves it there.
+          </p>
+        )}
+
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn block">{takeOut ? 'Take out' : 'Put in'}</button>
       </form>

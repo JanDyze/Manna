@@ -4,7 +4,7 @@ import type { Data, useStore } from './store'
 import type { CategoryKind, Recurring, Tx } from './types'
 import { addDays, today } from './dates'
 import { debtLeft, nextDue, peso } from './money'
-import { addDebt, payBill, recordPayment } from './actions'
+import { addDebt, moveForGoal, payBill, recordPayment, savingsAccounts } from './actions'
 import { keepPhoto } from './assistant'
 import { removePhoto, type Photo } from './photos'
 import { deleteGallery, galleryUses } from './gallery'
@@ -162,9 +162,26 @@ function checkPlan(
     case 'goal_add': {
       const open = data.goals.filter((g) => !g.closed_at)
       if (!open.length) return need(e, 'what', 'You don’t have a savings goal yet. Start one first, like “new goal laptop 40k”.')
-      if (open.some((g) => g.id === e.goal_id)) return done({ ...e, occurred_on: e.occurred_on ?? on })
-      if (open.length === 1) return done({ ...e, goal_id: open[0].id, occurred_on: e.occurred_on ?? on })
-      return need({ ...e, goal_id: undefined }, 'what', 'For which goal?', open.map((g) => ({ label: g.name, value: `goal_id:${g.id}` })))
+      let out: KatyEntry = e
+      if (!open.some((g) => g.id === e.goal_id)) {
+        if (open.length !== 1) return need({ ...e, goal_id: undefined }, 'what', 'For which goal?', open.map((g) => ({ label: g.name, value: `goal_id:${g.id}` })))
+        out = { ...e, goal_id: open[0].id }
+      }
+      // with a savings account, the money moves there too (as the Goals screen does): from the account named, or the usual one
+      const savings = savingsAccounts(data.accounts)
+      if (!savings.length) return done({ ...out, account_id: undefined, to_account_id: undefined, occurred_on: out.occurred_on ?? on })
+      const into = savings.some((a) => a.id === out.to_account_id) ? out.to_account_id! : savings.length === 1 ? savings[0].id : undefined
+      if (!into) return need(out, 'to_account', 'Into which savings account?', savings.map((a) => ({ label: a.name, value: `to_account_id:${a.id}` })))
+      const spendable = (id?: string) => has(id) && !savings.some((a) => a.id === id) && data.accounts.find((a) => a.id === id)?.kind !== 'card'
+      let from = spendable(out.account_id) ? out.account_id : undefined
+      let assumed = false
+      if (!from) {
+        const usual = usualAccounts(data, on).expense
+        from = spendable(usual ?? undefined) ? usual! : data.accounts.find((a) => !a.archived && spendable(a.id))?.id
+        assumed = true
+      }
+      if (!from) return need(out, 'account', 'From which account?', accountChoices('account_id').filter((c) => spendable(c.value.slice('account_id:'.length))))
+      return done({ ...out, account_id: from, account_assumed: assumed || out.account_assumed, to_account_id: into, occurred_on: out.occurred_on ?? on })
     }
     case 'bill_new': {
       if (!(e.note ?? '').trim()) return need(e, 'what', 'What’s the bill called?')
@@ -276,9 +293,12 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
     return rec
   }
   if (e.kind === 'goal_add') {
-    if (!data.goals.some((g) => g.id === e.goal_id)) throw new Error('That goal isn’t on your list anymore.')
-    const ge = await store.insert('goal_entries', { goal_id: e.goal_id!, amount: round2(e.amount!), occurred_on: e.occurred_on ?? today(), note: e.note?.trim() || null })
-    rec.goalEntryId = ge.id
+    const goal = data.goals.find((g) => g.id === e.goal_id)
+    if (!goal) throw new Error('That goal isn’t on your list anymore.')
+    const move = e.account_id && e.to_account_id ? { from: e.account_id, to: e.to_account_id } : null
+    const { entry, tx } = await moveForGoal(store, goal, round2(e.amount!), { on: e.occurred_on ?? today(), move })
+    rec.goalEntryId = entry.id
+    if (tx) rec.txIds.push(tx.id)
     return rec
   }
   if (e.kind === 'bill_new') {

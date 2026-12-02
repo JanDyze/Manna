@@ -116,6 +116,46 @@ describe('KATY records goals, bills, loan payments and limits (on the phone)', (
   })
 })
 
+describe('money for a goal moves into savings', () => {
+  const withSavings = (n = 1) => {
+    const d = data()
+    for (let i = 0; i < n; i++) d.accounts.push({ id: `acc-sav${i}`, name: i ? 'GoTyme' : 'Maribank', kind: 'savings', opening_balance: 0, sort: 5 + i, archived: false })
+    return d
+  }
+
+  it('without a savings account it only counts', async () => {
+    const { entries: [e] } = await read('add 2k to my laptop goal')
+    expect(e).toMatchObject({ kind: 'goal_add', status: 'ready' })
+    expect(e.account_id).toBeUndefined()
+    expect(e.to_account_id).toBeUndefined()
+  })
+  it('with one, it moves from the usual account into it', async () => {
+    const { entries: [e] } = await read('add 2k to my laptop goal', withSavings())
+    expect(e).toMatchObject({ kind: 'goal_add', status: 'ready', to_account_id: 'acc-sav0', account_id: ACC.gcash, account_assumed: true })
+  })
+  it('from the account they name', async () => {
+    const { entries: [e] } = await read('add 2k to my laptop goal from bdo', withSavings())
+    expect(e).toMatchObject({ account_id: ACC.bdo, to_account_id: 'acc-sav0' })
+    expect(e.account_assumed).toBeFalsy()
+  })
+  it('with two, it asks which', async () => {
+    const { entries: [e] } = await read('add 2k to my laptop goal', withSavings(2))
+    expect(e).toMatchObject({ status: 'needs', missing: 'to_account' })
+    expect(e.choices?.map((c) => c.label)).toEqual(['Maribank', 'GoTyme'])
+  })
+  it('saving records the goal and the transfer; Undo takes back both', async () => {
+    const d = withSavings()
+    const s = fakeStore(d)
+    const e = checkReady({ ref: 'r', status: 'ready', kind: 'goal_add', amount: 1000, goal_id: 'g-laptop', account_id: ACC.gcash }, d, ON)
+    const rec = await recordEntry(s, e)
+    expect(s.current().goal_entries.at(-1)).toMatchObject({ goal_id: 'g-laptop', amount: 1000 })
+    expect(s.current().transactions.at(-1)).toMatchObject({ kind: 'transfer', amount: 1000, account_id: ACC.gcash, to_account_id: 'acc-sav0', note: 'Laptop goal' })
+    await undoRecord(s, rec)
+    expect(s.current().goal_entries).toHaveLength(1)
+    expect(s.current().transactions).toHaveLength(3)
+  })
+})
+
 describe('saving them, and Undo', () => {
   const entry = (e: Partial<KatyEntry>): KatyEntry => ({ ref: 'r', status: 'ready', kind: 'goal_new', amount: 1000, ...e })
 

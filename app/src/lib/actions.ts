@@ -1,6 +1,6 @@
 // Things that touch more than one row. Each takes the store so screens stay simple.
 import type { useStore } from './store'
-import type { Debt, Direction, Recurring, Tx } from './types'
+import type { Account, Debt, Direction, Goal, Recurring, Tx } from './types'
 import { debtLeft, nextDue, peso } from './money'
 import { today } from './dates'
 
@@ -98,6 +98,39 @@ function paidSoFar(s: Store, debt: Debt) {
   // s.data here is the snapshot from before the insert above
   return debt.principal - debtLeft(debt, s.data.transactions)
 }
+
+/**
+ * Money for a savings goal: the goal counts it, and (when \`move\` is given) a transfer moves the same amount between
+ * accounts, e.g. GCash → the savings account when putting in, savings → GCash when taking out. So money kept for a goal
+ * stops looking like money to spend. \`amount\` is negative to take out. Returns what it saved, so it can be undone.
+ */
+export async function moveForGoal(s: Store, goal: Goal, amount: number, opts: { on?: string; move?: { from: string; to: string } | null } = {}) {
+  const entry = await s.insert('goal_entries', { goal_id: goal.id, amount, occurred_on: opts.on ?? today(), note: null })
+  let tx: Tx | null = null
+  if (opts.move && opts.move.from !== opts.move.to) {
+    try {
+      tx = await s.insert('transactions', {
+        kind: 'transfer',
+        amount: Math.abs(amount),
+        occurred_on: opts.on ?? today(),
+        account_id: opts.move.from,
+        to_account_id: opts.move.to,
+        category_id: null,
+        debt_id: null,
+        recurring_id: null,
+        note: amount > 0 ? `${goal.name} goal` : `From the ${goal.name} goal`,
+      } as Partial<Tx>)
+    } catch (err) {
+      // the goal and the money move together, or not at all
+      await s.remove('goal_entries', entry.id).catch(() => {})
+      throw err
+    }
+  }
+  return { entry, tx }
+}
+
+/** Where goal money is kept: the person's savings accounts, in their order. */
+export const savingsAccounts = (accounts: Account[]) => accounts.filter((a) => a.kind === 'savings' && !a.archived).sort((a, b) => a.sort - b.sort)
 
 export async function forgiveDebt(s: Store, debt: Debt) {
   const note = [debt.note, `Forgiven on ${today()}`].filter(Boolean).join(' · ')

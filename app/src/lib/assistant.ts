@@ -199,7 +199,7 @@ function readPlan(message: string, data: Data): { reply: string; entries: Entry[
   if (money && /\b(add(ed)?|saved?|saving|set aside|put|ipon|inipon|nag-?ipon|tabi|itabi|towards?)\b/i.test(message) && (goal || /\bgoals?\b/i.test(message))) {
     return {
       reply: goal ? `Set aside for ${goal.name}. Check it and tap Save.` : 'Set aside for a goal. Which one?',
-      entries: [{ ...base, kind: 'goal_add', amount: money.amount, goal_id: goal?.id }],
+      entries: [{ ...base, kind: 'goal_add', amount: money.amount, goal_id: goal?.id, account_id: named[0]?.id ?? '' }],
     }
   }
 

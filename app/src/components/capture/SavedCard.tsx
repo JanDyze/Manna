@@ -21,7 +21,12 @@ export function useEntryWords() {
     const money = e.amount ? peso(e.amount) : '₱—'
     // goals, bills, loan payments and limits read their own way
     if (e.kind === 'goal_new') return { title: e.note || KIND_WORD.goal_new, line: ['Savings goal', e.target_on && `by ${fmtDate(e.target_on)}`].filter(Boolean).join(' · '), amount: money }
-    if (e.kind === 'goal_add') return { title: data.goals.find((g) => g.id === e.goal_id)?.name ?? 'A goal', line: 'Set aside for this goal', amount: e.amount ? `+${money}` : money }
+    if (e.kind === 'goal_add')
+      return {
+        title: data.goals.find((g) => g.id === e.goal_id)?.name ?? 'A goal',
+        line: acc && to ? `Moved ${acc}${e.account_assumed ? ' (usual)' : ''} → ${to}` : 'Set aside for this goal',
+        amount: e.amount ? `+${money}` : money,
+      }
     if (e.kind === 'bill_new')
       return { title: e.note || KIND_WORD.bill_new, line: [cat, EVERY[e.frequency ?? 'monthly'], e.next_due && `next ${fmtDate(e.next_due)}`, acc].filter(Boolean).join(' · '), amount: money }
     if (e.kind === 'budget') return { title: cat ?? 'A category', line: 'Monthly limit', amount: money }
