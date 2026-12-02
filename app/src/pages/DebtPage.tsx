@@ -14,6 +14,7 @@ import { useConfirm } from '../components/Confirm'
 import { Sheet } from '../components/Sheet'
 import { MoneyField } from '../components/Pickers'
 import { useToast } from '../components/Toast'
+import { EntrySheet } from '../components/EntrySheet'
 import { DebtSheet } from './OwedPage'
 
 export function DebtPage() {
@@ -26,6 +27,8 @@ export function DebtPage() {
   const ask = useConfirm()
   const [paying, setPaying] = useState(false)
   const [editing, setEditing] = useState(false)
+  // a payment opens its details first, like everywhere else; editing is a choice from there
+  const [viewing, setViewing] = useState<string | null>(null)
   const debt = data.debts.find((d) => d.id === id)
 
   if (!debt) {
@@ -151,7 +154,7 @@ export function DebtPage() {
         <ul className="list">
           {history.map((t) => (
             <li key={t.id}>
-              <Link to={`/add/${t.id}`} className="item">
+              <button type="button" className="item" onClick={() => setViewing(t.id)}>
                 <span className={t.kind === 'debt_in' ? 'tile good' : 'tile'}>
                   <Glyph name={t.kind === 'debt_in' ? 'down' : 'up'} size={20} />
                 </span>
@@ -160,7 +163,7 @@ export function DebtPage() {
                   <p className="item-sub">{dayLabel(t.occurred_on)} · {look.account.get(t.account_id)?.name}</p>
                 </div>
                 <TxAmount tx={t} />
-              </Link>
+              </button>
             </li>
           ))}
           {history.length === 0 && <li className="item muted small">Started {shortDate(debt.started_on)}; no money recorded yet.</li>}
@@ -177,6 +180,7 @@ export function DebtPage() {
       </button>
 
       {paying && <PaymentSheet debt={debt} left={left} onClose={() => setPaying(false)} />}
+      {viewing && <EntrySheet key={viewing} id={viewing} onClose={() => setViewing(null)} />}
       {editing && <DebtSheet debt={debt} onClose={() => setEditing(false)} />}
     </div>
   )

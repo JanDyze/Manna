@@ -8,7 +8,8 @@ import { addDays, addMonths, monthOf, today } from '../lib/dates'
 import { DateField } from '../components/DateField'
 import { Glyph } from '../components/Glyph'
 import { goBack } from '../lib/back'
-import { AccountChips, CategoryGrid } from '../components/Pickers'
+import { AccountChips, CategoryGrid, MoneyField } from '../components/Pickers'
+import { feeRow } from '../lib/fees'
 import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/Confirm'
 import { PickPhoto, Thumb } from '../components/Photo'
@@ -55,6 +56,8 @@ export function AddPage() {
   const [toAccountId, setToAccountId] = useState<string | null>(editing?.to_account_id ?? accounts[1]?.id ?? null)
   const [date, setDate] = useState(editing?.occurred_on ?? today())
   const [repeat, setRepeat] = useState(false)
+  // a fee charged with it (a Wise transfer fee, a service fee): saved as its own spending from the same account
+  const [fee, setFee] = useState('')
   // history only: a past entry the balances already include (counts in totals, leaves balances alone)
   const [history, setHistory] = useState(editing?.affects_balance === false)
   const [busy, setBusy] = useState(false)
@@ -112,6 +115,7 @@ export function AddPage() {
       return !toAccountId || toAccountId === accountId ? 'Pick a different account to move the money to.' : null
     }
     if (kind !== 'transfer' && !accountId) return 'Pick an account.'
+    if (fee.trim() && !parseAmount(fee)) return 'The fee should be an amount, or left empty.'
     if (hasParties && itemsOpen && value && itemsSum(cleanItems(items)) > value) return 'The items add up to more than the total.'
     return null
   }
@@ -247,6 +251,8 @@ export function AddPage() {
           [],
           { place: hasParties ? place : undefined, person: hasParties ? person : undefined, affectsBalance: history ? false : undefined },
         )
+        const feeValue = !isLoan ? parseAmount(fee) : null
+        if (feeValue) await store.insert('transactions', feeRow({ kind, account_id: accountId, occurred_on: date, note: note.trim() || null, affects_balance: history ? false : undefined }, feeValue, data.categories, catName))
         if (repeat && kind !== 'transfer') {
           await store.insert('recurring', {
             title: note.trim() || data.categories.find((c) => c.id === categoryId)?.name || 'Bill',
@@ -263,7 +269,8 @@ export function AddPage() {
         }
       }
       const reaction = kind === 'income' ? 'cheer' : kind === 'giving' ? 'give' : 'nod'
-      toast(editing ? 'Updated' : history ? `Kept for the record · ${peso(value)}` : kind === 'giving' ? `Given · ${peso(value)}` : `Saved · ${peso(value)}`, reaction)
+      const withFee = !editing && !isLoan && parseAmount(fee) ? ` + ${peso(parseAmount(fee)!)} fee` : ''
+      toast(editing ? 'Updated' : history ? `Kept for the record · ${peso(value)}${withFee}` : kind === 'giving' ? `Given · ${peso(value)}${withFee}` : `Saved · ${peso(value)}${withFee}`, reaction)
       close()
     } catch (err) {
       setError((err as Error).message)
@@ -486,6 +493,16 @@ export function AddPage() {
                   </button>
                 )}
               </section>
+            )}
+
+            {!editing && !isLoan && (
+              <MoneyField
+                id="fee"
+                label="Fee (optional)"
+                value={fee}
+                onChange={(v) => (setFee(v), setError(null))}
+                hint={kind === 'transfer' ? 'What moving it cost (Wise, InstaPay…). Saved as its own spending from the same account.' : 'A charge on top, like a service or card fee. Saved as its own spending from the same account.'}
+              />
             )}
 
             <DateField label="Date" value={date} onChange={(v) => setDate(v || today())} max={addMonths(today(), 12)} presets={[{ label: 'Today', value: today() }, { label: 'Yesterday', value: addDays(today(), -1) }]} />
