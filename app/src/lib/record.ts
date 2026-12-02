@@ -1,10 +1,10 @@
 // Saving what KATY (or the Add form) recorded, in one place, and taking it back. Every save returns an
 // UndoRecord naming exactly what it created, so Undo never touches anything that was there before.
 import type { Data, useStore } from './store'
-import type { Recurring, Tx } from './types'
+import type { CategoryKind, Recurring, Tx } from './types'
 import { addDays, today } from './dates'
-import { peso } from './money'
-import { addDebt, payBill } from './actions'
+import { debtLeft, nextDue, peso } from './money'
+import { addDebt, payBill, recordPayment } from './actions'
 import { keepPhoto } from './assistant'
 import { removePhoto, type Photo } from './photos'
 import { deleteGallery, galleryUses } from './gallery'
@@ -21,6 +21,15 @@ export type UndoRecord = {
   billBefore?: { next_due: string; payments_left: number | null; active: boolean }
   createdPlace?: { id: string }
   createdPerson?: { id: string }
+  /** a savings goal, money set aside for one, or a bill this save added */
+  goalId?: string
+  goalEntryId?: string
+  newBillId?: string
+  /** a loan this payment closed (undo opens it again) */
+  reopenDebt?: string
+  /** a monthly limit this save added, or the one it changed and what it was */
+  budgetId?: string
+  budgetBefore?: { id: string; amount: number }
   /** gallery images this save added (removed with it when nothing else uses them) */
   createdGallery: string[]
   /** receipt and note photos kept by this save */
@@ -36,7 +45,10 @@ export type RecordOptions = {
 }
 
 const MONEY_KINDS = ['expense', 'income', 'giving']
+/** Kinds that plan or set aside rather than move money between accounts (goal_add only tracks; loan_paid does move it). */
+export const PLAN_KINDS: readonly string[] = ['goal_new', 'goal_add', 'bill_new', 'loan_paid', 'budget']
 const round2 = (n: number) => Math.round(n * 100) / 100
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 /** A matching entry saved in the last 10 minutes: same amount and day, and the same place or category. */
 export function findDuplicate(data: Data, e: KatyEntry, now = Date.now()): Tx | undefined {
@@ -67,6 +79,8 @@ export function checkReady(e: KatyEntry, data: Data, on = today(), now = Date.no
 
   if (e.kind === 'note') return (e.note ?? '').trim() ? { ...e, status: 'ready', missing: undefined, question: undefined, choices: undefined } : need(e, 'what', 'What should I remember?')
   if (!e.amount || e.amount <= 0) return e.status === 'needs' && e.missing === 'amount' ? e : need(e, 'amount', 'How much was it?')
+
+  if (PLAN_KINDS.includes(e.kind)) return checkPlan(e, data, on, need, has, accountChoices)
 
   let out: KatyEntry = { ...e }
   if (out.kind === 'bill_paid' && !data.recurring.some((r) => r.id === out.bill_id)) out = { ...out, kind: 'expense', bill_id: undefined }
@@ -128,6 +142,77 @@ export function checkReady(e: KatyEntry, data: Data, on = today(), now = Date.no
   return { ...out, status: 'ready', missing: undefined, question: undefined, choices: undefined }
 }
 
+/** Goals, bills, loan payments and budgets: ready, or the one thing to ask. */
+function checkPlan(
+  e: KatyEntry,
+  data: Data,
+  on: string,
+  need: (base: KatyEntry, missing: Missing, question: string, choices?: Choice[]) => KatyEntry,
+  has: (id?: string) => boolean,
+  accountChoices: (field: 'account_id' | 'to_account_id', except?: string) => Choice[],
+): KatyEntry {
+  const done = (x: KatyEntry): KatyEntry => ({ ...x, status: 'ready', missing: undefined, question: undefined, choices: undefined })
+  const amount = e.amount!
+  switch (e.kind) {
+    case 'goal_new': {
+      if (!(e.note ?? '').trim()) return need(e, 'what', 'What are you saving for?')
+      // a target day that has passed isn't one to aim for
+      return done({ ...e, target_on: e.target_on && e.target_on > on ? e.target_on : null })
+    }
+    case 'goal_add': {
+      const open = data.goals.filter((g) => !g.closed_at)
+      if (!open.length) return need(e, 'what', 'You don’t have a savings goal yet. Start one first, like “new goal laptop 40k”.')
+      if (open.some((g) => g.id === e.goal_id)) return done({ ...e, occurred_on: e.occurred_on ?? on })
+      if (open.length === 1) return done({ ...e, goal_id: open[0].id, occurred_on: e.occurred_on ?? on })
+      return need({ ...e, goal_id: undefined }, 'what', 'For which goal?', open.map((g) => ({ label: g.name, value: `goal_id:${g.id}` })))
+    }
+    case 'bill_new': {
+      if (!(e.note ?? '').trim()) return need(e, 'what', 'What’s the bill called?')
+      const cat = data.categories.find((c) => c.id === e.category_id && !c.archived)
+      const fallback = data.categories.find((c) => c.kind === 'expense' && !c.archived && c.name === 'Bills') ?? data.categories.find((c) => c.kind === 'expense' && !c.archived && c.name === 'Other')
+      const frequency = e.frequency ?? 'monthly'
+      // no day said: the next one after this period (this one is taken care of)
+      const next = e.next_due && e.next_due >= on ? e.next_due : nextDue({ next_due: on, frequency, every: 1 })
+      return done({ ...e, category_id: (cat ?? fallback)?.id, frequency, next_due: next, account_id: has(e.account_id) ? e.account_id : undefined, account_assumed: false })
+    }
+    case 'loan_paid': {
+      const left = (id: string) => debtLeft(data.debts.find((d) => d.id === id)!, data.transactions)
+      const person = new Map(data.people.map((p) => [p.id, p.name]))
+      const open = data.debts.filter((d) => !d.closed_at && left(d.id) > 0)
+      let debt = open.find((d) => d.id === e.debt_id)
+      if (!debt && e.person) {
+        const theirs = open.filter((d) => same(person.get(d.person_id) ?? '', e.person!))
+        if (theirs.length === 1) debt = theirs[0]
+      }
+      if (!debt) {
+        if (!open.length) return need({ ...e, debt_id: undefined }, 'what', 'There’s no open loan to pay back on.')
+        const label = (d: (typeof open)[number]) => `${person.get(d.person_id) ?? d.title} · ${peso(left(d.id))} ${d.direction === 'owed_to_me' ? 'owed to you' : 'you owe'}`
+        return need({ ...e, debt_id: undefined }, 'what', 'Which loan was this?', open.map((d) => ({ label: label(d), value: `debt_id:${d.id}` })))
+      }
+      const base = { ...e, debt_id: debt.id, person: person.get(debt.person_id) ?? e.person }
+      const rest = left(debt.id)
+      if (amount > rest + 0.004)
+        return need(base, 'amount', `Only ${peso(rest)} is left on that loan. How much was paid?`, [{ label: `${peso(rest)}, all of it`, value: `amount:${rest}` }])
+      // paid to me: money comes in; paid by me: money goes out
+      let account = has(e.account_id) ? e.account_id! : undefined
+      let assumed = false
+      if (!account) {
+        const usual = usualAccounts(data, on)[debt.direction === 'owed_to_me' ? 'income' : 'expense']
+        if (!usual) return need(base, 'account', debt.direction === 'owed_to_me' ? 'Received in which account?' : 'Paid from which account?', accountChoices('account_id'))
+        account = usual
+        assumed = true
+      }
+      return done({ ...base, account_id: account, account_assumed: assumed || e.account_assumed, occurred_on: e.occurred_on && e.occurred_on <= on ? e.occurred_on : on })
+    }
+    case 'budget': {
+      const live = data.categories.filter((c) => c.kind === 'expense' && !c.archived)
+      if (!live.some((c) => c.id === e.category_id)) return need({ ...e, category_id: undefined }, 'what', 'A monthly limit for which category?', live.slice(0, 8).map((c) => ({ label: c.name, value: `category_id:${c.id}` })))
+      return done(e)
+    }
+  }
+  return e
+}
+
 /** Save a ready entry. `photos` are the message's photos; `uses` says which are a place's or person's picture. */
 export async function recordEntry(store: Store, e: KatyEntry, photos: Photo[] = [], uses: PhotoUse[] = [], opts: RecordOptions = {}): Promise<UndoRecord> {
   const rec: UndoRecord = { txIds: [], createdGallery: [], photoPaths: [] }
@@ -185,6 +270,51 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
     return rec
   }
 
+  if (e.kind === 'goal_new') {
+    const g = await store.insert('goals', { name: (e.note ?? '').trim().slice(0, 60), target: round2(e.amount!), target_on: e.target_on ?? null, icon: 'jar', closed_at: null })
+    rec.goalId = g.id
+    return rec
+  }
+  if (e.kind === 'goal_add') {
+    if (!data.goals.some((g) => g.id === e.goal_id)) throw new Error('That goal isn’t on your list anymore.')
+    const ge = await store.insert('goal_entries', { goal_id: e.goal_id!, amount: round2(e.amount!), occurred_on: e.occurred_on ?? today(), note: e.note?.trim() || null })
+    rec.goalEntryId = ge.id
+    return rec
+  }
+  if (e.kind === 'bill_new') {
+    const cat = data.categories.find((c) => c.id === e.category_id)
+    const r = await store.insert('recurring', {
+      title: (e.note ?? '').trim().slice(0, 80),
+      kind: (cat?.kind ?? 'expense') as CategoryKind,
+      amount: round2(e.amount!),
+      account_id: e.account_id ?? null,
+      category_id: cat?.id ?? null,
+      frequency: e.frequency ?? 'monthly',
+      every: 1,
+      next_due: e.next_due ?? today(),
+      active: true,
+      note: null,
+    })
+    rec.newBillId = r.id
+    return rec
+  }
+  if (e.kind === 'loan_paid') {
+    const debt = data.debts.find((d) => d.id === e.debt_id)
+    if (!debt) throw new Error('That loan isn’t on your list anymore.')
+    const paid = await recordPayment(store, debt, round2(e.amount!), e.account_id!, e.occurred_on ?? today())
+    rec.txIds.push(paid.tx.id)
+    if (paid.closed) rec.reopenDebt = debt.id
+    return rec
+  }
+  if (e.kind === 'budget') {
+    const before = data.budgets.find((b) => b.category_id === e.category_id)
+    if (before) {
+      await store.update('budgets', before.id, { amount: round2(e.amount!) })
+      rec.budgetBefore = { id: before.id, amount: before.amount }
+    } else rec.budgetId = (await store.insert('budgets', { category_id: e.category_id!, amount: round2(e.amount!) })).id
+    return rec
+  }
+
   // spending, money in, giving, transfers
   const transfer = e.kind === 'transfer'
   const none = { id: null, created: false, galleryId: null as string | null }
@@ -227,6 +357,12 @@ export async function undoRecord(store: Store, rec: UndoRecord): Promise<void> {
   if (rec.debtId) await store.remove('debts', rec.debtId)
   if (rec.noteId) await store.remove('notes', rec.noteId)
   if (rec.billId && rec.billBefore) await store.update('recurring', rec.billId, rec.billBefore)
+  if (rec.reopenDebt) await store.update('debts', rec.reopenDebt, { closed_at: null })
+  if (rec.goalEntryId) await store.remove('goal_entries', rec.goalEntryId)
+  if (rec.goalId) await store.remove('goals', rec.goalId)
+  if (rec.newBillId) await store.remove('recurring', rec.newBillId)
+  if (rec.budgetId) await store.remove('budgets', rec.budgetId)
+  if (rec.budgetBefore) await store.update('budgets', rec.budgetBefore.id, { amount: rec.budgetBefore.amount })
   const usedBy = (key: 'place_id' | 'person_id', id: string) => store.current().transactions.some((t) => !gone.has(t.id) && t[key] === id)
   if (rec.createdPlace && !usedBy('place_id', rec.createdPlace.id)) {
     await store.remove('places', rec.createdPlace.id)

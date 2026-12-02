@@ -48,6 +48,13 @@ used most for that kind in the last 60 days) when you don't name one, and reads 
 every item. "Fill it in myself" opens the step-by-step form. Saving and undo live in `app/src/lib/record.ts`; the
 conversation in `app/src/components/capture/` and `app/src/lib/katy.ts`.
 
+Beyond entries, KATY sets things up and answers from your figures, with Claude or on the phone alone:
+"new goal laptop 40k by June", "ipon 1000 for the laptop goal", "new bill Netflix 549 monthly on the 15th",
+"Ana paid me back 500", "budget food 6000", "paid Meralco"; and "how much is left for food?", "who owes me?",
+"how are my goals?", "magkano pera ko?", "what bills are due?", "how much is my tithe?". Each has Undo like an entry.
+The figures come from `app/src/lib/katyReads.ts`. Conversations are kept (`katy_chats`): the clock in KATY's
+header, or Settings → Past chats with KATY, lists them to read again or carry on.
+
 The Anthropic key never goes in the app. It lives with the Edge Function `manna-mascot`
 (`MigraineTracker/supabase/functions/manna-mascot/`), which uses `claude-haiku-5-5` by default (`MANNA_MODEL`).
 

@@ -1,17 +1,40 @@
-import { useLookups } from '../../lib/store'
+import { useLookups, useStore } from '../../lib/store'
 import { peso } from '../../lib/money'
+import { fmtDate } from '../../lib/dates'
 import type { KatyEntry } from '../../lib/katy'
 import { Glyph } from '../Glyph'
 
-const KIND_WORD: Record<KatyEntry['kind'], string> = { expense: 'Spent', income: 'Received', giving: 'Given', transfer: 'Moved', lend: 'Lent', borrow: 'Borrowed', note: 'Note', bill_paid: 'Bill paid' }
+const KIND_WORD: Record<KatyEntry['kind'], string> = {
+  expense: 'Spent', income: 'Received', giving: 'Given', transfer: 'Moved', lend: 'Lent', borrow: 'Borrowed', note: 'Note', bill_paid: 'Bill paid',
+  goal_new: 'New goal', goal_add: 'Set aside', bill_new: 'New bill', loan_paid: 'Paid back', budget: 'Monthly limit',
+}
+const EVERY: Record<string, string> = { weekly: 'Every week', monthly: 'Every month', yearly: 'Every year' }
 
 /** The words for an entry, shared by saved and draft cards. */
 export function useEntryWords() {
   const look = useLookups()
+  const { data } = useStore()
   return (e: KatyEntry) => {
     const cat = e.category_id ? look.category.get(e.category_id)?.name : undefined
     const acc = e.account_id ? look.account.get(e.account_id)?.name : undefined
     const to = e.to_account_id ? look.account.get(e.to_account_id)?.name : undefined
+    const money = e.amount ? peso(e.amount) : '₱—'
+    // goals, bills, loan payments and limits read their own way
+    if (e.kind === 'goal_new') return { title: e.note || KIND_WORD.goal_new, line: ['Savings goal', e.target_on && `by ${fmtDate(e.target_on)}`].filter(Boolean).join(' · '), amount: money }
+    if (e.kind === 'goal_add') return { title: data.goals.find((g) => g.id === e.goal_id)?.name ?? 'A goal', line: 'Set aside for this goal', amount: e.amount ? `+${money}` : money }
+    if (e.kind === 'bill_new')
+      return { title: e.note || KIND_WORD.bill_new, line: [cat, EVERY[e.frequency ?? 'monthly'], e.next_due && `next ${fmtDate(e.next_due)}`, acc].filter(Boolean).join(' · '), amount: money }
+    if (e.kind === 'budget') return { title: cat ?? 'A category', line: 'Monthly limit', amount: money }
+    if (e.kind === 'loan_paid') {
+      const d = e.debt_id ? look.debt.get(e.debt_id) : undefined
+      const who = (d && look.person.get(d.person_id)?.name) ?? e.person
+      const toMe = d ? d.direction === 'owed_to_me' : true
+      return {
+        title: toMe ? `${who ?? 'They'} paid you back` : `Paid back ${who ?? ''}`.trim(),
+        line: [d?.title, acc && `${acc}${e.account_assumed ? ' (usual)' : ''}`].filter(Boolean).join(' · '),
+        amount: e.amount ? `${toMe ? '+' : '−'}${money}` : money,
+      }
+    }
     const title = e.kind === 'note' ? (e.note ?? 'Note') : e.note || e.place || cat || KIND_WORD[e.kind]
     const who = e.person ? `${e.kind === 'income' ? 'from' : e.kind === 'giving' ? 'to' : e.kind === 'lend' ? 'to' : e.kind === 'borrow' ? 'from' : 'for'} ${e.person}` : undefined
     const line = [

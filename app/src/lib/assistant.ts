@@ -1,12 +1,14 @@
 // The phone's own reader for KATY: a small rule-based reader for typed words and on-device OCR for receipts.
 // It stands in for Claude (katy.ts) in demo mode, when the function has no key yet, when it can't be reached,
 // or over the monthly limit. Also keeps receipt photos (one upload per photo).
-import { addDays, today } from './dates'
+import { addDays, endOfMonth, nextDayOfMonth, today } from './dates'
 import type { Data } from './store'
+import type { Frequency } from './types'
+import { answer, says } from './katyReads'
 import { uploadPhoto, type Photo } from './photos'
 import { readReceipt, ReaderUnavailable, type ReadReceipt } from './receipt'
 
-export type EntryKind = 'expense' | 'income' | 'giving' | 'transfer' | 'lend' | 'borrow' | 'note'
+export type EntryKind = 'expense' | 'income' | 'giving' | 'transfer' | 'lend' | 'borrow' | 'note' | 'bill_paid' | 'goal_new' | 'goal_add' | 'bill_new' | 'loan_paid' | 'budget'
 export type Entry = {
   kind: EntryKind
   /** for a note: money mentioned, if any (0 when none) */
@@ -22,6 +24,13 @@ export type Entry = {
   remind_on?: string | null
   /** a photo to keep with it: the receipt it was read from, or one added on a note */
   photo?: Photo
+  /** goals, bills, loans: which one, and when (see KatyEntry) */
+  goal_id?: string
+  target_on?: string | null
+  debt_id?: string
+  bill_id?: string
+  frequency?: Frequency
+  next_due?: string
 }
 
 // one upload per photo, even when a receipt becomes two entries
@@ -143,6 +152,109 @@ async function readPhoto(message: string, data: Data, photo: Photo): Promise<{ r
   }
 }
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+const BY_DATE = /\bby\s+(?:(\d{4}-\d{2}-\d{2})|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:\s+(\d{4}))?)\b/i
+const DUE_DAY = /\b(?:on the|every|due(?: on)?(?: the)?|tuwing)\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:\s+of the month)?/i
+const tidy = (s: string) => {
+  const t = s.replace(/[,:;.!]+/g, ' ').replace(/\s+/g, ' ').trim()
+  return t ? t[0].toUpperCase() + t.slice(1) : ''
+}
+
+/** "by June" → the end of the next June; "by 2027-03-31" → that day. */
+function targetDate(text: string, on = today()): string | null {
+  const m = text.match(BY_DATE)
+  if (!m) return null
+  if (m[1]) return m[1]
+  const month = MONTHS.indexOf(m[2].toLowerCase().slice(0, 3)) + 1
+  let year = m[3] ? Number(m[3]) : Number(on.slice(0, 4))
+  if (!m[3] && month < Number(on.slice(5, 7))) year++
+  return endOfMonth(`${year}-${String(month).padStart(2, '0')}-01`)
+}
+
+/** Things to set up rather than spend: a goal, money set aside for one, a bill, a loan paid back, a limit, a bill paid. */
+function readPlan(message: string, data: Data): { reply: string; entries: Entry[] } | null {
+  const on = today()
+  const base = { account_id: '', occurred_on: on }
+  const named = data.accounts.filter((a) => !a.archived && says(message, a.name))
+
+  // a new savings goal: "new goal laptop 40k by June"
+  if (/\b(new goal|savings goal|set (a |up a )?goal|start (a )?goal|goal:)|^\s*goal\b/i.test(message)) {
+    const by = targetDate(message, on)
+    const rest = message.replace(BY_DATE, ' ')
+    const m = amountIn(rest)
+    const name = tidy((m ? m.rest : rest).replace(/\b(new|savings|set( up)?|start|a|goal|for|to|save|of|my)\b/gi, ' '))
+    return {
+      reply: m ? 'A new goal to save toward. Check it and tap Save.' : 'A new goal. How much are you aiming for?',
+      entries: [{ ...base, kind: 'goal_new', amount: m?.amount ?? 0, note: name || undefined, target_on: by }],
+    }
+  }
+
+  const money = amountIn(message)
+  // money set aside for a goal: "add 2k to the laptop goal", "ipon 500 laptop"
+  const goals = data.goals.filter((g) => !g.closed_at)
+  const goal = goals.find((g) => says(message, g.name))
+  if (money && /\b(add(ed)?|saved?|saving|set aside|put|ipon|inipon|nag-?ipon|tabi|itabi|towards?)\b/i.test(message) && (goal || /\bgoals?\b/i.test(message))) {
+    return {
+      reply: goal ? `Set aside for ${goal.name}. Check it and tap Save.` : 'Set aside for a goal. Which one?',
+      entries: [{ ...base, kind: 'goal_add', amount: money.amount, goal_id: goal?.id }],
+    }
+  }
+
+  // a new bill or regular income: "new bill netflix 549 monthly on the 15th"
+  if (/\b(new bill|add (a )?bill|bill:|new subscription|add (a )?subscription|monthly bill|remind me to pay)\b/i.test(message)) {
+    const day = message.match(DUE_DAY)
+    const rest = message.replace(DUE_DAY, ' ')
+    const m = amountIn(rest)
+    const frequency: Frequency = /\b(weekly|every week|lingguhan)\b/i.test(rest) ? 'weekly' : /\b(yearly|annual(ly)?|every year|taon-taon)\b/i.test(rest) ? 'yearly' : 'monthly'
+    let words = m ? m.rest : rest
+    for (const a of named) words = words.replace(new RegExp(a.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' ')
+    const title = tidy(words.replace(/\b(new|add|a|bill|subscription|monthly|weekly|yearly|annually|every|month|week|year|remind me to pay|from|via|using|sa)\b/gi, ' '))
+    const hit = WORDS.find(([, re]) => re.test(message))
+    const category = data.categories.find((c) => c.kind === 'expense' && !c.archived && c.name === (hit?.[0] === 'Subscriptions' || hit?.[0] === 'Rent' ? hit[0] : 'Bills'))
+    return {
+      reply: m ? 'A new bill to remind you of. Check it and tap Save.' : 'A new bill. How much is it?',
+      entries: [{
+        ...base, kind: 'bill_new', amount: m?.amount ?? 0, note: title || undefined, frequency, category_id: category?.id,
+        account_id: named[0]?.id ?? '', ...(day && Number(day[1]) >= 1 && Number(day[1]) <= 31 && { next_due: nextDayOfMonth(Number(day[1]), on) }),
+      }],
+    }
+  }
+
+  // a loan paid back, either way: "Ana paid me back 500", "binayaran ko si Kuya Ben 1000"
+  if (money && /\b(paid (me |you )?back|pay(ing)? back|binayaran|nagbayad|repaid|bayad (na )?(ni|si)|ibinalik)\b/i.test(message)) {
+    const person = new Map(data.people.map((p) => [p.id, p.name]))
+    const open = data.debts.filter((d) => !d.closed_at)
+    const theirs = open.filter((d) => says(message, person.get(d.person_id) ?? ''))
+    const mine = /^\s*(i|ako)\b|\b(binayaran ko|nagbayad ako|i paid|i repaid)\b/i.test(message)
+    const pick = theirs.find((d) => d.direction === (mine ? 'i_owe' : 'owed_to_me')) ?? (theirs.length === 1 ? theirs[0] : undefined)
+    if (pick || theirs.length || open.length) {
+      return {
+        reply: pick ? 'Money paid back on a loan. Check it and tap Save.' : 'Paid back on which loan?',
+        entries: [{ ...base, kind: 'loan_paid', amount: money.amount, debt_id: pick?.id, person: pick ? person.get(pick.person_id) : undefined, account_id: named[0]?.id ?? '' }],
+      }
+    }
+  }
+
+  // a monthly limit: "budget food 6000", "set the transport limit to 2k"
+  if (money && /\b(budget|limit)\b/i.test(message) && !/\b(spent|over)\b/i.test(message)) {
+    const cat = data.categories.find((c) => c.kind === 'expense' && !c.archived && says(message, c.name))
+    return {
+      reply: cat ? `A monthly limit for ${cat.name}. Check it and tap Save.` : 'A monthly limit for which category?',
+      entries: [{ ...base, kind: 'budget', amount: money.amount, category_id: cat?.id }],
+    }
+  }
+
+  // paying one of their bills: "paid meralco", "paid rent 8000 from BDO"
+  const bill = data.recurring.find((r) => r.active && r.kind !== 'income' && says(message, r.title))
+  if (bill && /\b(paid|pay|bayad|binayaran|settled)\b/i.test(message)) {
+    return {
+      reply: `${bill.title} paid. Check it and tap Save.`,
+      entries: [{ ...base, kind: 'bill_paid', amount: money?.amount ?? bill.amount, bill_id: bill.id, account_id: named[0]?.id ?? '', note: bill.title }],
+    }
+  }
+  return null
+}
+
 function readWords(message: string, data: Data): { reply: string; entries: Entry[] } {
   // questions about what KATY remembers
   if (ASK_NOTES.test(message)) {
@@ -151,6 +263,9 @@ function readWords(message: string, data: Data): { reply: string; entries: Entry
     if (!open.length) return { reply: who ? `I don’t have anything noted about ${who}.` : 'No open notes. Tell me anything you want me to remember.', entries: [] }
     return { reply: `Here’s what I’m keeping for you:\n${open.slice(0, 5).map((n) => `• ${n.body}`).join('\n')}`, entries: [] }
   }
+  // questions about their money: balances, the month, budgets, goals, loans, bills, the tithe
+  const asked = answer(message, data)
+  if (asked) return { reply: asked, entries: [] }
   // something to remember rather than money moving
   if (NOTE_WORDS.test(message)) {
     const body = message
@@ -163,6 +278,10 @@ function readWords(message: string, data: Data): { reply: string; entries: Entry
       entries: [{ kind: 'note', note: text, person: personIn(message, data) ?? undefined, amount: money?.amount ?? 0, account_id: '', occurred_on: today(), remind_on: remindOn(message) }],
     }
   }
+  // goals, bills, loan payments, monthly limits, and paying a listed bill
+  const plan = readPlan(message, data)
+  if (plan) return plan
+
   const accounts = data.accounts.filter((a) => !a.archived)
   const cats = data.categories.filter((c) => !c.archived)
   const cash = accounts.find((a) => a.kind === 'cash') ?? accounts[0]

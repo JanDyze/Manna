@@ -79,7 +79,7 @@ export async function addDebt(
 
 /** Money paid back on a loan (to me, or by me). Closes the loan when nothing is left. */
 export async function recordPayment(s: Store, debt: Debt, amount: number, accountId: string, on: string) {
-  await s.insert('transactions', {
+  const tx = await s.insert('transactions', {
     kind: debt.direction === 'owed_to_me' ? 'debt_in' : 'debt_out',
     amount,
     occurred_on: on,
@@ -89,7 +89,9 @@ export async function recordPayment(s: Store, debt: Debt, amount: number, accoun
   } as Partial<Tx>)
   // the store has the new transaction once insert resolves; check what's left against it
   const left = Math.max(0, debt.principal - amount - paidSoFar(s, debt))
-  if (left <= 0.005) await s.update('debts', debt.id, { closed_at: new Date().toISOString() })
+  const closed = left <= 0.005 && !debt.closed_at
+  if (closed) await s.update('debts', debt.id, { closed_at: new Date().toISOString() })
+  return { tx, left, closed }
 }
 
 function paidSoFar(s: Store, debt: Debt) {

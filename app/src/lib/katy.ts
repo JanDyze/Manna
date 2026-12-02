@@ -8,10 +8,16 @@ import { addDays, today } from './dates'
 import { amountIn, readLocally, type Entry } from './assistant'
 import type { Data } from './store'
 import type { Photo } from './photos'
-import type { TxItem } from './types'
+import type { Frequency, TxItem } from './types'
 import { parsePicture } from './picture'
+import { snapshot } from './katyReads'
 
-export type KatyKind = 'expense' | 'income' | 'giving' | 'transfer' | 'lend' | 'borrow' | 'note' | 'bill_paid'
+/**
+ * What KATY can record. Besides money moving: goal_new (a savings goal), goal_add (money set aside for one), bill_new (a
+ * bill or regular income to be reminded of), loan_paid (money paid back on a loan, either way) and budget (a category's
+ * monthly limit).
+ */
+export type KatyKind = 'expense' | 'income' | 'giving' | 'transfer' | 'lend' | 'borrow' | 'note' | 'bill_paid' | 'goal_new' | 'goal_add' | 'bill_new' | 'loan_paid' | 'budget'
 export type Missing = 'amount' | 'what' | 'account' | 'to_account' | 'grouping' | 'duplicate' | 'date'
 export type Choice = { label: string; value: string }
 export type KatyEntry = {
@@ -38,6 +44,15 @@ export type KatyEntry = {
   confirmed?: boolean
   /** the entry's own picture (see picture.ts) */
   picture?: string | null
+  /** goal_add: the goal it goes to */
+  goal_id?: string
+  /** goal_new: when they hope to reach it */
+  target_on?: string | null
+  /** loan_paid: the loan paid back on */
+  debt_id?: string
+  /** bill_new: how often it comes, and when it's next due */
+  frequency?: Frequency
+  next_due?: string
 }
 export type PhotoUse = { index: number; use: 'receipt' | 'place' | 'person' | 'other'; name?: string }
 export type Usage = { used: number; limit: number | null }
@@ -45,7 +60,7 @@ export type KatyTurn = { role: 'user' | 'assistant'; text: string }
 export type KatyReply = { reply: string; entries: KatyEntry[]; photos: PhotoUse[]; usage: Usage | null; offline: boolean; limited?: { resetsOn: string } }
 export type UsualKind = 'expense' | 'income' | 'giving'
 
-const KINDS: readonly string[] = ['expense', 'income', 'giving', 'transfer', 'lend', 'borrow', 'note', 'bill_paid']
+const KINDS: readonly string[] = ['expense', 'income', 'giving', 'transfer', 'lend', 'borrow', 'note', 'bill_paid', 'goal_new', 'goal_add', 'bill_new', 'loan_paid', 'budget']
 const MISSING: readonly string[] = ['amount', 'what', 'account', 'to_account', 'grouping', 'duplicate', 'date']
 const cents = (n: number) => Math.round(n * 100) / 100
 
@@ -72,6 +87,8 @@ export function buildContext(data: Data, now = Date.now()) {
   const on = today()
   const usual = usualAccounts(data, on)
   const place = new Map(data.places.map((p) => [p.id, p.name]))
+  const s = snapshot(data, on)
+  const balance = new Map(s.accounts.map((a) => [a.id, a.balance]))
   return {
     today: on,
     tithePercent: data.settings.tithe_percent,
@@ -79,11 +96,17 @@ export function buildContext(data: Data, now = Date.now()) {
     titheAmount: data.settings.tithe_amount ?? null,
     accounts: data.accounts
       .filter((a) => !a.archived)
-      .map((a) => ({ id: a.id, name: a.name, kind: a.kind, usualFor: (Object.keys(usual) as UsualKind[]).filter((k) => usual[k] === a.id) })),
+      .map((a) => ({ id: a.id, name: a.name, kind: a.kind, balance: balance.get(a.id) ?? 0, usualFor: (Object.keys(usual) as UsualKind[]).filter((k) => usual[k] === a.id) })),
     categories: data.categories.filter((c) => !c.archived).map((c) => ({ id: c.id, name: c.name, kind: c.kind })),
     people: data.people.map((p) => ({ name: p.name })),
     places: data.places.map((p) => ({ name: p.name })),
     bills: data.recurring.filter((r) => r.active).map((r) => ({ id: r.id, title: r.title, amount: r.amount, kind: r.kind, next_due: r.next_due })),
+    // what she can answer about and add to: the month, budgets, goals, loans
+    month: s.month,
+    budgets: s.budgets.map(({ category_id, amount, spent }) => ({ category_id, amount, spent })),
+    goals: s.goals,
+    loans: s.loans,
+    tithe: s.tithe,
     notes: data.notes.filter((n) => !n.done_at).map((n) => ({ body: n.body, person: n.person, amount: n.amount, remind_on: n.remind_on, saved_on: n.created_at?.slice(0, 10) ?? null })),
     recent: data.transactions
       .filter((t) => t.created_at && now - Date.parse(t.created_at) <= 10 * 60_000)
@@ -119,6 +142,8 @@ export function normalize(raw: unknown): Omit<KatyReply, 'offline'> {
   }
 }
 
+const AMOUNT_QUESTION: Partial<Record<KatyKind, string>> = { goal_new: 'How much are you aiming for?', bill_new: 'How much is it each time?', budget: 'How much a month?' }
+
 /** An on-phone reading as a draft: never saved without a tap. */
 export function fromLocal(e: Entry, i: number): KatyEntry {
   const noAmount = e.kind !== 'note' && !(e.amount > 0)
@@ -135,12 +160,18 @@ export function fromLocal(e: Entry, i: number): KatyEntry {
     occurred_on: e.occurred_on,
     remind_on: e.remind_on ?? null,
     photo_indexes: e.photo ? [0] : undefined,
-    ...(noAmount && { missing: 'amount' as const, question: 'How much was it?' }),
+    ...(e.goal_id && { goal_id: e.goal_id }),
+    ...(e.target_on && { target_on: e.target_on }),
+    ...(e.debt_id && { debt_id: e.debt_id }),
+    ...(e.bill_id && { bill_id: e.bill_id }),
+    ...(e.frequency && { frequency: e.frequency }),
+    ...(e.next_due && { next_due: e.next_due }),
+    ...(noAmount && { missing: 'amount' as const, question: AMOUNT_QUESTION[e.kind] ?? 'How much was it?' }),
   }
 }
 
 const ALIASES: Record<string, string> = { account: 'account_id', to_account: 'to_account_id', category: 'category_id', date: 'occurred_on' }
-const FIELDS = ['account_id', 'to_account_id', 'category_id', 'occurred_on', 'amount'] as const
+const FIELDS = ['account_id', 'to_account_id', 'category_id', 'occurred_on', 'amount', 'goal_id', 'debt_id'] as const
 const answered = (e: KatyEntry): KatyEntry => ({ ...e, status: 'ready', missing: undefined, question: undefined, choices: undefined })
 
 /** The amount when a message is nothing but one ("850", "₱1,200", "2k"), else null. */
