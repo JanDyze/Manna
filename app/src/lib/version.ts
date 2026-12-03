@@ -18,6 +18,21 @@ export type Release = {
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.8.0',
+    date: '2026-12-03',
+    title: 'I can do more, and Today asks less of you',
+    notes: [
+      { icon: 'chat', text: 'Tell me to start or add to a goal, add a bill, record a loan paid back, set a monthly limit or mark a bill paid. Ask me “who owes me?” or “how much is left for food?” too.' },
+      { icon: 'cart', text: 'Say “caramel macchiato 180 at Sinag Cafe” and I keep the store, the item and who it was for, so Insights fills in. Send a photo of your drink and it becomes the entry’s picture.' },
+      { icon: 'clock', text: 'Our chats are kept. Tap the clock in my header (or Settings → Past chats with KATY) to read one again or carry on.' },
+      { icon: 'list', text: 'Activity shows each entry with its store’s logo or photo, the person, or the bank, and can show one account at a time, in Entries and Insights.' },
+      { icon: 'jar', text: 'Putting money into a goal can move it into your savings account too, so it stops looking like money to spend.' },
+      { icon: 'paid', text: 'Closing the month works at zero or below, and its differences are balance fixes: they correct your accounts without counting as spending or income.' },
+      { icon: 'wheat', text: 'Your tithe can be a set amount each month: Settings → Tithe → Set amount.' },
+      { icon: 'pen', text: 'Entries have Details for the longer story, and a new entry can carry a fee, like a Wise transfer fee. Today is simpler: one budget card, a calmer sky behind me, and the tithe only while some is left to give.' },
+    ],
+  },
+  {
     version: '0.7.0',
     date: '2026-12-01',
     title: 'Pictures for places, people and items',
