@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balances, fixedTithe, flipSign, isFix, monthTotals, parseAmount, parseSigned, signed, signedFor, tithe, titheRule } from './money'
+import { balances, categoryShares, fixedTithe, flipSign, isFix, monthTotals, parseAmount, parseSigned, signed, signedFor, tithe, titheRule } from './money'
 import { isIn, isSpend } from './parties'
 import { canCopy } from './entry'
 import type { Category, Tx } from './types'
@@ -109,5 +109,15 @@ describe('what an account really holds (month-end check)', () => {
     expect(flipSign('−850')).toBe('850')
     expect(flipSign('')).toBe('-')
     expect(flipSign('-')).toBe('')
+  })
+})
+
+describe('category shares with items without a price', () => {
+  it('counts only priced items; the rest stays with the entry', () => {
+    const shares = categoryShares({ amount: 300, category_id: 'food', items: [
+      { name: 'Utensils', amount: null, category_id: 'home' },
+      { name: 'Coke', amount: 100, category_id: 'drinks' },
+    ] })
+    expect(Object.fromEntries(shares)).toEqual({ drinks: 100, food: 200 })
   })
 })

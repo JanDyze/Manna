@@ -81,7 +81,7 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
   const place = t.place_id ? look.place.get(t.place_id) : undefined
   const who = t.person_id ? look.person.get(t.person_id) : undefined
   const items = t.items ?? []
-  const itemized = Math.round(items.reduce((s, i) => s + i.amount, 0) * 100) / 100
+  const itemized = Math.round(items.reduce((s, i) => s + (i.amount ?? 0), 0) * 100) / 100
   const bill = t.recurring_id ? data.recurring.find((r) => r.id === t.recurring_id) : undefined
   const history = t.affects_balance === false
   const note = insight(t, data, look)
@@ -210,7 +210,7 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
                             {i.name}
                             {i.category_id && i.category_id !== t.category_id && <span className="faint"> · {look.category.get(i.category_id)?.name}</span>}
                           </span>
-                          <span className="num">{peso(i.amount)}</span>
+                          <span className="num">{peso(i.amount ?? 0)}</span>
                         </li>
                       ))}
                       {t.amount - itemized > 0.004 && (

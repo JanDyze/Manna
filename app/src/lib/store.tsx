@@ -31,7 +31,7 @@ const MONEY = ['opening_balance', 'amount', 'principal', 'target', 'tithe_percen
 function clean<T>(row: T): T {
   const r = { ...(row as Record<string, unknown>) }
   for (const k of MONEY) if (k in r && r[k] != null) r[k] = Number(r[k])
-  if (Array.isArray(r.items)) r.items = (r.items as { amount: unknown }[]).map((i) => ({ ...i, amount: Number(i.amount) }))
+  if (Array.isArray(r.items)) r.items = (r.items as { amount: unknown }[]).map((i) => ({ ...i, amount: i.amount == null ? null : Number(i.amount) }))
   return r as T
 }
 

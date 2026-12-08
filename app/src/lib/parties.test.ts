@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanItems, keepOnRename, toDrafts, topItems } from './parties'
+import { cleanItems, itemLabel, itemsSum, keepOnRename, parseQty, toDrafts, topItems } from './parties'
 import type { Tx } from './types'
 
 const tx = (occurred_on: string, items: Tx['items']) => ({ kind: 'expense', amount: 100, occurred_on, items }) as Tx
@@ -43,5 +43,42 @@ describe('a picked picture when the name is retyped', () => {
   it('drops it when the name becomes a different existing one', () => {
     expect(keepOnRename('icon:rice', list, undefined, 'Ben')).toBeUndefined()
     expect(keepOnRename(null, list, 'p1', 'Ben')).toBeUndefined()
+  })
+})
+
+describe('items without a price', () => {
+  it('keeps a named line with no amount, with its quantity', () => {
+    const drafts = [
+      { key: 'a', name: 'Utensils', amount: '', qty: '', category_id: null },
+      { key: 'b', name: 'Coke', amount: '', qty: '2', category_id: null },
+      { key: 'c', name: 'Rice', amount: '50', qty: '', category_id: null },
+      { key: 'd', name: '', amount: '', qty: '', category_id: null },
+    ]
+    expect(cleanItems(drafts)).toEqual([
+      { name: 'Utensils', amount: null, category_id: null },
+      { name: 'Coke', amount: null, qty: 2, category_id: null },
+      { name: 'Rice', amount: 50, category_id: null },
+    ])
+  })
+  it('round-trips through drafts', () => {
+    const drafts = toDrafts([{ name: 'Coke', amount: null, qty: 2, category_id: null }])
+    expect(drafts[0]).toMatchObject({ name: 'Coke', amount: '', qty: '2' })
+  })
+  it('sums only priced items', () => {
+    expect(itemsSum([{ name: 'Utensils', amount: null, category_id: null }, { name: 'Rice', amount: 50, category_id: null }])).toBe(50)
+  })
+  it('labels a quantity', () => {
+    expect(itemLabel({ name: 'Coke', amount: null, qty: 2, category_id: null })).toBe('Coke ×2')
+    expect(itemLabel({ name: 'Rice', amount: 50, qty: 1, category_id: null })).toBe('Rice')
+  })
+  it('reads a quantity', () => {
+    expect(parseQty('3')).toBe(3)
+    expect(parseQty('')).toBeNull()
+    expect(parseQty('0')).toBeNull()
+    expect(parseQty('abc')).toBeNull()
+  })
+  it('top items count an unpriced line without adding to the total', () => {
+    const top = topItems([tx('2026-11-02', [{ name: 'Coke', amount: null, qty: 2, category_id: null }, { name: 'Coke', amount: 30, category_id: null }])])
+    expect(top).toEqual([{ name: 'Coke', total: 30, count: 2, picture: null }])
   })
 })

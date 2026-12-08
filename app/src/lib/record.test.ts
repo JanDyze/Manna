@@ -63,6 +63,10 @@ describe('checkReady', () => {
     expect(r).toMatchObject({ status: 'needs', missing: 'account' })
     expect(r.choices?.map((c) => c.value)).toEqual([`account_id:${ACC.gcash}`, `account_id:${ACC.bdo}`])
   })
+  it('items without a price don’t count toward the total', () => {
+    const r = checkReady(ready({ amount: 100, items: [{ name: 'Utensils', amount: null, category_id: null }, { name: 'Coke', amount: 100, category_id: null }] }), baseData(), ON)
+    expect(r.status).toBe('ready')
+  })
   it('needs a name for a loan', () => {
     expect(checkReady(ready({ kind: 'lend', category_id: undefined }), baseData(), ON)).toMatchObject({ status: 'needs', missing: 'what' })
   })

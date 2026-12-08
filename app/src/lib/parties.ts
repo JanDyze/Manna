@@ -134,7 +134,7 @@ export function topItems(txs: Tx[]) {
         s.picture = i.picture
         s.on = t.occurred_on
       }
-      s.total = Math.round((s.total + i.amount) * 100) / 100
+      s.total = Math.round((s.total + (i.amount ?? 0)) * 100) / 100
       s.count++
       by.set(k, s)
     }
@@ -143,18 +143,45 @@ export function topItems(txs: Tx[]) {
 }
 
 /** A breakdown line as it's typed. */
-export type ItemDraft = { key: string; name: string; amount: string; category_id: string | null; picture?: string | null }
+export type ItemDraft = { key: string; name: string; amount: string; qty: string; category_id: string | null; picture?: string | null }
 
-export const newItem = (category_id: string | null): ItemDraft => ({ key: crypto.randomUUID(), name: '', amount: '', category_id })
+export const newItem = (category_id: string | null): ItemDraft => ({ key: crypto.randomUUID(), name: '', amount: '', qty: '', category_id })
 
 export const toDrafts = (items: TxItem[] | null | undefined): ItemDraft[] =>
-  (items ?? []).map((i) => ({ key: crypto.randomUUID(), name: i.name, amount: String(i.amount), category_id: i.category_id, ...(i.picture && { picture: i.picture }) }))
+  (items ?? []).map((i) => ({
+    key: crypto.randomUUID(),
+    name: i.name,
+    amount: i.amount == null ? '' : String(i.amount),
+    qty: i.qty ? String(i.qty) : '',
+    category_id: i.category_id,
+    ...(i.picture && { picture: i.picture }),
+  }))
 
-/** The lines worth keeping: ones with an amount. A line with no name is just "Item". A picked picture rides along. */
-export function cleanItems(drafts: ItemDraft[]): TxItem[] {
-  return drafts
-    .map((d) => ({ name: d.name.trim().slice(0, 80) || 'Item', amount: parseAmount(d.amount) ?? 0, category_id: d.category_id, ...(d.picture && { picture: d.picture }) }))
-    .filter((i) => i.amount > 0)
+/** A quantity as typed: a whole number from 1 to 999, else none. */
+export function parseQty(s: string): number | null {
+  const n = Number(s.trim())
+  return s.trim() && Number.isInteger(n) && n >= 1 && n <= 999 ? n : null
 }
 
-export const itemsSum = (items: TxItem[]) => Math.round(items.reduce((s, i) => s + i.amount, 0) * 100) / 100
+/**
+ * The lines worth keeping: ones with a name or an amount. A line with an amount but no name is just "Item"; a line
+ * with a name but no amount is kept without a price. A picked picture rides along.
+ */
+export function cleanItems(drafts: ItemDraft[]): TxItem[] {
+  const out: TxItem[] = []
+  for (const d of drafts) {
+    const name = d.name.trim().slice(0, 80)
+    const price = parseAmount(d.amount)
+    const amount = price && price > 0 ? price : null
+    if (!name && amount == null) continue
+    const qty = parseQty(d.qty)
+    out.push({ name: name || 'Item', amount, ...(qty && { qty }), category_id: d.category_id, ...(d.picture && { picture: d.picture }) })
+  }
+  return out
+}
+
+/** What the priced items add up to (items without a price add nothing). */
+export const itemsSum = (items: TxItem[]) => Math.round(items.reduce((s, i) => s + (i.amount ?? 0), 0) * 100) / 100
+
+/** An item as shown: its name, and its quantity when more than one. */
+export const itemLabel = (i: TxItem) => (i.qty && i.qty > 1 ? `${i.name} ×${i.qty}` : i.name)

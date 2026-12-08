@@ -107,6 +107,8 @@ export function categoryShares(t: Pick<Tx, 'amount' | 'category_id' | 'items'>):
   const out = new Map<string, number>()
   let itemized = 0
   for (const i of t.items ?? []) {
+    // an item without a price only says what was bought
+    if (i.amount == null) continue
     const cat = i.category_id ?? t.category_id
     itemized += i.amount
     if (cat) out.set(cat, (out.get(cat) ?? 0) + i.amount)

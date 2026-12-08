@@ -39,8 +39,8 @@ export type Person = { id: string; name: string; note: string | null; /** a phot
 /** A store or establishment the money went to (or came from). */
 export type Place = { id: string; name: string; note: string | null; photo_path?: string | null; picture?: string | null }
 
-/** One line of a broken-down total. Items add up to at most the entry's amount; the rest counts under the entry's category. */
-export type TxItem = { name: string; amount: number; category_id: string | null; picture?: string | null }
+/** One line of a broken-down total. amount null = no price (it only says what was bought); priced items add up to at most the entry's amount. */
+export type TxItem = { name: string; amount: number | null; qty?: number | null; category_id: string | null; picture?: string | null }
 
 export type Debt = {
   id: string

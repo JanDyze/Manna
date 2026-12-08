@@ -497,7 +497,7 @@ export function AddPage() {
                     <ItemsEditor items={items} onChange={(v) => (setItems(v), setError(null))} categories={cats} fallbackCategory={categoryId} total={value ?? 0} onUseSum={(s) => (setAmount(String(s)), setError(null))} />
                   </>
                 ) : (
-                  <button type="button" className="btn soft block" onClick={() => (setItemsOpen(true), items.length === 0 && setItems([{ key: crypto.randomUUID(), name: '', amount: '', category_id: null }]))}>
+                  <button type="button" className="btn soft block" onClick={() => (setItemsOpen(true), items.length === 0 && setItems([{ key: crypto.randomUUID(), name: '', amount: '', qty: '', category_id: null }]))}>
                     <Glyph name="list" size={18} /> Break down this total
                   </button>
                 )}

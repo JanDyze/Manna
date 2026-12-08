@@ -126,7 +126,7 @@ export function checkReady(e: KatyEntry, data: Data, on = today(), now = Date.no
     }
   }
 
-  const itemized = round2((out.items ?? []).reduce((s, i) => s + i.amount, 0))
+  const itemized = round2((out.items ?? []).reduce((s, i) => s + (i.amount ?? 0), 0))
   if (itemized > out.amount! + 0.004)
     return need(out, 'amount', `The items add up to ${peso(itemized)}, but the total is ${peso(out.amount!)}. Which is right?`, [
       { label: `Make it ${peso(itemized)}`, value: `amount:${itemized}` },

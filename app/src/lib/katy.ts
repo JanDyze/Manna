@@ -136,7 +136,11 @@ export function normalize(raw: unknown): Omit<KatyReply, 'offline'> {
       status: e.status === 'ready' ? 'ready' : 'needs',
       amount: typeof e.amount === 'number' && e.amount > 0 ? cents(e.amount) : null,
       missing: typeof e.missing === 'string' && MISSING.includes(e.missing) ? (e.missing as Missing) : undefined,
-      items: Array.isArray(e.items) ? (e.items as TxItem[]).filter((x) => x && typeof x.name === 'string' && typeof x.amount === 'number' && x.amount > 0).map(keepPicture) : undefined,
+      items: Array.isArray(e.items)
+        ? (e.items as TxItem[])
+            .filter((x) => x && typeof x.name === 'string' && x.name.trim() && (x.amount == null || (typeof x.amount === 'number' && x.amount > 0)))
+            .map((x) => keepPicture({ ...x, amount: x.amount ?? null, ...(Number.isInteger(x.qty) && (x.qty as number) >= 1 ? { qty: x.qty } : { qty: undefined }) }))
+        : undefined,
       picture: typeof e.picture === 'string' && parsePicture(e.picture) ? e.picture : undefined,
       choices: Array.isArray(e.choices) ? (e.choices as Choice[]).filter((c) => c && typeof c.label === 'string' && typeof c.value === 'string') : undefined,
     })),
