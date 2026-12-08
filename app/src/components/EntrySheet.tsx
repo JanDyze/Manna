@@ -148,9 +148,9 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
         {people.length > 0 && (
           <div>
             <dt>{t.kind === 'income' ? 'Sent by' : t.kind === 'giving' ? 'Given to' : people.length > 1 ? 'With' : 'For'}</dt>
-            <dd>
+            <dd className="ticket-people">
               {people.map((p, i) => (
-                <span key={p.id}>
+                <span key={p.id} className="ticket-person">
                   {i > 0 && ', '}
                   <PartyAvatar kind="person" name={p.name} picture={p.picture} path={p.photo_path} size={22} /> {p.name}
                 </span>

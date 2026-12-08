@@ -1174,6 +1174,8 @@ html.vt-add-close::view-transition-old(root) { z-index: 1; animation: add-grow .
 .ticket-rows > div + div { border-top: 1px dashed var(--line); }
 .ticket-rows dt { font-size: 13px; color: var(--ink-2); flex: none; }
 .ticket-rows dd { margin: 0; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; text-align: right; min-width: 0; }
+.ticket-rows dd.ticket-people { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
+.ticket-person { display: inline-flex; align-items: center; gap: 6px; }
 .ticket-rows dd .ic { --ic-accent: var(--gold); color: var(--ink-2); }
 .ticket-receipt { padding: 8px 0; }
 .ticket-link { display: inline-flex; align-items: center; gap: 4px; color: var(--gold-ink); text-decoration: none; font-weight: 600; }

@@ -111,7 +111,7 @@ export function InsightsView({ onOpenEntry, accountId = null }: { onOpenEntry: (
                   <span className="item-title">{i.name}</span>
                   <span className="item-sub" style={{ display: 'block' }}>{times(i.count)}</span>
                 </span>
-                <span className="amount">{peso(i.total)}</span>
+                {i.total > 0 && <span className="amount">{peso(i.total)}</span>}
               </li>
             ))}
           </ul>

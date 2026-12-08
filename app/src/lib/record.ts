@@ -378,6 +378,9 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
     others.push(o.id)
     if (o.created) (rec.createdPeople ??= []).push({ id: o.id })
   }
+  // no first person: the next one moves up, so the first is never repeated in with_people
+  let personId = person.id
+  if (!personId && others.length) personId = others.shift()!
   const receiptPath = receipt ? await keepPhoto(uid, receipt) : null
   // their photo of it, kept in the gallery (so it can be reused), unless a picture was already chosen
   let picture = e.picture ?? null
@@ -403,7 +406,7 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
     ...(e.details?.trim() && { details: e.details.trim().slice(0, 2000) }),
     ...(picture && { picture }),
     ...(place.id && { place_id: place.id }),
-    ...(person.id && { person_id: person.id }),
+    ...(personId && { person_id: personId }),
     ...(others.length && { with_people: others }),
     ...(items && { items }),
     ...(opts.affectsBalance === false && { affects_balance: false }),
