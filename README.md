@@ -232,7 +232,11 @@ The same as Might: Cloudflare Workers static assets.
 
 If the release adds a migration, run `npx supabase db push` (from `MigraineTracker`) before deploying the app, so the app never asks for a table the database doesn't have yet. (A missing `gallery` table alone doesn't stop the app from opening; it just shows an empty gallery.)
 
-1. `cd app && npm run build && npx wrangler deploy`
+1. `cd app && npm run build && npx wrangler deploy`. The build needs the cloud values in `app/.env.production.local`
+   (`VITE_SUPABASE_URL=https://<project>.supabase.co` and `VITE_SUPABASE_ANON_KEY=` the publishable key). Vite prefers
+   it over `.env.local` for builds only, so `npm run dev` stays on the local database. Without it the build points at
+   `127.0.0.1:54321` and the deployed app can't sign in. Check with
+   `grep -o 'https://[a-z]*\.supabase\.co\|127.0.0.1:54321' dist/assets/*.js` before deploying.
 2. Or connect the repo in Cloudflare with these settings:
    - root `app`
    - build command `npm run build`

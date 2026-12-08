@@ -35,7 +35,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          if (res.ok) caches.open(VERSION).then((cache) => cache.put('/', res.clone()))
+          // copy now: by the time the cache opens, the page has already read the body
+          if (res.ok) {
+            const copy = res.clone()
+            caches.open(VERSION).then((cache) => cache.put('/', copy))
+          }
           return res
         })
         .catch(() => caches.match('/')),
