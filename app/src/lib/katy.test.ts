@@ -217,3 +217,27 @@ describe('askKaty', () => {
     expect(invoke).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('split and let go in KATY entries', () => {
+  const norm = (e: object) => normalize({ entries: [{ ref: 'a', status: 'ready', amount: 100, ...e }] }).entries[0]
+  it('keeps a clean split on an expense only', () => {
+    expect(norm({ kind: 'expense', split: { paid_by: 'Mike', shares: [{ person: 'MJ', amount: 5 }, { person: 'X', amount: 0 }], my_share: 3 } }).split).toEqual({ paid_by: 'Mike', shares: [{ person: 'MJ', amount: 5 }], my_share: 3 })
+    expect(norm({ kind: 'expense', split: {} }).split).toEqual({})
+    expect(norm({ kind: 'income', split: {} }).split).toBeUndefined()
+    expect(norm({ kind: 'expense', split: { my_share: -1 } }).split).toEqual({})
+  })
+  it('knows let_go', () => {
+    expect(norm({ kind: 'let_go', debt_id: 'd1', let_go_as: 'giving' })).toMatchObject({ kind: 'let_go', let_go_as: 'giving' })
+  })
+  it('lists loans with their kind, and IOUs with the entry they came from', () => {
+    const d = baseData()
+    d.people = [{ id: 'p1', name: 'Mike', note: null }]
+    d.transactions = [{ id: 't1', kind: 'expense', amount: 500, occurred_on: '2026-12-01', account_id: ACC.gcash, to_account_id: null, category_id: CAT.food, debt_id: null, recurring_id: null, note: 'Dinner' }]
+    const debt = { person_id: 'p1', direction: 'owed_to_me' as const, principal: 500, started_on: '2026-12-01', due_on: null, note: null, closed_at: null }
+    d.debts = [{ ...debt, id: 'a', title: 'Loan' }, { ...debt, id: 'b', title: 'Dinner', kind: 'split', entry_id: 't1' }]
+    const loans = buildContext(d).loans
+    expect(loans[0]).toMatchObject({ id: 'a', kind: 'loan' })
+    expect(loans[0]).not.toHaveProperty('entry')
+    expect(loans[1]).toMatchObject({ id: 'b', kind: 'split', entry: { label: 'Dinner', date: '2026-12-01' } })
+  })
+})

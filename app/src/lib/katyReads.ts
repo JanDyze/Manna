@@ -28,7 +28,12 @@ export function snapshot(data: Data, on = today()) {
     goals: data.goals.filter((g) => !g.closed_at).map((g) => ({ id: g.id, name: g.name, target: g.target, saved: goalSaved(g, data.goal_entries), target_on: g.target_on })),
     loans: data.debts
       .filter((d) => !d.closed_at)
-      .map((d) => ({ id: d.id, person: person.get(d.person_id) ?? '', direction: d.direction, title: d.title, left: debtLeft(d, data.transactions), due_on: d.due_on })),
+      .map((d) => {
+        // an IOU says which expense it came from, so she can tell them apart and let one go
+        const from = d.kind === 'split' && d.entry_id ? data.transactions.find((t) => t.id === d.entry_id) : undefined
+        const entry = d.kind === 'split' ? { label: from?.note?.trim() || (from?.category_id ? cat.get(from.category_id) : undefined) || d.title, date: from?.occurred_on ?? d.started_on } : undefined
+        return { id: d.id, person: person.get(d.person_id) ?? '', direction: d.direction, kind: d.kind ?? 'loan', title: d.title, left: debtLeft(d, data.transactions), due_on: d.due_on, ...(entry && { entry }) }
+      }),
     bills: upcoming(data.recurring, 14, on).map((r) => ({ id: r.id, title: r.title, amount: r.amount, kind: r.kind, next_due: r.next_due })),
     tithe: { due: ti.due, given: ti.given, left: Math.max(0, round2(ti.due - ti.given)), fixed: ti.fixed },
   }

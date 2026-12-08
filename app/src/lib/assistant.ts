@@ -6,9 +6,10 @@ import type { Data } from './store'
 import type { Frequency, TxItem } from './types'
 import { answer, says } from './katyReads'
 import { uploadPhoto, type Photo } from './photos'
+import type { KatySplit } from './katy'
 import { readReceipt, ReaderUnavailable, type ReadReceipt } from './receipt'
 
-export type EntryKind = 'expense' | 'income' | 'giving' | 'transfer' | 'lend' | 'borrow' | 'note' | 'bill_paid' | 'bill_skip' | 'goal_new' | 'goal_add' | 'bill_new' | 'loan_paid' | 'budget'
+export type EntryKind = 'expense' | 'income' | 'giving' | 'transfer' | 'lend' | 'borrow' | 'note' | 'bill_paid' | 'bill_skip' | 'goal_new' | 'goal_add' | 'bill_new' | 'loan_paid' | 'budget' | 'let_go'
 export type Entry = {
   kind: EntryKind
   /** for a note: money mentioned, if any (0 when none) */
@@ -31,6 +32,8 @@ export type Entry = {
   goal_id?: string
   target_on?: string | null
   debt_id?: string
+  /** an expense shared with others (see KatyEntry) */
+  split?: KatySplit
   bill_id?: string
   frequency?: Frequency
   next_due?: string
@@ -344,15 +347,19 @@ function readWords(message: string, data: Data): { reply: string; entries: Entry
     const store = moving ? null : placeIn(words, data)
     if (store) words = words.replace(store.phrase, ' ')
     const forWhom = moving ? undefined : data.people.find((p) => says(chunk, p.name))?.name
+    // "Mike paid for me", "Mike paid my lunch": someone else paid, so I owe my share. "hati", "split", "kkb", "share": equal shares.
+    const payer = moving ? undefined : chunk.match(/\b([A-Z][\w-]+) paid (?:for me|my\b)/)?.[1]
+    if (payer) words = words.replace(payer, ' ')
+    const sharing = !moving && /\b(hati|split|kkb|share)\b/i.test(chunk)
     const note = words
-      .replace(/\b(yesterday|kahapon|today|from|to|via|using|sa|for|paid|spent|bought|got|received|lent|borrowed|transfer(red)?|moved?|i|my)\b/gi, ' ')
+      .replace(/\b(yesterday|kahapon|today|from|to|via|using|sa|for|paid|spent|bought|got|received|lent|borrowed|transfer(red)?|moved?|i|my|hati|split|kkb|share)\b/gi, ' ')
       .replace(/\s+/g, ' ')
       .trim()
     const label = note ? note[0].toUpperCase() + note.slice(1) : undefined
     const base = { amount: found.amount, account_id: named[0]?.id ?? cash.id, occurred_on: on }
     // bought somewhere: the thing itself becomes an item, so "What you buy most" can count it
     const bought = store && label && !GENERIC.test(label) ? [{ name: label.slice(0, 80), amount: found.amount, category_id: null }] : undefined
-    const tags = { ...(store && { place: store.name }), ...(forWhom && { person: forWhom }), ...(bought && { items: bought }) }
+    const tags = { ...(store && { place: store.name }), ...((forWhom || payer) && { person: forWhom ?? payer }), ...(bought && { items: bought }) }
 
     const who = (re: RegExp) => chunk.match(re)?.[1]
     const lend = /\b(lent|pinahiram|pautang)\b/i.test(chunk) ? [chunk, who(/\b(?:to|kay|si)\s+([A-Z][\w-]+)/) ?? 'Someone'] : null
@@ -370,7 +377,8 @@ function readWords(message: string, data: Data): { reply: string; entries: Entry
       entries.push({ ...base, ...tags, kind: 'income', account_id: bank.id, category_id: cat('income', name), note: label })
     } else {
       const hit = WORDS.find(([, re]) => re.test(chunk))
-      entries.push({ ...base, ...tags, kind: 'expense', category_id: cat('expense', hit?.[0] ?? 'Other'), note: label })
+      const split: KatySplit | undefined = payer ? { paid_by: payer } : sharing && forWhom ? {} : undefined
+      entries.push({ ...base, ...tags, kind: 'expense', category_id: cat('expense', hit?.[0] ?? 'Other'), note: label, ...(split && { split }) })
     }
   }
 

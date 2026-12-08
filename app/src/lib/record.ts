@@ -4,6 +4,7 @@ import type { Data, useStore } from './store'
 import type { CategoryKind, Recurring, Tx } from './types'
 import { addDays, today } from './dates'
 import { debtLeft, nextDue, peso } from './money'
+import { equalShares, letGo, saveSplit, splitProblem, type SplitDraft } from './split'
 import { addDebt, moveForGoal, payBill, recordPayment, savingsAccounts, skipBill } from './actions'
 import { keepPhoto } from './assistant'
 import { removePhoto, type Photo } from './photos'
@@ -16,6 +17,10 @@ type Store = ReturnType<typeof useStore>
 export type UndoRecord = {
   txIds: string[]
   debtId?: string
+  /** IOUs a split made, with their money rows (undo removes them) */
+  debtIds?: string[]
+  /** an IOU let go: the history entry added, and the IOU as it was (undo reverses it) */
+  letGo?: { debtId: string; entryId: string | null; closedBefore: string | null; noteBefore: string | null }
   noteId?: string
   billId?: string
   billBefore?: { next_due: string; payments_left: number | null; active: boolean }
@@ -46,12 +51,40 @@ export type RecordOptions = {
   others?: PartyDraft[]
   /** false: a past entry the balances already include */
   affectsBalance?: boolean
+  /** the Add form's split (person refs are names, or ids of people already saved); overrides the entry's own */
+  split?: SplitDraft
 }
 
 const MONEY_KINDS = ['expense', 'income', 'giving']
 /** Kinds that plan or set aside rather than move money between accounts (goal_add only tracks; loan_paid does move it). */
 export const PLAN_KINDS: readonly string[] = ['goal_new', 'goal_add', 'bill_new', 'loan_paid', 'budget']
 const round2 = (n: number) => Math.round(n * 100) / 100
+/** The split an expense asks for, in full: equal shares when none are given, and my share the rest. */
+export function splitDraftOf(e: KatyEntry): SplitDraft {
+  const sp = e.split ?? {}
+  const total = e.amount ?? 0
+  const payer = sp.paid_by?.trim()
+  if (payer) return { paidBy: payer, shares: [], myShare: round2(sp.my_share ?? total) }
+  if (sp.shares?.length) {
+    const sum = sp.shares.reduce((a, x) => a + x.amount, 0)
+    return { paidBy: 'me', shares: sp.shares, myShare: round2(sp.my_share ?? total - sum) }
+  }
+  const names = splitPeople(e)
+  if (sp.my_share !== undefined && names.length) {
+    const rest = equalShares(round2(total - sp.my_share), names.length - 1)
+    return { paidBy: 'me', shares: names.map((person, i) => ({ person, amount: rest[i] })), myShare: round2(sp.my_share) }
+  }
+  const eq = equalShares(total, names.length)
+  return { paidBy: 'me', shares: names.map((person, i) => ({ person, amount: eq[i + 1] })), myShare: eq[0] }
+}
+
+/** Who a split is with: the person and the others, each once. */
+export function splitPeople(e: KatyEntry): string[] {
+  const out: string[] = []
+  for (const n of [e.person, ...(e.with_people ?? [])]) if (n?.trim() && !out.some((x) => same(x, n))) out.push(n.trim())
+  return out
+}
+
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 /** A matching entry saved in the last 10 minutes: same amount and day, and the same place or category. */
@@ -88,6 +121,13 @@ export function checkReady(e: KatyEntry, data: Data, on = today(), now = Date.no
     if (!bill) return need(e, 'what', 'Skip which bill?')
     if (!bill.active) return need(e, 'what', `${bill.title} isn’t waiting for a payment.`)
     return { ...e, amount: bill.amount, note: bill.title, occurred_on: e.occurred_on ?? on, status: 'ready', missing: undefined, question: undefined, choices: undefined }
+  }
+  if (e.kind === 'let_go') {
+    const debt = data.debts.find((d) => d.id === e.debt_id)
+    if (!debt || debt.kind !== 'split') return need({ ...e, debt_id: undefined }, 'what', 'Which one should I let go?')
+    if (debt.closed_at) return need(e, 'what', 'That one is already settled or let go.')
+    const left = debtLeft(debt, data.transactions)
+    return { ...e, amount: left, let_go_as: e.let_go_as ?? 'expense', status: 'ready', missing: undefined, question: undefined, choices: undefined }
   }
   if (!e.amount || e.amount <= 0) return e.status === 'needs' && e.missing === 'amount' ? e : need(e, 'amount', 'How much was it?')
 
@@ -128,6 +168,12 @@ export function checkReady(e: KatyEntry, data: Data, on = today(), now = Date.no
       const fallback = data.categories.find((c) => c.kind === kind && !c.archived && c.name === 'Other') ?? data.categories.find((c) => c.kind === kind && !c.archived)
       out = { ...out, category_id: fallback?.id }
     }
+  }
+
+  if (out.kind === 'expense' && out.split) {
+    if (!out.split.paid_by?.trim() && !splitPeople(out).length) return need(out, 'what', 'Who did you split it with?')
+    const problem = splitProblem(out.amount!, splitDraftOf(out))
+    if (problem) return need(out, 'what', problem)
   }
 
   const itemized = round2((out.items ?? []).reduce((s, i) => s + (i.amount ?? 0), 0))
@@ -350,6 +396,13 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
     if (paid.closed) rec.reopenDebt = debt.id
     return rec
   }
+  if (e.kind === 'let_go') {
+    const debt = data.debts.find((d) => d.id === e.debt_id)
+    if (!debt || debt.kind !== 'split') throw new Error('That one isn’t on your list anymore.')
+    const { entryId } = await letGo(store, debt, e.let_go_as === 'giving' ? 'giving' : 'expense')
+    rec.letGo = { debtId: debt.id, entryId, closedBefore: debt.closed_at, noteBefore: debt.note }
+    return rec
+  }
   if (e.kind === 'budget') {
     const before = data.budgets.find((b) => b.category_id === e.category_id)
     if (before) {
@@ -368,6 +421,8 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
   const person = transfer ? none : await ensureParty(store, 'person', opts.person ?? { id: null, name: e.person ?? '', photo: partyPhoto('person', e.person) })
   if (person.created && person.id) rec.createdPerson = { id: person.id }
   if (person.galleryId) rec.createdGallery.push(person.galleryId)
+  const splitting = e.kind === 'expense' && (opts.split || e.split) ? (opts.split ?? splitDraftOf(e)) : null
+  if (splitting) return saveShared(store, e, splitting, { place, receipt, itemPhoto, partyPhoto, uid }, opts, rec)
   // the other people it was with or for: each one added if new, never the first person twice
   const othersDrafts = transfer ? [] : (opts.others ?? (e.with_people ?? []).map((name) => ({ id: null, name, photo: partyPhoto('person', name) })))
   const others: string[] = []
@@ -415,13 +470,86 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
   return rec
 }
 
+/** An expense shared with others: my share, and an IOU for each person (see split.ts). */
+async function saveShared(
+  store: Store,
+  e: KatyEntry,
+  draft: SplitDraft,
+  ctx: { place: { id: string | null }; receipt: Photo | null; itemPhoto: Photo | null; partyPhoto: (use: 'place' | 'person', name?: string) => Photo | null; uid: string },
+  opts: RecordOptions,
+  rec: UndoRecord,
+): Promise<UndoRecord> {
+  const drafts = new Map<string, PartyDraft>()
+  for (const d of [opts.person, ...(opts.others ?? [])]) if (d?.name.trim()) drafts.set(d.name.trim().toLowerCase(), d)
+  const resolve = async (ref: string) => {
+    if (store.current().people.some((p) => p.id === ref)) return { id: ref, created: false }
+    const d = drafts.get(ref.trim().toLowerCase()) ?? { id: null, name: ref, photo: ctx.partyPhoto('person', ref) }
+    const r = await ensureParty(store, 'person', d)
+    if (r.galleryId) rec.createdGallery.push(r.galleryId)
+    if (!r.id) throw new Error('Who was it split with?')
+    return { id: r.id, created: r.created }
+  }
+  const receiptPath = ctx.receipt ? await keepPhoto(ctx.uid, ctx.receipt) : null
+  let picture = e.picture ?? null
+  if (!picture && ctx.itemPhoto) {
+    const before = new Set(store.current().gallery.map((g) => g.id))
+    const g = await addToGallery(store, ctx.itemPhoto, e.note ?? null)
+    if (!before.has(g.id)) rec.createdGallery.push(g.id)
+    picture = `gallery:${g.id}`
+  }
+  if (receiptPath) rec.photoPaths.push(receiptPath)
+  const base = {
+    kind: 'expense',
+    amount: round2(e.amount!),
+    occurred_on: e.occurred_on ?? today(),
+    account_id: e.account_id!,
+    category_id: e.category_id ?? null,
+    debt_id: null,
+    recurring_id: null,
+    note: e.note?.trim() || null,
+    receipt_path: receiptPath,
+    ...(e.details?.trim() && { details: e.details.trim().slice(0, 2000) }),
+    ...(picture && { picture }),
+    ...(ctx.place.id && { place_id: ctx.place.id }),
+    ...(opts.affectsBalance === false && { affects_balance: false }),
+  } as Partial<Tx> & { amount: number; account_id: string; occurred_on: string }
+  try {
+    const made = await saveSplit(store, base, draft, resolve)
+    rec.txIds.push(...made.txIds)
+    rec.debtIds = made.debtIds
+    if (made.createdPeople.length) (rec.createdPeople ??= []).push(...made.createdPeople.map((id) => ({ id })))
+  } catch (err) {
+    // saveSplit took back its own rows; the people it added go too, unless something else uses them
+    const made = (err as { made?: { createdPeople: string[] } }).made
+    for (const id of made?.createdPeople ?? []) if (!personInUse(store, id, new Set(), [])) await store.remove('people', id).catch(() => {})
+    throw err
+  }
+  return rec
+}
+
+/** Whether anything outside a save being taken back still uses a person. */
+function personInUse(store: Store, id: string, gone: Set<string>, debtIds: string[]): boolean {
+  const now = store.current()
+  return now.transactions.some((t) => !gone.has(t.id) && entryPeople(t).includes(id)) || now.debts.some((d) => !debtIds.includes(d.id) && d.person_id === id)
+}
+
 /** Take a save back: its entries, loan, note or bill payment, and any person or place it created that nothing else uses. */
 export async function undoRecord(store: Store, rec: UndoRecord): Promise<void> {
   const data = store.current()
   const gone = new Set(rec.txIds)
   if (rec.debtId) for (const t of data.transactions) if (t.debt_id === rec.debtId) gone.add(t.id)
-  for (const id of gone) await store.remove('transactions', id)
+  const ious = rec.debtIds ?? []
+  // an IOU's money rows, then the IOUs, then the expense they came from
+  for (const t of data.transactions) if (t.debt_id && ious.includes(t.debt_id)) gone.add(t.id)
+  const rows = new Set(data.transactions.filter((t) => t.debt_id && (ious.includes(t.debt_id) || t.debt_id === rec.debtId)).map((t) => t.id))
+  for (const id of [...gone].filter((x) => rows.has(x))) await store.remove('transactions', id)
+  for (const id of ious) await store.remove('debts', id)
+  for (const id of [...gone].filter((x) => !rows.has(x))) await store.remove('transactions', id)
   if (rec.debtId) await store.remove('debts', rec.debtId)
+  if (rec.letGo) {
+    if (rec.letGo.entryId) await store.remove('transactions', rec.letGo.entryId)
+    await store.update('debts', rec.letGo.debtId, { closed_at: rec.letGo.closedBefore, note: rec.letGo.noteBefore })
+  }
   if (rec.noteId) await store.remove('notes', rec.noteId)
   if (rec.billId && rec.billBefore) await store.update('recurring', rec.billId, rec.billBefore)
   if (rec.reopenDebt) await store.update('debts', rec.reopenDebt, { closed_at: null })
@@ -434,8 +562,7 @@ export async function undoRecord(store: Store, rec: UndoRecord): Promise<void> {
   if (rec.createdPlace && !usedBy('place_id', rec.createdPlace.id)) {
     await store.remove('places', rec.createdPlace.id)
   }
-  const personUsed = (id: string) =>
-    store.current().transactions.some((t) => !gone.has(t.id) && entryPeople(t).includes(id)) || store.current().debts.some((d) => d.id !== rec.debtId && d.person_id === id)
+  const personUsed = (id: string) => personInUse(store, id, gone, [...ious, ...(rec.debtId ? [rec.debtId] : [])])
   for (const p of [rec.createdPerson, ...(rec.createdPeople ?? [])]) {
     if (p && !personUsed(p.id)) await store.remove('people', p.id)
   }

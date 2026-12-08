@@ -253,3 +253,71 @@ describe('saving with pictures', () => {
     expect(s.current().people[0]).toMatchObject({ picture: null, photo_path: null })
   })
 })
+
+describe('split and let go', () => {
+  it('saves an equal split with new people, and undo removes everything', async () => {
+    const s = fakeStore(baseData())
+    const e = checkReady(ready({ amount: 1500, person: 'Mike', with_people: ['MJ'], split: {} }), baseData(), ON)
+    expect(e.status).toBe('ready')
+    const rec = await recordEntry(s, e)
+    const d = s.current()
+    expect(d.transactions.filter((t) => t.kind === 'expense').map((t) => t.amount)).toEqual([500])
+    expect(d.debts.map((x) => [x.kind, x.direction, x.principal])).toEqual([['split', 'owed_to_me', 500], ['split', 'owed_to_me', 500]])
+    expect(d.transactions.filter((t) => t.kind === 'debt_out')).toHaveLength(2)
+    expect(rec.debtIds).toHaveLength(2)
+    await undoRecord(s, rec)
+    expect(s.current().transactions).toHaveLength(0)
+    expect(s.current().debts).toHaveLength(0)
+    expect(s.current().people).toHaveLength(0)
+  })
+  it('keeps people that existed before', async () => {
+    const d = baseData()
+    d.people = [{ id: 'p-mike', name: 'Mike', note: null }]
+    const s = fakeStore(d)
+    const rec = await recordEntry(s, ready({ amount: 300, person: 'Mike', split: {} }))
+    await undoRecord(s, rec)
+    expect(s.current().people.map((p) => p.name)).toEqual(['Mike'])
+  })
+  it('saves the someone-else-paid shape', async () => {
+    const s = fakeStore(baseData())
+    const e = checkReady(ready({ amount: 300, person: 'Mike', split: { paid_by: 'Mike' } }), baseData(), ON)
+    expect(e.status).toBe('ready')
+    await recordEntry(s, e)
+    const d = s.current()
+    expect(d.transactions).toHaveLength(1)
+    expect(d.transactions[0]).toMatchObject({ amount: 300, affects_balance: false })
+    expect(d.debts[0]).toMatchObject({ direction: 'i_owe', kind: 'split', principal: 300 })
+  })
+  it('asks who when a split has no people, and when the shares do not add up', () => {
+    expect(checkReady(ready({ split: {} }), baseData(), ON)).toMatchObject({ status: 'needs', missing: 'what' })
+    expect(checkReady(ready({ amount: 1000, person: 'Mike', split: { shares: [{ person: 'Mike', amount: 300 }], my_share: 300 } }), baseData(), ON)).toMatchObject({ status: 'needs', missing: 'what' })
+  })
+  it('removes the people it added when the save fails', async () => {
+    const s = fakeStore(baseData())
+    const real = s.insert
+    s.insert = (async (table: string, row: unknown) => {
+      if (table === 'debts' && s.current().debts.length === 1) throw new Error('boom')
+      return real(table as 'debts', row as never)
+    }) as typeof s.insert
+    await expect(recordEntry(s, ready({ amount: 900, person: 'Mike', with_people: ['MJ'], split: {} }))).rejects.toThrow('boom')
+    expect(s.current().people).toHaveLength(0)
+    expect(s.current().transactions).toHaveLength(0)
+    expect(s.current().debts).toHaveLength(0)
+  })
+  it('lets an IOU go, and undo reopens it', async () => {
+    const s = fakeStore(baseData())
+    const made = await recordEntry(s, ready({ amount: 500, person: 'Mike', split: {} }))
+    const debt = s.current().debts[0]
+    const e = checkReady({ ref: 'g', status: 'ready', kind: 'let_go', amount: null, debt_id: debt.id }, s.current(), ON)
+    expect(e).toMatchObject({ status: 'ready', amount: 250, let_go_as: 'expense' })
+    const rec = await recordEntry(s, e)
+    expect(s.current().debts[0].closed_at).toBeTruthy()
+    expect(s.current().debts[0].note).toBe('Let go')
+    expect(s.current().transactions.some((t) => t.affects_balance === false)).toBe(true)
+    await undoRecord(s, rec)
+    expect(s.current().debts[0]).toMatchObject({ closed_at: null, note: null })
+    expect(s.current().transactions.some((t) => t.affects_balance === false)).toBe(false)
+    expect(s.current().debts).toHaveLength(1)
+    void made
+  })
+})

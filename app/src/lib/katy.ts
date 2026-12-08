@@ -17,9 +17,11 @@ import { snapshot } from './katyReads'
  * bill or regular income to be reminded of), loan_paid (money paid back on a loan, either way) and budget (a category's
  * monthly limit).
  */
-export type KatyKind = 'expense' | 'income' | 'giving' | 'transfer' | 'lend' | 'borrow' | 'note' | 'bill_paid' | 'bill_skip' | 'goal_new' | 'goal_add' | 'bill_new' | 'loan_paid' | 'budget'
+export type KatyKind = 'expense' | 'income' | 'giving' | 'transfer' | 'lend' | 'borrow' | 'note' | 'bill_paid' | 'bill_skip' | 'goal_new' | 'goal_add' | 'bill_new' | 'loan_paid' | 'budget' | 'let_go'
 export type Missing = 'amount' | 'what' | 'account' | 'to_account' | 'grouping' | 'duplicate' | 'date'
 export type Choice = { label: string; value: string }
+/** An expense shared with others. No shares: equal. No paid_by: I paid. my_share: what I owe of it (else the rest). */
+export type KatySplit = { paid_by?: string; shares?: { person: string; amount: number }[]; my_share?: number }
 export type KatyEntry = {
   ref: string
   status: 'ready' | 'needs'
@@ -52,8 +54,12 @@ export type KatyEntry = {
   goal_id?: string
   /** goal_new: when they hope to reach it */
   target_on?: string | null
-  /** loan_paid: the loan paid back on */
+  /** loan_paid: the loan paid back on. let_go: the IOU let go. */
   debt_id?: string
+  /** expense: shared with the people named (see KatySplit) */
+  split?: KatySplit
+  /** let_go: how the part still owed to me is counted */
+  let_go_as?: 'expense' | 'giving'
   /** bill_new: how often it comes, and when it's next due */
   frequency?: Frequency
   next_due?: string
@@ -65,7 +71,7 @@ export type KatyTurn = { role: 'user' | 'assistant'; text: string }
 export type KatyReply = { reply: string; entries: KatyEntry[]; photos: PhotoUse[]; usage: Usage | null; offline: boolean; limited?: { resetsOn: string } }
 export type UsualKind = 'expense' | 'income' | 'giving'
 
-const KINDS: readonly string[] = ['expense', 'income', 'giving', 'transfer', 'lend', 'borrow', 'note', 'bill_paid', 'bill_skip', 'goal_new', 'goal_add', 'bill_new', 'loan_paid', 'budget']
+const KINDS: readonly string[] = ['expense', 'income', 'giving', 'transfer', 'lend', 'borrow', 'note', 'bill_paid', 'bill_skip', 'goal_new', 'goal_add', 'bill_new', 'loan_paid', 'budget', 'let_go']
 const MISSING: readonly string[] = ['amount', 'what', 'account', 'to_account', 'grouping', 'duplicate', 'date']
 const cents = (n: number) => Math.round(n * 100) / 100
 
@@ -126,6 +132,23 @@ function keepPicture(i: TxItem): TxItem {
   return typeof picture === 'string' && parsePicture(picture) ? { ...rest, picture } : rest
 }
 
+/** A split from KATY, kept only when it is well formed. */
+function cleanSplit(raw: unknown): KatySplit | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const r = raw as Record<string, unknown>
+  const out: KatySplit = {}
+  if (typeof r.paid_by === 'string' && r.paid_by.trim()) out.paid_by = r.paid_by.trim().slice(0, 60)
+  if (Array.isArray(r.shares)) {
+    const shares = (r.shares as Record<string, unknown>[])
+      .filter((x) => x && typeof x.person === 'string' && x.person.trim() && typeof x.amount === 'number' && Number.isFinite(x.amount) && x.amount > 0)
+      .slice(0, 10)
+      .map((x) => ({ person: (x.person as string).trim().slice(0, 60), amount: cents(x.amount as number) }))
+    if (shares.length) out.shares = shares
+  }
+  if (typeof r.my_share === 'number' && Number.isFinite(r.my_share) && r.my_share >= 0) out.my_share = cents(r.my_share)
+  return out
+}
+
 /** The function's answer, with safe defaults for anything missing or odd. */
 export function normalize(raw: unknown): Omit<KatyReply, 'offline'> {
   const r = (raw ?? {}) as Record<string, unknown>
@@ -146,6 +169,8 @@ export function normalize(raw: unknown): Omit<KatyReply, 'offline'> {
       with_people: Array.isArray(e.with_people)
         ? [...new Set((e.with_people as unknown[]).filter((x): x is string => typeof x === 'string' && !!x.trim()).map((x) => x.trim().slice(0, 60)))].slice(0, 10)
         : undefined,
+      split: e.kind === 'expense' ? cleanSplit(e.split) : undefined,
+      let_go_as: e.kind === 'let_go' ? (e.let_go_as === 'giving' ? 'giving' : 'expense') : undefined,
       picture: typeof e.picture === 'string' && parsePicture(e.picture) ? e.picture : undefined,
       choices: Array.isArray(e.choices) ? (e.choices as Choice[]).filter((c) => c && typeof c.label === 'string' && typeof c.value === 'string') : undefined,
     })),
@@ -177,6 +202,7 @@ export function fromLocal(e: Entry, i: number): KatyEntry {
     ...(e.goal_id && { goal_id: e.goal_id }),
     ...(e.target_on && { target_on: e.target_on }),
     ...(e.debt_id && { debt_id: e.debt_id }),
+    ...(e.split && { split: e.split }),
     ...(e.bill_id && { bill_id: e.bill_id }),
     ...(e.frequency && { frequency: e.frequency }),
     ...(e.next_due && { next_due: e.next_due }),
