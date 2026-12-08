@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { useAuth, fullName } from '../lib/auth'
@@ -13,7 +13,10 @@ import { ACCOUNT_ICON, ACCOUNT_KIND_LABEL, AccountMark, Tile, initials } from '.
 import { Glyph } from '../components/Glyph'
 import { useConfirm } from '../components/Confirm'
 import { IconPicker } from '../components/IconPicker'
-import { Sheet } from '../components/Sheet'
+import { Sheet, type SheetHandle } from '../components/Sheet'
+import { EntryList, TicketSheet } from '../components/Ticket'
+import { EntrySheet } from '../components/EntrySheet'
+import { accountEntries } from '../lib/views'
 import { MoneyField } from '../components/Pickers'
 import { useToast } from '../components/Toast'
 import { ConnectClaudeSheet } from '../components/ConnectClaude'
@@ -73,7 +76,8 @@ export function SettingsPage() {
   const nav = useNavigate()
   const { hash } = useLocation()
   const toast = useToast()
-  const [account, setAccount] = useState<Account | 'new' | null>(null)
+  const [account, setAccount] = useState<{ account: Account; mode: 'view' | 'edit' } | 'new' | null>(null)
+  const [entry, setEntry] = useState<string | null>(null)
   const [catKind, setCatKind] = useState<CategoryKind | null>(null)
   const [claude, setClaude] = useState(false)
   const [news, setNews] = useState(false)
@@ -176,7 +180,7 @@ export function SettingsPage() {
     const card = a.kind === 'card' ? cardStatus(a, b) : null
     return (
       <li key={a.id}>
-        <button className="item" onClick={() => setAccount(a)} style={a.archived ? { opacity: 0.55 } : undefined}>
+        <button className="item" onClick={() => setAccount({ account: a, mode: 'view' })} style={a.archived ? { opacity: 0.55 } : undefined}>
           <AccountMark name={a.name} kind={a.kind} tile />
           <div className="grow" style={{ minWidth: 0 }}>
             <p className="item-title ellipsis">{a.name}</p>
@@ -379,7 +383,15 @@ export function SettingsPage() {
 
       <p className="tiny faint" style={{ textAlign: 'center' }}>Manna {APP_VERSION} · for faithful stewards of daily provision</p>
 
-      {account && <AccountSheet account={account === 'new' ? null : account} onClose={() => setAccount(null)} />}
+      {account === 'new' && <AccountSheet account={null} onClose={() => setAccount(null)} />}
+      {account && account !== 'new' && account.mode === 'edit' && (() => {
+        const live = data.accounts.find((a) => a.id === account.account.id)
+        return live ? <AccountSheet account={live} onClose={() => setAccount({ account: live, mode: 'view' })} /> : <GoneClose onClose={() => setAccount(null)} />
+      })()}
+      {account && account !== 'new' && account.mode === 'view' && (
+        <AccountView id={account.account.id} onEdit={() => setAccount({ account: account.account, mode: 'edit' })} onEntry={setEntry} onClose={() => setAccount(null)} />
+      )}
+      {entry && <EntrySheet id={entry} onClose={() => setEntry(null)} />}
       {catKind && <CategoriesSheet kind={catKind} onClose={() => setCatKind(null)} />}
       {claude && <ConnectClaudeSheet onClose={() => setClaude(false)} />}
       {news && <WhatsNewSheet releases={RELEASES} onClose={() => setNews(false)} />}
@@ -397,10 +409,120 @@ export function SettingsPage() {
   )
 }
 
+function GoneClose({ onClose }: { onClose: () => void }) {
+  useEffect(() => onClose(), [onClose])
+  return null
+}
+
+/** One account or card, read-only, as a ticket. Edit opens the form; Hide and Delete live here. */
+function AccountView({ id, onEdit, onEntry, onClose }: { id: string; onEdit: () => void; onEntry: (id: string) => void; onClose: () => void }) {
+  const store = useStore()
+  const { data } = store
+  const toast = useToast()
+  const ask = useConfirm()
+  const sheet = useRef<SheetHandle>(null)
+  const [working, setWorking] = useState(false)
+  const account = data.accounts.find((a) => a.id === id)
+  const gone = !account
+  useEffect(() => {
+    if (gone) onClose()
+  }, [gone, onClose])
+  if (!account) return null
+  const b = balances(data.accounts, data.transactions).get(account.id) ?? 0
+  const isCard = account.kind === 'card'
+  const card = isCard ? cardStatus(account, b) : null
+  const count = data.transactions.filter((t) => t.account_id === account.id || t.to_account_id === account.id).length
+  // an account with entries can only be hidden, never deleted: its history stays
+  const used = count > 0
+
+  async function toggleHidden() {
+    if (!account) return
+    setWorking(true)
+    try {
+      await store.update('accounts', account.id, { archived: !account.archived })
+      toast(account.archived ? `${account.name} is showing again` : `${account.name} is hidden`, 'nod')
+    } catch (e) {
+      toast((e as Error).message, 'worry')
+    } finally {
+      setWorking(false)
+    }
+  }
+  async function del() {
+    if (!account || !(await ask({ title: `Delete ${account.name}?`, body: 'It has no entries, so nothing else changes.' }))) return
+    setWorking(true)
+    try {
+      await store.remove('accounts', account.id)
+      toast('Account deleted', 'nod')
+      sheet.current?.close()
+      onClose()
+    } catch (e) {
+      toast((e as Error).message, 'worry')
+      setWorking(false)
+    }
+  }
+
+  const actions = (
+    <div className="entry-actions">
+      {!used && (
+        <button type="button" className="btn danger" onClick={() => void del()} disabled={working} aria-label="Delete">
+          <Glyph name="trash" size={18} />
+        </button>
+      )}
+      <button type="button" className="btn soft" onClick={() => void toggleHidden()} disabled={working}>
+        <Glyph name={account.archived ? 'eye' : 'eye-off'} size={18} /> {account.archived ? 'Show' : 'Hide'}
+      </button>
+      <button type="button" className="btn grow-btn" onClick={onEdit} disabled={working}>
+        <Glyph name="pen" size={18} /> Edit
+      </button>
+    </div>
+  )
+
+  return (
+    <TicketSheet
+      sheetRef={sheet}
+      label={`${account.name} details`}
+      ticketClass="ticket-expense"
+      mark={<AccountMark name={account.name} kind={account.kind} tile />}
+      pills={
+        <>
+          <span className="pill">{ACCOUNT_KIND_LABEL[account.kind]}</span>
+          {account.archived && <span className="pill">Hidden</span>}
+        </>
+      }
+      title={account.name}
+      amount={card && b < 0 ? `${peso(card.owed)} owed` : peso(b)}
+      sub={used ? 'Has entries, so it can be hidden but not deleted' : undefined}
+      actions={actions}
+      onClose={onClose}
+      after={<EntryList title="Recent" txs={accountEntries(account.id, data.transactions)} onOpen={onEntry} empty="No entries yet" />}
+    >
+      {card?.limit != null && (
+        <>
+          <div>
+            <dt>Limit</dt>
+            <dd>{peso(card.limit)}</dd>
+          </div>
+          <div>
+            <dt>Left to spend</dt>
+            <dd>{peso(card.left ?? 0)}</dd>
+          </div>
+        </>
+      )}
+      <div>
+        <dt>{isCard ? 'Owed at the start' : 'Opening balance'}</dt>
+        <dd>{peso(isCard ? -account.opening_balance : account.opening_balance)}</dd>
+      </div>
+      <div>
+        <dt>Entries</dt>
+        <dd>{count.toLocaleString()}</dd>
+      </div>
+    </TicketSheet>
+  )
+}
+
 function AccountSheet({ account, onClose }: { account: Account | null; onClose: () => void }) {
   const store = useStore()
   const toast = useToast()
-  const ask = useConfirm()
   const [name, setName] = useState(account?.name ?? '')
   const [kind, setKind] = useState<AccountKind>(account?.kind ?? 'ewallet')
   // a card's starting balance is entered as what was owed (a positive number); it's kept as a negative balance
@@ -412,9 +534,7 @@ function AccountSheet({ account, onClose }: { account: Account | null; onClose: 
     if ((k === 'card') !== card && opening.trim() && Number(opening.replace(/[,\s₱]/g, ''))) setOpening(String(-Number(opening.replace(/[,\s₱]/g, ''))))
     setKind(k)
   }
-  const [archived, setArchived] = useState(account?.archived ?? false)
   const [error, setError] = useState<string | null>(null)
-  const used = account ? store.data.transactions.some((t) => t.account_id === account.id || t.to_account_id === account.id) : false
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -429,7 +549,6 @@ function AccountSheet({ account, onClose }: { account: Account | null; onClose: 
       name: name.trim(),
       kind,
       opening_balance: Math.round((card ? -ob : ob) * 100) / 100,
-      archived,
       // only sent when used, so other accounts save the same way as before
       ...((lim != null || account?.credit_limit != null) && { credit_limit: lim == null ? null : Math.round(lim * 100) / 100 }),
     }
@@ -442,16 +561,6 @@ function AccountSheet({ account, onClose }: { account: Account | null; onClose: 
       setError((err as Error).message)
     }
   }
-  async function remove() {
-    if (!account || !(await ask({ title: `Delete ${account.name}?`, body: 'It has no entries, so nothing else changes.' }))) return
-    try {
-      await store.remove('accounts', account.id)
-      onClose()
-    } catch (err) {
-      setError((err as Error).message)
-    }
-  }
-
   return (
     <Sheet title={account ? account.name : 'Add an account'} onClose={onClose}>
       <form onSubmit={save}>
@@ -475,17 +584,8 @@ function AccountSheet({ account, onClose }: { account: Account | null; onClose: 
         ) : (
           <MoneyField id="a-open" label="Balance when you started tracking" value={opening} onChange={setOpening} />
         )}
-        {account && (
-          <label className="switch">
-            <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
-            <span>Hide this account (keeps its history)</span>
-          </label>
-        )}
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn block">Save</button>
-        {account && !used && (
-          <button type="button" className="btn danger block" onClick={remove}>Delete account</button>
-        )}
       </form>
     </Sheet>
   )
