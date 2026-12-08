@@ -111,9 +111,9 @@ Shares must add up to the total. Each share is > 0 except mine, which can be 0.
 
 ### Changing and deleting
 - Changing a split's total or shares rewrites the expense, the IOUs' principals and their money rows together, as
-  long as no IOU has repayments yet. Once one has, its share is locked; the others can still change.
-- Deleting a split entry deletes its IOUs and their money rows, with one Undo. If any IOU has repayments, deleting is
-  refused: "Mike already paid back ₱250. Delete that payment first."
+  long as no IOU has repayments yet. (Revised: the people can't change; delete and add again for that.)
+- Deleting a split entry deletes its IOUs and their money rows (tap twice, as for any entry). If any IOU has
+  repayments, deleting is refused: "Mike already paid back ₱250. Delete that payment first."
 
 ### Settling and stale IOUs
 - **Settle.** "Mike paid me back" (KATY), the Owed page's existing payment flow, or the connector's
@@ -121,11 +121,11 @@ Shares must add up to the total. Each share is > 0 except mine, which can be 0.
 - **Stale.** An IOU open for 7+ days is stale. Today's KATY line names the oldest one ("Mike still owes ₱250 from
   dinner"). It doesn't push a notification.
 - **Make it a loan.** Asks for a due date; sets `kind = 'loan'` and `due_on`. It moves from To settle to Loans.
-- **Let it go.**
-  - Owed to me: the IOU's money row becomes part of my spending: it's turned into an expense (or giving, if I choose
-    "it was a gift") in the entry's category, without `debt_id`. Then the IOU is deleted. Any part already repaid
-    stays as recorded, and only what's left is converted.
-  - I owe: the IOU is closed (`closed_at`) with note "forgiven". My expense stays; no money moves.
+- **Let it go.** (Revised while planning.)
+  - Owed to me: the IOU is closed with note "Let go", and a history-only expense (or giving, if I choose "it was a
+    gift") of what's left is added in the entry's category, dated today. Balances don't move, since the money already
+    left with the IOU's money row. Spending counts it. The IOU and any repayments stay as history.
+  - I owe: the IOU is closed (`closed_at`) with note "Let go". My expense stays; no money moves.
 
 ### App
 - **Add form / entry sheet:** a **Split** row: pick people, who paid (me / one of them), equal shares shown, tap a
