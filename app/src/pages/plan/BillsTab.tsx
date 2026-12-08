@@ -150,7 +150,9 @@ function BillSheet({ bill, onClose }: { bill: Recurring | null; onClose: () => v
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const card = kind === 'transfer'
-  const cats = card ? [] : data.categories.filter((c) => c.kind === kind && !c.archived)
+  const isLoans = (c: { name: string }) => c.name.trim().toLowerCase() === 'loan payments'
+  // something with payments left is usually an installment: Loan payments comes first
+  const cats = card ? [] : data.categories.filter((c) => c.kind === kind && !c.archived).sort((a, b) => (left.trim() ? Number(isLoans(b)) - Number(isLoans(a)) : 0))
   const open = data.accounts.filter((a) => !a.archived)
   // card payments go to a card or pay-later account; show those first
   const targets = [...open.filter((a) => a.kind === 'card'), ...open.filter((a) => a.kind !== 'card')].filter((a) => a.id !== accountId)
