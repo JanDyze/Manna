@@ -29,6 +29,7 @@ export function equalShares(total: number, others: number): number[] {
 /** The reason a split can't be saved, in plain words, or null. */
 export function splitProblem(total: number, s: SplitDraft): string | null {
   if (!(total > 0)) return 'Enter the total first.'
+  if (!Number.isFinite(s.myShare) || s.shares.some((x) => !Number.isFinite(x.amount))) return 'Enter each share as an amount.'
   if (s.myShare < 0) return "Your share can't be less than 0."
   if (s.paidBy === 'me') {
     if (s.shares.length === 0) return 'Add the people you split it with.'
@@ -78,12 +79,34 @@ const nameOf = (store: Store, personId: string) => store.current().people.find((
 export async function saveSplit(
   store: Store,
   base: Partial<Tx> & { amount: number; account_id: string; occurred_on: string },
-  s: SplitDraft,
+  draft: SplitDraft,
   resolvePerson: (ref: string) => Promise<{ id: string; created: boolean }>,
 ): Promise<{ txIds: string[]; debtIds: string[]; createdPeople: string[] }> {
+  const s: SplitDraft = { ...draft, myShare: round2(draft.myShare), shares: draft.shares.map((x) => ({ ...x, amount: round2(x.amount) })) }
   const problem = splitProblem(base.amount, s)
   if (problem) throw new Error(problem)
   const out = { txIds: [] as string[], debtIds: [] as string[], createdPeople: [] as string[] }
+  const expense: { id: string | null } = { id: null }
+  try {
+    return await saveParts(store, base, s, resolvePerson, out, expense)
+  } catch (e) {
+    // Remove what this call made, newest first: money rows, then IOUs, then the expense. People can't be removed here.
+    for (const id of [...out.txIds].reverse()) if (id !== expense.id) await store.remove('transactions', id).catch(() => {})
+    for (const id of [...out.debtIds].reverse()) await store.remove('debts', id).catch(() => {})
+    if (expense.id) await store.remove('transactions', expense.id).catch(() => {})
+    if (e instanceof Error) (e as Error & { made?: typeof out }).made = out
+    throw e
+  }
+}
+
+async function saveParts(
+  store: Store,
+  base: Partial<Tx> & { amount: number; account_id: string; occurred_on: string },
+  s: SplitDraft,
+  resolvePerson: (ref: string) => Promise<{ id: string; created: boolean }>,
+  out: { txIds: string[]; debtIds: string[]; createdPeople: string[] },
+  expense: { id: string | null },
+): Promise<{ txIds: string[]; debtIds: string[]; createdPeople: string[] }> {
   const resolve = async (ref: string) => {
     const r = await resolvePerson(ref)
     if (r.created) out.createdPeople.push(r.id)
@@ -104,9 +127,10 @@ export async function saveSplit(
         kind: base.kind ?? 'expense',
         amount: s.myShare,
         person_id: ids[0],
-        ...(ids.length > 1 && { with_people: ids.slice(1) }),
+        with_people: ids.length > 1 ? ids.slice(1) : null,
       } as Partial<Tx>)
       entryId = tx.id
+      expense.id = tx.id
       out.txIds.push(tx.id)
     }
     for (let i = 0; i < s.shares.length; i++) {
@@ -145,6 +169,7 @@ export async function saveSplit(
     with_people: null,
     affects_balance: false,
   } as Partial<Tx>)
+  expense.id = tx.id
   out.txIds.push(tx.id)
   const debt = await store.insert('debts', {
     person_id: payer,
@@ -162,6 +187,11 @@ export async function saveSplit(
   return out
 }
 
+function refuseIfClosed(store: Store, ious: Debt[]) {
+  const d = ious.find((x) => x.closed_at)
+  if (d) throw new Error(`${nameOf(store, d.person_id)}'s share is already settled or let go, so this split can't change.`)
+}
+
 function refuseIfRepaid(store: Store, ious: Debt[], ending: string) {
   const txs = store.current().transactions
   for (const d of ious) {
@@ -171,9 +201,12 @@ function refuseIfRepaid(store: Store, ious: Debt[], ending: string) {
 }
 
 /** Changes a split's total and shares (same people). Refused once any IOU has a repayment. */
-export async function updateSplit(store: Store, entry: Tx, total: number, shares: { debtId: string; amount: number }[], myShare: number): Promise<void> {
+export async function updateSplit(store: Store, entry: Tx, total: number, rawShares: { debtId: string; amount: number }[], rawMyShare: number): Promise<void> {
   const ious = iousOf(entry.id, store.current().debts)
   refuseIfRepaid(store, ious, "Shares can't change after a payment.")
+  refuseIfClosed(store, ious)
+  const myShare = round2(rawMyShare)
+  const shares = rawShares.map((x) => ({ ...x, amount: round2(x.amount) }))
   if (!(myShare > 0)) throw new Error('Delete and add it again to change whose share is zero.')
   const iOwe = ious.some((d) => d.direction === 'i_owe')
   const draft: SplitDraft = iOwe
@@ -200,6 +233,7 @@ export async function updateSplit(store: Store, entry: Tx, total: number, shares
 export async function deleteSplit(store: Store, entry: Tx): Promise<void> {
   const ious = iousOf(entry.id, store.current().debts)
   refuseIfRepaid(store, ious, 'Delete that payment first.')
+  refuseIfClosed(store, ious)
   for (const d of ious) {
     for (const t of store.current().transactions.filter((t) => t.debt_id === d.id)) await store.remove('transactions', t.id)
     await store.remove('debts', d.id)
@@ -213,8 +247,10 @@ export async function makeLoan(store: Store, debt: Debt, dueOn: string | null): 
 }
 
 /** Lets an IOU go. Money owed to me becomes a history-only expense (or giving) of what's left; money I owe is just closed. */
-export async function letGo(store: Store, debt: Debt, as: 'expense' | 'giving'): Promise<{ entryId: string | null }> {
+export async function letGo(store: Store, original: Debt, as: 'expense' | 'giving'): Promise<{ entryId: string | null }> {
   const data = store.current()
+  const debt = data.debts.find((d) => d.id === original.id)
+  if (!debt || debt.closed_at) throw new Error('This one is already settled or let go.')
   const left = debtLeft(debt, data.transactions)
   let entryId: string | null = null
   if (debt.direction === 'owed_to_me' && left > 0.005) {
@@ -225,7 +261,7 @@ export async function letGo(store: Store, debt: Debt, as: 'expense' | 'giving'):
       amount: left,
       occurred_on: today(),
       account_id: acct,
-      category_id: origin?.category_id ?? null,
+      category_id: as === 'giving' ? null : (origin?.category_id ?? null),
       person_id: debt.person_id,
       affects_balance: false,
       note: `${debt.title} · ${nameOf(store, debt.person_id)}'s share`,

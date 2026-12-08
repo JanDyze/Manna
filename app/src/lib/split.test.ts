@@ -50,6 +50,10 @@ describe('splitProblem', () => {
   it('refuses a 0 share for another person', () => {
     expect(splitProblem(1000, { paidBy: 'me', shares: sh(0, 500), myShare: 500 })).not.toBeNull()
   })
+  it('refuses a share that is not a number', () => {
+    expect(splitProblem(1000, { paidBy: 'me', shares: [{ person: 'p', amount: NaN }], myShare: 500 })).toBe('Enter each share as an amount.')
+    expect(splitProblem(1000, { paidBy: 'me', shares: [{ person: 'p', amount: 500 }], myShare: NaN })).toBe('Enter each share as an amount.')
+  })
   it('allows my share 0 only when I paid', () => {
     expect(splitProblem(1000, { paidBy: 'me', shares: sh(500, 500), myShare: 0 })).toBeNull()
     expect(splitProblem(300, { paidBy: 'Mike', shares: [], myShare: 0 })).not.toBeNull()
@@ -103,6 +107,37 @@ describe('saveSplit', () => {
   })
 })
 
+describe('saveSplit failures and rounding', () => {
+  it('cleans up after a failed save and reports what was made', async () => {
+    const { store } = setup()
+    let n = 0
+    const failing = {
+      ...store,
+      insert: async (table: string, row: unknown) => {
+        if (table === 'debts' && ++n === 2) throw new Error('boom')
+        return (store.insert as (t: string, r: unknown) => Promise<unknown>)(table, row)
+      },
+    } as unknown as typeof store
+    const resolve = async (ref: string) => ({ id: ref, created: ref === MJ })
+    const err = await saveSplit(failing, base, { paidBy: 'me', shares: [{ person: MIKE, amount: 500 }, { person: MJ, amount: 500 }], myShare: 500 }, resolve).catch((e) => e)
+    expect(err.message).toBe('boom')
+    expect(err.made.createdPeople).toEqual([MJ])
+    expect(store.current().transactions).toHaveLength(0)
+    expect(store.current().debts).toHaveLength(0)
+  })
+  it('rounds shares to centavos and refuses when they no longer add up', async () => {
+    const { store, resolve } = setup()
+    const shares = [MIKE, MJ, 'p-x'].map((person) => ({ person, amount: 333.333 }))
+    await expect(saveSplit(store, { ...base, amount: 1000 }, { paidBy: 'me', shares, myShare: 0 }, resolve)).rejects.toThrow('0.01 short')
+    expect(store.current().debts).toHaveLength(0)
+  })
+  it('leaves with_people empty with one other person', async () => {
+    const { store, resolve } = setup()
+    await saveSplit(store, { ...base, amount: 1000 }, { paidBy: 'me', shares: [{ person: MIKE, amount: 500 }], myShare: 500 }, resolve)
+    expect(store.current().transactions.find((t) => t.kind === 'expense')!.with_people ?? null).toBeNull()
+  })
+})
+
 describe('helpers', () => {
   it('isIouOpening is true only for the IOU money row', async () => {
     const { store } = await dinner()
@@ -147,6 +182,25 @@ describe('updateSplit', () => {
     expect(d.transactions.find((t) => t.id === entry.id)!.amount).toBe(500)
     expect(d.debts.map((x) => x.principal)).toEqual([700, 600])
     expect(d.transactions.filter((t) => t.kind === 'debt_out').map((t) => t.amount)).toEqual([700, 600])
+    expect(bal(store)).toBe(1000 - 1800)
+    expect(spent(store)).toBe(500)
+  })
+  it('changes what I owe when someone else paid', async () => {
+    const { store, resolve } = setup()
+    await saveSplit(store, { ...base, amount: 300 }, { paidBy: MIKE, shares: [], myShare: 300 }, resolve)
+    const entry = store.current().transactions.find((t) => t.kind === 'expense')!
+    await updateSplit(store, entry, 400, [], 400)
+    expect(store.current().debts[0].principal).toBe(400)
+    expect(store.current().transactions.find((t) => t.id === entry.id)!.amount).toBe(400)
+    expect(bal(store)).toBe(1000)
+    expect(spent(store)).toBe(400)
+  })
+  it('is refused after a share was let go', async () => {
+    const { store } = await dinner()
+    const d = store.current()
+    await letGo(store, d.debts.find((x) => x.person_id === MIKE)!, 'expense')
+    const entry = d.transactions.find((t) => t.kind === 'expense')!
+    await expect(updateSplit(store, entry, 1500, d.debts.map((x) => ({ debtId: x.id, amount: 500 })), 500)).rejects.toThrow("Mike's share is already settled or let go, so this split can't change.")
   })
   it('is refused after a repayment, naming the person and amount', async () => {
     const { store } = await dinner()
@@ -167,10 +221,18 @@ describe('updateSplit', () => {
 describe('deleteSplit', () => {
   it('removes everything', async () => {
     const { store } = await dinner()
+    const start = 1000
     await deleteSplit(store, store.current().transactions.find((t) => t.kind === 'expense')!)
     const d = store.current()
     expect(d.transactions).toHaveLength(0)
     expect(d.debts).toHaveLength(0)
+    expect(bal(store)).toBe(start)
+  })
+  it('is refused after a share was let go', async () => {
+    const { store } = await dinner()
+    await letGo(store, store.current().debts.find((x) => x.person_id === MJ)!, 'expense')
+    await expect(deleteSplit(store, store.current().transactions.find((t) => t.kind === 'expense')!)).rejects.toThrow("MJ's share is already settled or let go, so this split can't change.")
+    expect(store.current().debts).toHaveLength(2)
   })
   it('is refused after a repayment', async () => {
     const { store } = await dinner()
@@ -196,6 +258,19 @@ describe('letGo', () => {
     expect(bal(store)).toBe(before.bal)
     // the entry is dated today, so count it in its own month
     expect(monthTotals(d.transactions, today().slice(0, 7)).spent - (today().slice(0, 7) === month ? before.spent : 0)).toBe(400)
+  })
+  it('runs once: a second let go throws and adds nothing', async () => {
+    const { store } = await dinner()
+    const mike = store.current().debts.find((x) => x.person_id === MIKE)!
+    await letGo(store, mike, 'expense')
+    const n = store.current().transactions.length
+    await expect(letGo(store, mike, 'expense')).rejects.toThrow('This one is already settled or let go.')
+    expect(store.current().transactions).toHaveLength(n)
+  })
+  it('giving has no category', async () => {
+    const { store } = await dinner()
+    const { entryId } = await letGo(store, store.current().debts[0], 'giving')
+    expect(store.current().transactions.find((t) => t.id === entryId)!.category_id).toBeNull()
   })
   it('money I owe: closes it and adds nothing', async () => {
     const { store, resolve } = setup()
