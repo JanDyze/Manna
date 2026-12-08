@@ -1,15 +1,17 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useStore } from '../../lib/store'
 import type { BillKind, Frequency, Recurring } from '../../lib/types'
 import { frequencyLabel, parseAmount, paymentsLeftLabel, peso, upcoming } from '../../lib/money'
 import { addDays, daysBetween, dueLabel, endOfMonth, nextDayOfMonth, shortDate, today } from '../../lib/dates'
 import { DateField } from '../../components/DateField'
 import { paidMessage, payBill, skipBill } from '../../lib/actions'
-import { Tile } from '../../components/Bits'
+import { AccountMark, Tile } from '../../components/Bits'
 import { Glyph } from '../../components/Glyph'
 import { Mascot } from '../../components/Mascot'
-import { useConfirm } from '../../components/Confirm'
-import { Sheet } from '../../components/Sheet'
+import { Sheet, type SheetHandle } from '../../components/Sheet'
+import { DeleteButton, EntryList, TicketSheet } from '../../components/Ticket'
+import { EntrySheet } from '../../components/EntrySheet'
+import { billPayments } from '../../lib/views'
 import { MoneyField } from '../../components/Pickers'
 import { useToast } from '../../components/Toast'
 
@@ -17,7 +19,8 @@ export function BillsTab() {
   const store = useStore()
   const { data } = store
   const toast = useToast()
-  const [editing, setEditing] = useState<Recurring | 'new' | null>(null)
+  const [open, setOpen] = useState<{ bill: Recurring; mode: 'view' | 'edit' } | 'new' | null>(null)
+  const [entry, setEntry] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const t = today()
 
@@ -81,7 +84,7 @@ export function BillsTab() {
           const left = paymentsLeftLabel(r)
           return (
             <li key={r.id} className="card" style={{ padding: 14 }}>
-              <button className="row" style={{ width: '100%', background: 'none', border: 0, padding: 0, textAlign: 'left' }} onClick={() => setEditing(r)} aria-label={`Edit ${r.title}`}>
+              <button className="row" style={{ width: '100%', background: 'none', border: 0, padding: 0, textAlign: 'left' }} onClick={() => setOpen({ bill: r, mode: 'view' })} aria-label={`${r.title} details`}>
                 <Tile icon={card ? 'card' : cat(r.category_id)?.icon ?? 'calendar'} tone={r.kind === 'income' ? 'good' : r.kind === 'giving' ? 'gold' : undefined} />
                 <div className="grow">
                   <p className="item-title ellipsis">{r.title}</p>
@@ -108,31 +111,174 @@ export function BillsTab() {
         })}
       </ul>
 
-      {paused.length > 0 && <p className="small muted" style={{ padding: '0 4px' }}>Paused: {paused.map((p) => p.title).join(', ')}</p>}
+      {paused.length > 0 && (
+        <p className="small muted" style={{ padding: '0 4px' }}>
+          Paused:{' '}
+          {paused.map((p, i) => (
+            <span key={p.id}>
+              {i > 0 && ', '}
+              <button type="button" className="link" style={{ background: 'none', border: 0, padding: 0, font: 'inherit' }} onClick={() => setOpen({ bill: p, mode: 'view' })}>{p.title}</button>
+            </span>
+          ))}
+        </p>
+      )}
       {finished.length > 0 && (
         <p className="small muted" style={{ padding: '0 4px' }}>
           Fully paid:{' '}
           {finished.map((p, i) => (
             <span key={p.id}>
               {i > 0 && ', '}
-              <button type="button" className="link" style={{ background: 'none', border: 0, padding: 0, font: 'inherit' }} onClick={() => setEditing(p)}>{p.title}</button>
+              <button type="button" className="link" style={{ background: 'none', border: 0, padding: 0, font: 'inherit' }} onClick={() => setOpen({ bill: p, mode: 'view' })}>{p.title}</button>
             </span>
           ))}
         </p>
       )}
 
-      <button className="btn soft block" onClick={() => setEditing('new')}>
+      <button className="btn soft block" onClick={() => setOpen('new')}>
         <Glyph name="plus" size={18} />
         Add a bill
       </button>
 
-      {editing && <BillSheet bill={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {open === 'new' && <BillSheet bill={null} onClose={() => setOpen(null)} />}
+      {open && open !== 'new' && open.mode === 'edit' && (
+        <BillSheet bill={data.recurring.find((r) => r.id === open.bill.id) ?? open.bill} onClose={() => setOpen({ bill: open.bill, mode: 'view' })} />
+      )}
+      {open && open !== 'new' && open.mode === 'view' && (
+        <BillView id={open.bill.id} busy={busy === open.bill.id} pay={pay} onEdit={() => setOpen({ bill: open.bill, mode: 'edit' })} onEntry={setEntry} onClose={() => setOpen(null)} />
+      )}
+      {entry && <EntrySheet id={entry} onClose={() => setEntry(null)} />}
     </>
   )
 }
 
+const KIND_PILL: Record<string, string> = { expense: 'Bill', income: 'Income', giving: 'Giving', transfer: 'Card payment' }
+
+/** One bill, read-only, as a ticket. Pay stays the main action while it is active; Edit opens the form. */
+function BillView({ id, busy, pay, onEdit, onEntry, onClose }: { id: string; busy: boolean; pay: (r: Recurring) => Promise<void>; onEdit: () => void; onEntry: (id: string) => void; onClose: () => void }) {
+  const store = useStore()
+  const { data } = store
+  const toast = useToast()
+  const sheet = useRef<SheetHandle>(null)
+  const [working, setWorking] = useState(false)
+  const bill = data.recurring.find((r) => r.id === id)
+  if (!bill) return null
+  const close = () => sheet.current?.close()
+  const card = bill.kind === 'transfer'
+  const cat = data.categories.find((c) => c.id === bill.category_id)
+  const acc = data.accounts.find((a) => a.id === bill.account_id)
+  const to = data.accounts.find((a) => a.id === bill.to_account_id)
+  const left = paymentsLeftLabel(bill)
+  const done = bill.payments_left === 0
+
+  async function skip() {
+    if (!bill) return
+    setWorking(true)
+    try {
+      await skipBill(store, bill)
+      toast('Skipped this one', 'nod')
+    } catch (e) {
+      toast((e as Error).message, 'worry')
+    } finally {
+      setWorking(false)
+    }
+  }
+  async function del() {
+    if (!bill) return
+    setWorking(true)
+    try {
+      await store.remove('recurring', bill.id)
+      toast('Bill deleted · past payments stay in Activity', 'nod')
+      close()
+    } catch (e) {
+      toast((e as Error).message, 'worry')
+      setWorking(false)
+    }
+  }
+
+  const off = busy || working
+  const actions = (
+    <div className="entry-actions">
+      <DeleteButton onDelete={del} busy={off} />
+      {bill.active && (
+        <button type="button" className="btn soft" onClick={skip} disabled={off}>
+          Skip this one
+        </button>
+      )}
+      <button type="button" className={`btn ${bill.active ? 'soft' : 'grow-btn'}`} onClick={onEdit} disabled={off}>
+        <Glyph name="pen" size={18} /> Edit
+      </button>
+      {bill.active && (
+        <button type="button" className="btn grow-btn" onClick={() => void pay(bill)} disabled={off}>
+          <Glyph name="check" size={18} />
+          {bill.kind === 'income' ? 'Received' : bill.payments_left === 1 ? 'Pay the last one' : 'Mark paid'}
+        </button>
+      )}
+    </div>
+  )
+
+  return (
+    <TicketSheet
+      sheetRef={sheet}
+      label={`${bill.title} details`}
+      ticketClass={`ticket-${bill.kind}`}
+      mark={
+        <span className={`tile ticket-tile${bill.kind === 'income' ? ' good' : bill.kind === 'giving' ? ' gold' : ''}`}>
+          <Glyph name={card ? 'card' : cat?.icon ?? 'calendar'} size={26} />
+        </span>
+      }
+      pills={
+        <>
+          <span className={`pill ${bill.kind === 'income' ? 'good' : bill.kind === 'giving' ? 'gold' : ''}`}>{KIND_PILL[bill.kind] ?? 'Bill'}</span>
+          {!bill.active && !done && <span className="pill">Paused</span>}
+          {done && <span className="pill">Fully paid</span>}
+        </>
+      }
+      title={bill.title}
+      amount={peso(bill.amount)}
+      sub={bill.active ? `${shortDate(bill.next_due)} · ${dueLabel(bill.next_due)}` : undefined}
+      actions={actions}
+      onClose={onClose}
+      after={<EntryList title="Payments" txs={billPayments(bill.id, data.transactions).slice(0, 12)} onOpen={onEntry} empty="No payments recorded yet" />}
+    >
+      <div>
+        <dt>How often</dt>
+        <dd>{frequencyLabel(bill)}</dd>
+      </div>
+      {acc && (
+        <div>
+          <dt>{bill.kind === 'income' ? 'Into' : 'Paid from'}</dt>
+          <dd>
+            <AccountMark name={acc.name} kind={acc.kind} size={18} /> {acc.name}
+          </dd>
+        </div>
+      )}
+      {card && to && (
+        <div>
+          <dt>To</dt>
+          <dd>
+            <AccountMark name={to.name} kind={to.kind} size={18} /> {to.name}
+          </dd>
+        </div>
+      )}
+      {cat && (
+        <div>
+          <dt>Category</dt>
+          <dd>
+            <Glyph name={cat.icon} size={16} /> {cat.name}
+          </dd>
+        </div>
+      )}
+      {left && (
+        <div>
+          <dt>Payments left</dt>
+          <dd>{left}</dd>
+        </div>
+      )}
+    </TicketSheet>
+  )
+}
+
 function BillSheet({ bill, onClose }: { bill: Recurring | null; onClose: () => void }) {
-  const ask = useConfirm()
   const store = useStore()
   const { data } = store
   const toast = useToast()
@@ -194,19 +340,6 @@ function BillSheet({ bill, onClose }: { bill: Recurring | null; onClose: () => v
       setBusy(false)
     }
   }
-  async function skip() {
-    if (!bill) return
-    await skipBill(store, bill)
-    toast(`Skipped this one`, 'nod')
-    onClose()
-  }
-  async function remove() {
-    if (!bill || !(await ask({ title: `Delete ${bill.title}?`, body: 'Past payments stay in Activity.' }))) return
-    await store.remove('recurring', bill.id)
-    toast('Bill deleted', 'nod')
-    onClose()
-  }
-
   return (
     <Sheet title={bill ? bill.title : 'Add a bill'} onClose={onClose}>
       <form onSubmit={save}>
@@ -288,12 +421,6 @@ function BillSheet({ bill, onClose }: { bill: Recurring | null; onClose: () => v
         )}
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn block" disabled={busy}>Save</button>
-        {bill && (
-          <div className="grid-2">
-            <button type="button" className="btn soft" onClick={skip} disabled={busy}>Skip this one</button>
-            <button type="button" className="btn danger" onClick={remove} disabled={busy}>Delete</button>
-          </div>
-        )}
       </form>
     </Sheet>
   )

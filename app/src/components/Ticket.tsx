@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { Tx } from '../lib/types'
 import { useLookups } from '../lib/store'
-import { entrySub, entryTitle } from '../lib/entry'
+import { entrySub, entryTitle, type Look } from '../lib/entry'
+import { entryMark } from './EntryMark'
+import { Picture } from './Picture'
 import { Glyph } from './Glyph'
 import { Sheet, type SheetHandle } from './Sheet'
 import { TxAmount, txIcon, txTile } from './Bits'
@@ -96,6 +98,19 @@ export function DeleteButton({ onDelete, busy, label = 'Delete' }: { onDelete: (
   )
 }
 
+/** The same mark an entry has in Activity: the store, person or bank picture, else its own picture or icon. */
+function EntryTile({ t, look }: { t: Tx; look: Look }) {
+  const icon = txIcon(t, t.category_id ? look.category.get(t.category_id) : undefined)
+  const mark = entryMark(t, look)
+  return (
+    <span className={`${txTile(t)} flip-tile`}>
+      <span className={`flip-face${mark ? ' has-mark' : ''}`}>
+        {mark ?? (t.picture ? <Picture value={t.picture} auto={`icon:${icon}`} size={42} /> : <Glyph name={icon} size={20} />)}
+      </span>
+    </span>
+  )
+}
+
 /** A short list of entries, newest first; tapping one calls onOpen(id). Empty → the `empty` text. */
 export function EntryList({ txs, onOpen, empty = 'Nothing here yet.', title }: { txs: Tx[]; onOpen: (id: string) => void; empty?: string; title?: string }) {
   const look = useLookups()
@@ -109,9 +124,7 @@ export function EntryList({ txs, onOpen, empty = 'Nothing here yet.', title }: {
           {txs.map((t) => (
             <li key={t.id}>
               <button type="button" className="item" onClick={() => onOpen(t.id)}>
-                <span className={txTile(t)}>
-                  <Glyph name={txIcon(t, t.category_id ? look.category.get(t.category_id) : undefined)} size={20} />
-                </span>
+                <EntryTile t={t} look={look} />
                 <span className="grow">
                   <span className="item-title ellipsis">{entryTitle(t, look)}</span>
                   <span className="item-sub ellipsis">{entrySub(t, look)}</span>
