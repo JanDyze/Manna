@@ -253,7 +253,7 @@ export function AddPage() {
         return
       }
     }
-    const accountUsed = otherPaid ? accounts[0]?.id : accountId
+    const accountUsed = editing ? accountId : (otherPaid ? accounts[0]?.id : accountId)
     if (!value || !accountUsed) return
     const row: Partial<Tx> = {
       kind,
@@ -275,7 +275,7 @@ export function AddPage() {
       const kept = hasParties && itemsOpen ? cleanItems(items) : []
       if (editing) {
         // who, where and the breakdown: only sent when there's something to say, so older rows stay as they were
-        if (hasParties) {
+        if (hasParties && !splitEdit) {
           const placeId = await resolveParty(store, 'place', place)
           const personId = await resolveParty(store, 'person', person)
           if (placeId || editing.place_id) row.place_id = placeId
@@ -299,7 +299,7 @@ export function AddPage() {
         if (details.trim() || editing.details) row.details = details.trim() || null
         row.receipt_path = receipt ? await keepPhoto(data.settings.user_id, receipt) : keptPath
         if (splitEdit) {
-          await updateSplit(store, editing, value, iOweEdit ? [] : splitIous.map((d) => ({ debtId: d.id, amount: num(shown(d.id)) })), myShareNow)
+          await updateSplit(store, editing, value, iOweEdit ? [] : splitIous.map((d) => ({ debtId: d.id, amount: num(shown(d.id)) })), myShareNow, { occurredOn: date, ...(!iOweEdit && accountId && { accountId }) })
           row.amount = myShareNow
         }
         await store.update('transactions', editing.id, row)
@@ -327,8 +327,8 @@ export function AddPage() {
           { place: hasParties ? place : undefined, person: hasParties ? person : undefined, others: hasParties ? others : undefined, affectsBalance: history && !splitActive ? false : undefined, split: splitActive ? draft : undefined },
         )
         const feeValue = !isLoan && !otherPaid ? parseAmount(fee) : null
-        if (feeValue) await store.insert('transactions', feeRow({ kind, account_id: accountUsed, occurred_on: date, note: note.trim() || null, affects_balance: history ? false : undefined }, feeValue, data.categories, catName))
-        if (repeat && kind !== 'transfer') {
+        if (feeValue) await store.insert('transactions', feeRow({ kind, account_id: accountUsed, occurred_on: date, note: note.trim() || null, affects_balance: history && !splitActive ? false : undefined }, feeValue, data.categories, catName))
+        if (repeat && !splitActive && kind !== 'transfer') {
           await store.insert('recurring', {
             title: note.trim() || data.categories.find((c) => c.id === categoryId)?.name || 'Bill',
             kind: kind as CategoryKind,
@@ -422,6 +422,11 @@ export function AddPage() {
       onChange={setPerson}
       options={personOptions}
     />
+  )
+
+  // in a split edit the people are fixed: shown, not editable
+  const withNames = splitEdit && !iOweEdit && (
+    <p className="small muted">{`With ${splitIous.map((d) => data.people.find((p) => p.id === d.person_id)?.name ?? 'someone').join(', ')} (the people can’t change on a split)`}</p>
   )
 
   const othersFields = (
@@ -576,14 +581,14 @@ export function AddPage() {
             {kind === 'income' ? (
               <>
                 {personField}
-                {othersFields}
+                {splitEdit ? withNames : othersFields}
                 {placeField}
               </>
             ) : (
               <>
                 {placeField}
                 {!splitEdit && personField}
-                {othersFields}
+                {splitEdit ? withNames : othersFields}
                 {splitSection}
               </>
             )}
@@ -611,8 +616,7 @@ export function AddPage() {
             {kind !== 'transfer' && !otherPaid && (
               <section>
                 <p className="label" style={{ marginBottom: 8 }}>{kind === 'income' || kind === 'debt_in' ? 'Into' : 'From'}</p>
-                <AccountChips accounts={accounts} value={accountId} onChange={splitEdit ? () => {} : setAccountId} balances={bal} label="Account" />
-                {splitEdit && <p className="hint">The account can’t change on a split</p>}
+                <AccountChips accounts={accounts} value={accountId} onChange={setAccountId} balances={bal} label="Account" />
               </section>
             )}
 

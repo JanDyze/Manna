@@ -201,7 +201,7 @@ function refuseIfRepaid(store: Store, ious: Debt[], ending: string) {
 }
 
 /** Changes a split's total and shares (same people). Refused once any IOU has a repayment. */
-export async function updateSplit(store: Store, entry: Tx, total: number, rawShares: { debtId: string; amount: number }[], rawMyShare: number): Promise<void> {
+export async function updateSplit(store: Store, entry: Tx, total: number, rawShares: { debtId: string; amount: number }[], rawMyShare: number, moves: { accountId?: string; occurredOn?: string } = {}): Promise<void> {
   const ious = iousOf(entry.id, store.current().debts)
   refuseIfRepaid(store, ious, "Shares can't change after a payment.")
   refuseIfClosed(store, ious)
@@ -214,17 +214,20 @@ export async function updateSplit(store: Store, entry: Tx, total: number, rawSha
     : { paidBy: 'me', shares: ious.map((d) => ({ person: d.person_id, amount: shares.find((x) => x.debtId === d.id)?.amount ?? d.principal })), myShare }
   const problem = splitProblem(total, draft)
   if (problem) throw new Error(problem)
-  await store.update('transactions', entry.id, { amount: myShare })
+  // the expense's own account and day move with it; an "I owe" split has no money rows, so only the day follows there
+  const newDay = moves.occurredOn && moves.occurredOn !== entry.occurred_on ? moves.occurredOn : undefined
+  const newAcct = moves.accountId && moves.accountId !== entry.account_id ? moves.accountId : undefined
+  await store.update('transactions', entry.id, { amount: myShare, ...(newDay && { occurred_on: newDay }), ...(newAcct && { account_id: newAcct }) })
   for (const d of ious) {
     if (iOwe) {
-      await store.update('debts', d.id, { principal: myShare })
+      await store.update('debts', d.id, { principal: myShare, ...(newDay && { started_on: newDay }) })
       continue
     }
     const amount = shares.find((x) => x.debtId === d.id)?.amount ?? d.principal
-    await store.update('debts', d.id, { principal: amount })
+    await store.update('debts', d.id, { principal: amount, ...(newDay && { started_on: newDay }) })
     const now = store.current()
     for (const t of now.transactions.filter((t) => t.debt_id === d.id && isIouOpening(t, now.debts))) {
-      await store.update('transactions', t.id, { amount })
+      await store.update('transactions', t.id, { amount, ...(newDay && { occurred_on: newDay }), ...(newAcct && { account_id: newAcct }) })
     }
   }
 }

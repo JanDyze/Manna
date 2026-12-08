@@ -218,6 +218,42 @@ describe('updateSplit', () => {
   })
 })
 
+describe('updateSplit moving account and date', () => {
+  it('moves the expense and every IOU money row to the new account', async () => {
+    const { store } = await dinner()
+    const entry = store.current().transactions.find((t) => t.kind === 'expense')!
+    const ds = store.current().debts
+    await updateSplit(store, entry, 1500, ds.map((x) => ({ debtId: x.id, amount: 500 })), 500, { accountId: ACC.bdo })
+    const d = store.current()
+    expect(d.transactions.find((t) => t.id === entry.id)!.account_id).toBe(ACC.bdo)
+    const out = d.transactions.filter((t) => t.kind === 'debt_out')
+    expect(out).toHaveLength(2)
+    expect(out.every((t) => t.account_id === ACC.bdo)).toBe(true)
+    expect(bal(store)).toBe(1000)
+    expect(balances(d.accounts, d.transactions).get(ACC.bdo)).toBe(10000 - 1500)
+  })
+  it('moves the IOUs and their money rows to the new date', async () => {
+    const { store } = await dinner()
+    const entry = store.current().transactions.find((t) => t.kind === 'expense')!
+    const ds = store.current().debts
+    await updateSplit(store, entry, 1500, ds.map((x) => ({ debtId: x.id, amount: 500 })), 500, { occurredOn: '2026-12-01' })
+    const d = store.current()
+    expect(d.transactions.find((t) => t.id === entry.id)!.occurred_on).toBe('2026-12-01')
+    expect(d.debts.every((x) => x.started_on === '2026-12-01')).toBe(true)
+    expect(d.transactions.filter((t) => t.kind === 'debt_out').every((t) => t.occurred_on === '2026-12-01')).toBe(true)
+  })
+  it('keeps the account of a split someone else paid, and moves the date', async () => {
+    const { store, resolve } = setup()
+    await saveSplit(store, { ...base, amount: 300 }, { paidBy: MIKE, shares: [], myShare: 300 }, resolve)
+    const entry = store.current().transactions.find((t) => t.kind === 'expense')!
+    await updateSplit(store, entry, 300, [], 300, { occurredOn: '2026-12-02' })
+    const d = store.current()
+    expect(d.transactions.find((t) => t.id === entry.id)!.account_id).toBe(ACC.gcash)
+    expect(d.debts[0].started_on).toBe('2026-12-02')
+    expect(bal(store)).toBe(1000)
+  })
+})
+
 describe('deleteSplit', () => {
   it('removes everything', async () => {
     const { store } = await dinner()
