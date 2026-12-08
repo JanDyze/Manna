@@ -22,6 +22,7 @@ import { PicturePicker } from '../components/PicturePicker'
 import { autoPicture } from '../lib/picture'
 import { byUse, cleanItems, emptyParty, itemsSum, resolveParty, toDrafts, type ItemDraft, type PartyDraft } from '../lib/parties'
 import { recordEntry } from '../lib/record'
+import { equalShares, iousOf, splitProblem, splitTotal, updateSplit, type SplitDraft } from '../lib/split'
 import { askKaty, type KatyKind } from '../lib/katy'
 
 const KINDS: { kind: TxKind; label: string }[] = [
@@ -49,7 +50,11 @@ export function AddPage() {
   const accounts = data.accounts.filter((a) => !a.archived || a.id === editing?.account_id || a.id === editing?.to_account_id).sort((a, b) => a.sort - b.sort)
   const startKind = (editing?.kind ?? (params.get('kind') as TxKind | null) ?? 'expense') as TxKind
   const [kind, setKind] = useState<TxKind>(startKind)
-  const [amount, setAmount] = useState(editing ? String(editing.amount) : (params.get('amount') ?? ''))
+  // a split I'm editing: its IOUs fix the people; the amount field is the whole total
+  const splitIous = editing ? iousOf(editing.id, data.debts) : []
+  const splitEdit = splitIous.length > 0
+  const iOweEdit = splitIous.some((d) => d.direction === 'i_owe')
+  const [amount, setAmount] = useState(editing ? String(splitEdit ? splitTotal(editing, data.debts) : editing.amount) : (params.get('amount') ?? ''))
   const [note, setNote] = useState(editing?.note ?? '')
   // longer context than the note (which stays the entry's title)
   const [details, setDetails] = useState(editing?.details ?? '')
@@ -83,6 +88,11 @@ export function AddPage() {
   // the entry's own picture (optional): rows show it in place of the icon its words point to
   const [picture, setPicture] = useState<string | null>(editing?.picture ?? null)
   const [choosingPic, setChoosingPic] = useState(false)
+  // split it with the people named: who paid, and each share (typed once the person edits one; until then equal)
+  const [splitOn, setSplitOn] = useState(splitEdit)
+  const [payer, setPayer] = useState<string>('me')
+  const [touched, setTouched] = useState(splitEdit)
+  const [typed, setTyped] = useState<Record<string, string>>(() => (splitEdit ? { me: String(editing!.amount), ...Object.fromEntries(splitIous.map((d) => [d.id, String(d.principal)])) } : {}))
 
   const isLoan = kind === 'debt_in' || kind === 'debt_out'
   /** who/where and a breakdown make sense for spending, money in and giving */
@@ -100,6 +110,41 @@ export function AddPage() {
   const cats = data.categories.filter((c) => c.kind === catKind && (!c.archived || c.id === categoryId)).sort((a, b) => a.sort - b.sort)
   const bal = useMemo(() => balances(data.accounts, data.transactions), [data.accounts, data.transactions])
   const value = parseAmount(amount)
+
+  // the people named on a new entry, each once; their lowercase name is the key of their share
+  const names: string[] = []
+  for (const n of [person.name, ...others.map((o) => o.name)]) if (n.trim() && !names.some((x) => x.toLowerCase() === n.trim().toLowerCase())) names.push(n.trim())
+  const splitActive = kind === 'expense' && (splitEdit || (!editing && splitOn && names.length > 0))
+  const payerName = !splitEdit ? names.find((n) => n === payer) : undefined
+  /** someone else paid: nothing leaves my accounts */
+  const otherPaid = splitActive && (splitEdit ? iOweEdit : !!payerName)
+  const shareRows: { key: string; label: string }[] = !splitActive
+    ? []
+    : splitEdit
+      ? iOweEdit
+        ? []
+        : [{ key: 'me', label: 'Yours' }, ...splitIous.map((d) => ({ key: d.id, label: data.people.find((p) => p.id === d.person_id)?.name ?? 'Someone' }))]
+      : otherPaid
+        ? [{ key: 'me', label: 'Yours' }]
+        : [{ key: 'me', label: 'Yours' }, ...names.map((n) => ({ key: n.toLowerCase(), label: n }))]
+  const defaults: Record<string, string> = {}
+  if (!splitEdit && value) {
+    if (otherPaid) defaults.me = String(names.length === 1 ? value : equalShares(value, names.length)[0])
+    else equalShares(value, names.length).forEach((x, i) => (defaults[i === 0 ? 'me' : names[i - 1].toLowerCase()] = String(x)))
+  }
+  const shown = (key: string) => (touched ? (typed[key] ?? '') : (defaults[key] ?? ''))
+  const num = (t: string) => (t.trim() === '' ? NaN : Number(t.replace(/[,\s₱]/g, '')))
+  const myShareNow = splitEdit && iOweEdit ? (value ?? NaN) : num(shown('me'))
+  const draft: SplitDraft = otherPaid
+    ? { paidBy: payerName || 'other', shares: [], myShare: myShareNow }
+    : { paidBy: 'me', shares: splitEdit ? splitIous.map((d) => ({ person: d.person_id, amount: num(shown(d.id)) })) : names.map((n) => ({ person: n, amount: num(shown(n.toLowerCase())) })), myShare: myShareNow }
+  const shareSum = Math.round((draft.shares.reduce((a, x) => a + x.amount, 0) + draft.myShare) * 100) / 100
+  const addsUp = !otherPaid && value && Number.isFinite(shareSum) && Math.abs(shareSum - value) >= 0.005 ? `Adds up to ${peso(shareSum)} of ${peso(value)}` : null
+  const setShare = (key: string, v: string) => {
+    setTyped({ ...Object.fromEntries(shareRows.map((r) => [r.key, shown(r.key)])), [key]: v })
+    setTouched(true)
+    setError(null)
+  }
 
   // steps: loan payments have no category, so they skip "what"
   const steps: Step[] = isLoan ? ['amount', 'where'] : ['amount', 'what', 'where']
@@ -123,7 +168,11 @@ export function AddPage() {
       if (!accountId) return 'Pick an account.'
       return !toAccountId || toAccountId === accountId ? 'Pick a different account to move the money to.' : null
     }
-    if (kind !== 'transfer' && !accountId) return 'Pick an account.'
+    if (kind !== 'transfer' && !accountId && !otherPaid) return 'Pick an account.'
+    if (splitActive && !splitEdit && value) {
+      const problem = splitProblem(value, draft)
+      if (problem) return problem
+    }
     if (fee.trim() && !parseAmount(fee)) return 'The fee should be an amount, or left empty.'
     if (hasParties && itemsOpen && value && itemsSum(cleanItems(items)) > value) return 'The items add up to more than the total.'
     return null
@@ -204,12 +253,13 @@ export function AddPage() {
         return
       }
     }
-    if (!value || !accountId) return
+    const accountUsed = otherPaid ? accounts[0]?.id : accountId
+    if (!value || !accountUsed) return
     const row: Partial<Tx> = {
       kind,
       amount: value,
       occurred_on: date,
-      account_id: accountId,
+      account_id: accountUsed,
       to_account_id: kind === 'transfer' ? toAccountId : null,
       category_id: kind === 'transfer' || isLoan ? null : categoryId,
       note: note.trim() || null,
@@ -248,6 +298,10 @@ export function AddPage() {
         // only sent when there's some, or some to clear, so an older database without the column still saves
         if (details.trim() || editing.details) row.details = details.trim() || null
         row.receipt_path = receipt ? await keepPhoto(data.settings.user_id, receipt) : keptPath
+        if (splitEdit) {
+          await updateSplit(store, editing, value, iOweEdit ? [] : splitIous.map((d) => ({ debtId: d.id, amount: num(shown(d.id)) })), myShareNow)
+          row.amount = myShareNow
+        }
         await store.update('transactions', editing.id, row)
         if (editing.receipt_path && editing.receipt_path !== row.receipt_path) void removePhoto(editing.receipt_path)
       } else {
@@ -258,7 +312,7 @@ export function AddPage() {
             status: 'ready',
             kind: kind as KatyKind,
             amount: value,
-            account_id: accountId,
+            account_id: accountUsed,
             to_account_id: kind === 'transfer' ? (toAccountId ?? undefined) : undefined,
             category_id: kind === 'transfer' ? undefined : (categoryId ?? undefined),
             note: note.trim() || undefined,
@@ -270,10 +324,10 @@ export function AddPage() {
           },
           receipt ? [receipt] : [],
           [],
-          { place: hasParties ? place : undefined, person: hasParties ? person : undefined, others: hasParties ? others : undefined, affectsBalance: history ? false : undefined },
+          { place: hasParties ? place : undefined, person: hasParties ? person : undefined, others: hasParties ? others : undefined, affectsBalance: history && !splitActive ? false : undefined, split: splitActive ? draft : undefined },
         )
-        const feeValue = !isLoan ? parseAmount(fee) : null
-        if (feeValue) await store.insert('transactions', feeRow({ kind, account_id: accountId, occurred_on: date, note: note.trim() || null, affects_balance: history ? false : undefined }, feeValue, data.categories, catName))
+        const feeValue = !isLoan && !otherPaid ? parseAmount(fee) : null
+        if (feeValue) await store.insert('transactions', feeRow({ kind, account_id: accountUsed, occurred_on: date, note: note.trim() || null, affects_balance: history ? false : undefined }, feeValue, data.categories, catName))
         if (repeat && kind !== 'transfer') {
           await store.insert('recurring', {
             title: note.trim() || data.categories.find((c) => c.id === categoryId)?.name || 'Bill',
@@ -291,7 +345,7 @@ export function AddPage() {
       }
       const reaction = kind === 'income' ? 'cheer' : kind === 'giving' ? 'give' : 'nod'
       const withFee = !editing && !isLoan && parseAmount(fee) ? ` + ${peso(parseAmount(fee)!)} fee` : ''
-      toast(editing ? 'Updated' : history ? `Kept for the record · ${peso(value)}${withFee}` : kind === 'giving' ? `Given · ${peso(value)}${withFee}` : `Saved · ${peso(value)}${withFee}`, reaction)
+      toast(editing ? 'Updated' : history && !splitActive ? `Kept for the record · ${peso(value)}${withFee}` : kind === 'giving' ? `Given · ${peso(value)}${withFee}` : `Saved · ${peso(value)}${withFee}`, reaction)
       close()
     } catch (err) {
       setError((err as Error).message)
@@ -384,12 +438,49 @@ export function AddPage() {
           options={personOptions}
         />
       ))}
-      {kind !== 'income' && person.name.trim() && others.length < 9 && (others.length === 0 || others[others.length - 1].name.trim() !== '') && (
+      {kind !== 'income' && !splitEdit && person.name.trim() && others.length < 9 && (others.length === 0 || others[others.length - 1].name.trim() !== '') && (
         <button type="button" className="btn soft sm" onClick={() => setOthers([...others, emptyParty])}>
           <Glyph name="plus" size={16} /> Someone else too
         </button>
       )}
     </>
+  )
+
+  const splitSection = kind === 'expense' && (splitEdit || (!editing && names.length > 0)) && (
+    <section className="split-section">
+      <label className="switch">
+        <input type="checkbox" checked={splitActive} disabled={splitEdit} onChange={(e) => (setSplitOn(e.target.checked), setPayer('me'), setTouched(false), setError(null))} />
+        <span className="grow">
+          Split it with them
+          <span className="hint" style={{ display: 'block' }}>{splitEdit ? 'To undo a split, delete the entry and add it again' : 'Your share is the expense; what the others owe becomes an IOU'}</span>
+        </span>
+      </label>
+      {splitActive && !splitEdit && (
+        <div className="chips" role="group" aria-label="Paid by">
+          <span className="label split-paid">Paid by</span>
+          {['me', ...names].map((n) => (
+            <button type="button" key={n} className="chip" aria-pressed={(payerName || 'me') === n} onClick={() => (setPayer(n), setTouched(false), setError(null))}>
+              {n === 'me' ? 'Me' : n}
+            </button>
+          ))}
+        </div>
+      )}
+      {splitActive && shareRows.length > 0 && (
+        <div className="split-lines">
+          {shareRows.map((r) => (
+            <div className="split-line" key={r.key}>
+              <label htmlFor={`share-${r.key}`}>{r.label}</label>
+              <div className="split-amt">
+                <span className="muted">₱</span>
+                <input id={`share-${r.key}`} inputMode="decimal" autoComplete="off" value={shown(r.key)} onChange={(e) => setShare(r.key, e.target.value)} placeholder="0" />
+              </div>
+            </div>
+          ))}
+          {addsUp && <p className="error small" role="status">{addsUp}</p>}
+        </div>
+      )}
+      {splitActive && splitEdit && iOweEdit && <p className="small muted">Your share is the total above.</p>}
+    </section>
   )
 
   return (
@@ -436,7 +527,7 @@ export function AddPage() {
       <div className={`add-step${dir < 0 ? ' back' : ''}`} key={step}>
         {step === 'amount' && (
           <>
-            {!isLoan && (
+            {!isLoan && !splitEdit && (
               <div className="seg" role="group" aria-label="Kind">
                 {KINDS.map((k) => (
                   <button type="button" key={k.kind} aria-pressed={kind === k.kind} onClick={() => pickKind(k.kind)}>
@@ -446,7 +537,7 @@ export function AddPage() {
               </div>
             )}
             <div className="amount-entry">
-              <label htmlFor="amount" className="eyebrow">How much?</label>
+              <label htmlFor="amount" className="eyebrow">{splitEdit ? 'Total' : 'How much?'}</label>
               <div className="row">
                 <span className="cur">₱</span>
                 <input id="amount" inputMode="decimal" enterKeyHint="next" autoComplete="off" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus={!editing} style={{ width: `${Math.max(1, amount.length) + 0.6}ch` }} />
@@ -491,8 +582,9 @@ export function AddPage() {
             ) : (
               <>
                 {placeField}
-                {personField}
+                {!splitEdit && personField}
                 {othersFields}
+                {splitSection}
               </>
             )}
             {noteField}
@@ -515,10 +607,12 @@ export function AddPage() {
 
         {step === 'where' && (
           <>
-            {kind !== 'transfer' && (
+            {otherPaid && <p className="small muted">{`Paid by ${splitEdit ? (data.people.find((p) => p.id === splitIous[0].person_id)?.name ?? 'someone else') : payerName}: nothing leaves your accounts now`}</p>}
+            {kind !== 'transfer' && !otherPaid && (
               <section>
                 <p className="label" style={{ marginBottom: 8 }}>{kind === 'income' || kind === 'debt_in' ? 'Into' : 'From'}</p>
-                <AccountChips accounts={accounts} value={accountId} onChange={setAccountId} balances={bal} label="Account" />
+                <AccountChips accounts={accounts} value={accountId} onChange={splitEdit ? () => {} : setAccountId} balances={bal} label="Account" />
+                {splitEdit && <p className="hint">The account can’t change on a split</p>}
               </section>
             )}
 
@@ -544,7 +638,7 @@ export function AddPage() {
               </section>
             )}
 
-            {!editing && !isLoan && (
+            {!editing && !isLoan && !otherPaid && (
               <MoneyField
                 id="fee"
                 label="Fee (optional)"
@@ -556,15 +650,15 @@ export function AddPage() {
 
             <DateField label="Date" value={date} onChange={(v) => setDate(v || today())} max={addMonths(today(), 12)} presets={[{ label: 'Today', value: today() }, { label: 'Yesterday', value: addDays(today(), -1) }]} />
 
-            <label className="switch">
+            {!splitActive && <label className="switch">
               <input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} />
               <span className="grow">
                 Already in my balance
                 <span className="hint" style={{ display: 'block' }}>For past entries: counts in this month’s totals, but won’t change the account’s balance</span>
               </span>
-            </label>
+            </label>}
 
-            {!editing && kind !== 'transfer' && !isLoan && (
+            {!editing && kind !== 'transfer' && !isLoan && !splitActive && (
               <label className="switch">
                 <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />
                 <span className="grow">
