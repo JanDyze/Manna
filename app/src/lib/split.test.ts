@@ -1,0 +1,217 @@
+import { describe, expect, it } from 'vitest'
+import { ACC, CAT, baseData, fakeStore } from './testing'
+import { balances, monthTotals } from './money'
+import { addDays, today } from './dates'
+import type { Debt, Tx } from './types'
+import { deleteSplit, equalShares, isIouOpening, iousOf, letGo, makeLoan, saveSplit, splitProblem, splitTotal, staleIous, updateSplit } from './split'
+
+const MIKE = 'p-mike'
+const MJ = 'p-mj'
+const DAY = '2026-12-05'
+const month = '2026-12'
+
+function setup() {
+  const data = baseData()
+  data.people = [
+    { id: MIKE, name: 'Mike', note: null },
+    { id: MJ, name: 'MJ', note: null },
+  ]
+  const store = fakeStore(data)
+  const resolve = async (ref: string) => ({ id: ref, created: false })
+  return { store, resolve }
+}
+
+const base = { amount: 1500, account_id: ACC.gcash, occurred_on: DAY, category_id: CAT.food, note: 'Dinner' }
+
+async function dinner() {
+  const { store, resolve } = setup()
+  const [me, a, b] = equalShares(1500, 2)
+  const made = await saveSplit(store, base, { paidBy: 'me', shares: [{ person: MIKE, amount: a }, { person: MJ, amount: b }], myShare: me }, resolve)
+  return { store, resolve, made }
+}
+
+const bal = (store: ReturnType<typeof fakeStore>) => balances(store.current().accounts, store.current().transactions).get(ACC.gcash)
+const spent = (store: ReturnType<typeof fakeStore>) => monthTotals(store.current().transactions, month).spent
+
+describe('equalShares', () => {
+  it('gives leftover centavos to me first', () => {
+    expect(equalShares(1000, 2)).toEqual([333.34, 333.33, 333.33])
+    expect(equalShares(1500, 2)).toEqual([500, 500, 500])
+  })
+})
+
+describe('splitProblem', () => {
+  const sh = (...a: number[]) => a.map((amount, i) => ({ person: `p${i}`, amount }))
+  it('refuses shares that do not add up, naming the difference', () => {
+    expect(splitProblem(1000, { paidBy: 'me', shares: sh(300, 300), myShare: 300 })).toContain('₱100')
+    expect(splitProblem(1000, { paidBy: 'me', shares: sh(400, 400), myShare: 400 })).toContain('over')
+    expect(splitProblem(1000, { paidBy: 'me', shares: sh(500, 500), myShare: 0 })).toBeNull()
+  })
+  it('refuses a 0 share for another person', () => {
+    expect(splitProblem(1000, { paidBy: 'me', shares: sh(0, 500), myShare: 500 })).not.toBeNull()
+  })
+  it('allows my share 0 only when I paid', () => {
+    expect(splitProblem(1000, { paidBy: 'me', shares: sh(500, 500), myShare: 0 })).toBeNull()
+    expect(splitProblem(300, { paidBy: 'Mike', shares: [], myShare: 0 })).not.toBeNull()
+    expect(splitProblem(300, { paidBy: 'Mike', shares: [], myShare: 300 })).toBeNull()
+  })
+})
+
+describe('saveSplit', () => {
+  it('I paid, equal: expense of my share, two IOUs, two money rows', async () => {
+    const { store } = await dinner()
+    const d = store.current()
+    const expenses = d.transactions.filter((t) => t.kind === 'expense')
+    expect(expenses).toHaveLength(1)
+    expect(expenses[0]).toMatchObject({ amount: 500, person_id: MIKE, with_people: [MJ], account_id: ACC.gcash })
+    expect(d.debts).toHaveLength(2)
+    for (const x of d.debts) expect(x).toMatchObject({ kind: 'split', direction: 'owed_to_me', principal: 500, entry_id: expenses[0].id, closed_at: null, title: 'Dinner' })
+    const out = d.transactions.filter((t) => t.kind === 'debt_out')
+    expect(out).toHaveLength(2)
+    for (const t of out) expect(t).toMatchObject({ amount: 500, account_id: ACC.gcash })
+    expect(bal(store)).toBe(1000 - 1500)
+    expect(spent(store)).toBe(500)
+  })
+  it('my share 0: no expense, IOUs have no entry', async () => {
+    const { store, resolve } = setup()
+    await saveSplit(store, base, { paidBy: 'me', shares: [{ person: MIKE, amount: 750 }, { person: MJ, amount: 750 }], myShare: 0 }, resolve)
+    const d = store.current()
+    expect(d.transactions.filter((t) => t.kind === 'expense')).toHaveLength(0)
+    expect(d.debts.every((x) => x.entry_id === null)).toBe(true)
+    expect(spent(store)).toBe(0)
+  })
+  it('someone else paid: history-only expense and one IOU I owe', async () => {
+    const { store, resolve } = setup()
+    const made = await saveSplit(store, { ...base, amount: 300 }, { paidBy: MIKE, shares: [], myShare: 300 }, resolve)
+    const d = store.current()
+    const e = d.transactions.filter((t) => t.kind === 'expense')
+    expect(e).toHaveLength(1)
+    expect(e[0]).toMatchObject({ amount: 300, person_id: MIKE, affects_balance: false })
+    expect(d.debts).toHaveLength(1)
+    expect(d.debts[0]).toMatchObject({ direction: 'i_owe', kind: 'split', principal: 300, entry_id: e[0].id })
+    expect(d.transactions.filter((t) => t.debt_id)).toHaveLength(0)
+    expect(bal(store)).toBe(1000)
+    expect(spent(store)).toBe(300)
+    expect(made.txIds).toHaveLength(1)
+  })
+  it('reports people it created, and refuses a bad split', async () => {
+    const { store } = setup()
+    const resolve = async (ref: string) => ({ id: `new-${ref}`, created: true })
+    const made = await saveSplit(store, base, { paidBy: 'me', shares: [{ person: 'Ann', amount: 750 }], myShare: 750 }, resolve)
+    expect(made.createdPeople).toEqual(['new-Ann'])
+    await expect(saveSplit(store, base, { paidBy: 'me', shares: [{ person: 'Ann', amount: 100 }], myShare: 100 }, resolve)).rejects.toThrow('short')
+  })
+})
+
+describe('helpers', () => {
+  it('isIouOpening is true only for the IOU money row', async () => {
+    const { store } = await dinner()
+    const d = store.current()
+    const opening = d.transactions.find((t) => t.kind === 'debt_out')!
+    expect(isIouOpening(opening, d.debts)).toBe(true)
+    const back = { ...opening, id: 'x', kind: 'debt_in' } as Tx
+    expect(isIouOpening(back, d.debts)).toBe(false)
+    const loan = { id: 'l1', person_id: MIKE, direction: 'owed_to_me', title: 'Loan', principal: 100, started_on: DAY, due_on: null, note: null, closed_at: null } as Debt
+    expect(isIouOpening({ ...opening, debt_id: 'l1' }, [loan])).toBe(false)
+  })
+  it('splitTotal adds the others\' shares', async () => {
+    const { store } = await dinner()
+    const d = store.current()
+    const entry = d.transactions.find((t) => t.kind === 'expense')!
+    expect(splitTotal(entry, d.debts)).toBe(1500)
+    expect(iousOf(entry.id, d.debts)).toHaveLength(2)
+  })
+  it('staleIous: 7 days in, 6 out, closed out, loans out', () => {
+    const t = today()
+    const mk = (id: string, started: string, extra: Partial<Debt> = {}) =>
+      ({ id, person_id: MIKE, direction: 'owed_to_me', kind: 'split', title: id, principal: 100, started_on: started, due_on: null, note: null, closed_at: null, ...extra }) as Debt
+    const debts = [
+      mk('old', addDays(t, -7)),
+      mk('new', addDays(t, -6)),
+      mk('closed', addDays(t, -20), { closed_at: 'x' }),
+      mk('loan', addDays(t, -20), { kind: 'loan' }),
+      mk('nokind', addDays(t, -20), { kind: undefined }),
+      mk('older', addDays(t, -9)),
+    ]
+    expect(staleIous(debts, [], t).map((d) => d.id)).toEqual(['older', 'old'])
+  })
+})
+
+describe('updateSplit', () => {
+  it('changes the expense, the IOUs and their money rows', async () => {
+    const { store } = await dinner()
+    const entry = store.current().transactions.find((t) => t.kind === 'expense')!
+    const ids = store.current().debts.map((d) => d.id)
+    await updateSplit(store, entry, 1800, [{ debtId: ids[0], amount: 700 }, { debtId: ids[1], amount: 600 }], 500)
+    const d = store.current()
+    expect(d.transactions.find((t) => t.id === entry.id)!.amount).toBe(500)
+    expect(d.debts.map((x) => x.principal)).toEqual([700, 600])
+    expect(d.transactions.filter((t) => t.kind === 'debt_out').map((t) => t.amount)).toEqual([700, 600])
+  })
+  it('is refused after a repayment, naming the person and amount', async () => {
+    const { store } = await dinner()
+    const d = store.current()
+    const mike = d.debts.find((x) => x.person_id === MIKE)!
+    await store.insert('transactions', { kind: 'debt_in', amount: 250, occurred_on: DAY, account_id: ACC.gcash, debt_id: mike.id } as Partial<Tx>)
+    const entry = d.transactions.find((t) => t.kind === 'expense')!
+    await expect(updateSplit(store, entry, 1500, d.debts.map((x) => ({ debtId: x.id, amount: 500 })), 500)).rejects.toThrow("Mike already paid back ₱250")
+  })
+  it('refuses changing whose share is zero', async () => {
+    const { store } = await dinner()
+    const entry = store.current().transactions.find((t) => t.kind === 'expense')!
+    const ds = store.current().debts
+    await expect(updateSplit(store, entry, 1500, ds.map((x) => ({ debtId: x.id, amount: 750 })), 0)).rejects.toThrow('Delete and add it again')
+  })
+})
+
+describe('deleteSplit', () => {
+  it('removes everything', async () => {
+    const { store } = await dinner()
+    await deleteSplit(store, store.current().transactions.find((t) => t.kind === 'expense')!)
+    const d = store.current()
+    expect(d.transactions).toHaveLength(0)
+    expect(d.debts).toHaveLength(0)
+  })
+  it('is refused after a repayment', async () => {
+    const { store } = await dinner()
+    const mike = store.current().debts.find((x) => x.person_id === MIKE)!
+    await store.insert('transactions', { kind: 'debt_in', amount: 100, occurred_on: DAY, account_id: ACC.gcash, debt_id: mike.id } as Partial<Tx>)
+    await expect(deleteSplit(store, store.current().transactions.find((t) => t.kind === 'expense')!)).rejects.toThrow('Mike already paid back ₱100. Delete that payment first.')
+    expect(store.current().debts).toHaveLength(2)
+  })
+})
+
+describe('letGo', () => {
+  it('money owed to me: closes it and adds a history-only expense of what is left', async () => {
+    const { store } = await dinner()
+    const mike = store.current().debts.find((x) => x.person_id === MIKE)!
+    await store.insert('transactions', { kind: 'debt_in', amount: 100, occurred_on: DAY, account_id: ACC.gcash, debt_id: mike.id } as Partial<Tx>)
+    const before = { bal: bal(store), spent: spent(store) }
+    const { entryId } = await letGo(store, mike, 'expense')
+    const d = store.current()
+    expect(d.debts.find((x) => x.id === mike.id)!.closed_at).not.toBeNull()
+    expect(d.debts.find((x) => x.id === mike.id)!.note).toBe('Let go')
+    const e = d.transactions.find((t) => t.id === entryId)!
+    expect(e).toMatchObject({ kind: 'expense', amount: 400, affects_balance: false, person_id: MIKE, category_id: CAT.food, note: "Dinner · Mike's share" })
+    expect(bal(store)).toBe(before.bal)
+    // the entry is dated today, so count it in its own month
+    expect(monthTotals(d.transactions, today().slice(0, 7)).spent - (today().slice(0, 7) === month ? before.spent : 0)).toBe(400)
+  })
+  it('money I owe: closes it and adds nothing', async () => {
+    const { store, resolve } = setup()
+    await saveSplit(store, { ...base, amount: 300 }, { paidBy: MIKE, shares: [], myShare: 300 }, resolve)
+    const n = store.current().transactions.length
+    const { entryId } = await letGo(store, store.current().debts[0], 'expense')
+    expect(entryId).toBeNull()
+    expect(store.current().debts[0].closed_at).not.toBeNull()
+    expect(store.current().transactions).toHaveLength(n)
+  })
+})
+
+describe('makeLoan', () => {
+  it('sets kind and due date', async () => {
+    const { store } = await dinner()
+    await makeLoan(store, store.current().debts[0], '2027-01-15')
+    expect(store.current().debts[0]).toMatchObject({ kind: 'loan', due_on: '2027-01-15' })
+  })
+})

@@ -52,9 +52,13 @@ export type Debt = {
   due_on: string | null
   note: string | null
   closed_at: string | null
+  /** 'split' = a short-lived IOU from a shared expense; missing means 'loan' */
+  kind?: 'loan' | 'split'
+  /** the expense a split IOU came from (null when my share was 0) */
+  entry_id?: string | null
 }
 
-export type Goal = { id: string; name: string; target: number; target_on: string | null; icon: string; closed_at: string | null }
+export type Goal ={ id: string; name: string; target: number; target_on: string | null; icon: string; closed_at: string | null }
 
 export type GoalEntry = { id: string; goal_id: string; amount: number; occurred_on: string; note: string | null }
 
