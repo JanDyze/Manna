@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 vi.mock('./assistant', async (orig) => ({ ...(await orig<typeof import('./assistant')>()), keepPhoto: vi.fn(async () => 'user-1/2026-11-30-abc.jpg') }))
 vi.mock('./photos', async (orig) => ({ ...(await orig<typeof import('./photos')>()), removePhoto: vi.fn(async () => undefined) }))
-import { checkReady, findDuplicate, recordEntry, undoRecord } from './record'
+import { checkReady, findDuplicate, recordEntry, splitDraftOf, splitLine, undoRecord } from './record'
 import { ACC, BILL_ID, CAT, baseData, fakeStore } from './testing'
 import { ensureParty } from './parties'
 import type { KatyEntry } from './katy'
@@ -319,5 +319,63 @@ describe('split and let go', () => {
     expect(s.current().transactions.some((t) => t.affects_balance === false)).toBe(false)
     expect(s.current().debts).toHaveLength(1)
     void made
+  })
+  it('refuses to undo a split once someone paid back, and deletes nothing', async () => {
+    const s = fakeStore(baseData())
+    const rec = await recordEntry(s, ready({ amount: 500, person: 'Mike', split: {} }))
+    const debt = s.current().debts[0]
+    await recordEntry(s, { ref: 'p', status: 'ready', kind: 'loan_paid', amount: 100, debt_id: debt.id, account_id: ACC.gcash, occurred_on: ON })
+    const before = s.current().transactions.length
+    await expect(undoRecord(s, rec)).rejects.toThrow('Mike already paid back ₱100. Delete that payment first.')
+    expect(s.current().transactions).toHaveLength(before)
+    expect(s.current().debts).toHaveLength(1)
+  })
+  it('refuses to undo a split once an IOU was let go, and keeps the let-go entry', async () => {
+    const s = fakeStore(baseData())
+    const rec = await recordEntry(s, ready({ amount: 500, person: 'Mike', split: {} }))
+    await recordEntry(s, checkReady({ ref: 'g', status: 'ready', kind: 'let_go', amount: null, debt_id: s.current().debts[0].id }, s.current(), ON))
+    const before = s.current().transactions.length
+    await expect(undoRecord(s, rec)).rejects.toThrow("Mike's share is already settled or let go")
+    expect(s.current().transactions).toHaveLength(before)
+    expect(s.current().debts).toHaveLength(1)
+  })
+  it('a split I paid cannot be history-only; someone else paid still can', async () => {
+    const s = fakeStore(baseData())
+    await expect(recordEntry(s, ready({ amount: 500, person: 'Mike', split: {} }), [], [], { affectsBalance: false })).rejects.toThrow("A split can't be history-only.")
+    expect(s.current().transactions).toHaveLength(0)
+    expect(s.current().debts).toHaveLength(0)
+    expect(s.current().people).toHaveLength(0)
+    await recordEntry(s, ready({ amount: 300, person: 'Mike', split: { paid_by: 'Mike' } }), [], [], { affectsBalance: false })
+    expect(s.current().debts).toHaveLength(1)
+  })
+  it('shares that name people count as having people', () => {
+    const e = checkReady(ready({ amount: 1000, split: { shares: [{ person: 'Mike', amount: 300 }], my_share: 700 } }), baseData(), ON)
+    expect(e.status).toBe('ready')
+  })
+  it('paid_by me (any case, I, myself) means I paid', async () => {
+    for (const who of ['me', 'Me', ' I ', 'myself']) {
+      expect(splitDraftOf(ready({ amount: 600, person: 'Mike', split: { paid_by: who } }))).toMatchObject({ paidBy: 'me', shares: [{ person: 'Mike', amount: 300 }], myShare: 300 })
+    }
+    expect(checkReady(ready({ amount: 600, split: { paid_by: 'Me' } }), baseData(), ON)).toMatchObject({ status: 'needs', missing: 'what' })
+    const s = fakeStore(baseData())
+    await recordEntry(s, ready({ amount: 600, person: 'Mike', split: { paid_by: 'Me' } }))
+    expect(s.current().debts[0]).toMatchObject({ direction: 'owed_to_me', principal: 300 })
+    expect(s.current().people.map((p) => p.name)).toEqual(['Mike'])
+  })
+  it('a failed let go leaves no orphan history entry', async () => {
+    const s = fakeStore(baseData())
+    await recordEntry(s, ready({ amount: 500, person: 'Mike', split: {} }))
+    const g = checkReady({ ref: 'g', status: 'ready', kind: 'let_go', amount: null, debt_id: s.current().debts[0].id }, s.current(), ON)
+    const real = s.update
+    s.update = (async () => { throw new Error('boom') }) as typeof s.update
+    const before = s.current().transactions.length
+    await expect(recordEntry(s, g)).rejects.toThrow('boom')
+    s.update = real
+    expect(s.current().transactions).toHaveLength(before)
+  })
+  it('describes a split for the card, never with an empty name list', () => {
+    expect(splitLine(ready({ amount: 600, person: 'Mike', split: {} }))).toBe('Split with Mike · yours ₱300')
+    expect(splitLine(ready({ amount: 600, split: {} }))).toBeUndefined()
+    expect(splitLine(ready({ amount: 600, split: { paid_by: 'Mike' } }))).toMatch(/^Mike paid · you owe/)
   })
 })

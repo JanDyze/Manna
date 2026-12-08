@@ -4,7 +4,7 @@ import type { Data, useStore } from './store'
 import type { CategoryKind, Recurring, Tx } from './types'
 import { addDays, today } from './dates'
 import { debtLeft, nextDue, peso } from './money'
-import { equalShares, letGo, saveSplit, splitProblem, type SplitDraft } from './split'
+import { checkSplitRemovable, equalShares, letGo, saveSplit, splitProblem, type SplitDraft } from './split'
 import { addDebt, moveForGoal, payBill, recordPayment, savingsAccounts, skipBill } from './actions'
 import { keepPhoto } from './assistant'
 import { removePhoto, type Photo } from './photos'
@@ -63,7 +63,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100
 export function splitDraftOf(e: KatyEntry): SplitDraft {
   const sp = e.split ?? {}
   const total = e.amount ?? 0
-  const payer = sp.paid_by?.trim()
+  const payer = otherPayer(sp.paid_by)
   if (payer) return { paidBy: payer, shares: [], myShare: round2(sp.my_share ?? total) }
   if (sp.shares?.length) {
     const sum = sp.shares.reduce((a, x) => a + x.amount, 0)
@@ -76,6 +76,21 @@ export function splitDraftOf(e: KatyEntry): SplitDraft {
   }
   const eq = equalShares(total, names.length)
   return { paidBy: 'me', shares: names.map((person, i) => ({ person, amount: eq[i + 1] })), myShare: eq[0] }
+}
+
+/** Someone else who paid; null when nobody is named or it says I did ("me", "I", "myself"). */
+function otherPayer(paidBy?: string): string | null {
+  const n = paidBy?.trim() ?? ''
+  return n && !/^(me|i|myself|ako)$/i.test(n) ? n : null
+}
+
+/** The card's line for a shared expense; nothing when no one is named yet. */
+export function splitLine(e: KatyEntry): string | undefined {
+  const d = splitDraftOf(e)
+  if (d.paidBy !== 'me') return `${d.paidBy} paid · you owe ${peso(d.myShare)}`
+  const names = d.shares.map((x) => x.person)
+  if (!names.length) return undefined
+  return `Split with ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} · yours ${peso(d.myShare)}`
 }
 
 /** Who a split is with: the person and the others, each once. */
@@ -171,7 +186,7 @@ export function checkReady(e: KatyEntry, data: Data, on = today(), now = Date.no
   }
 
   if (out.kind === 'expense' && out.split) {
-    if (!out.split.paid_by?.trim() && !splitPeople(out).length) return need(out, 'what', 'Who did you split it with?')
+    if (!otherPayer(out.split.paid_by) && !splitPeople(out).length && !out.split.shares?.length) return need(out, 'what', 'Who did you split it with?')
     const problem = splitProblem(out.amount!, splitDraftOf(out))
     if (problem) return need(out, 'what', problem)
   }
@@ -489,6 +504,7 @@ async function saveShared(
     if (!r.id) throw new Error('Who was it split with?')
     return { id: r.id, created: r.created }
   }
+  if (opts.affectsBalance === false && draft.paidBy === 'me') throw new Error("A split can't be history-only.")
   const receiptPath = ctx.receipt ? await keepPhoto(ctx.uid, ctx.receipt) : null
   let picture = e.picture ?? null
   if (!picture && ctx.itemPhoto) {
@@ -536,6 +552,8 @@ function personInUse(store: Store, id: string, gone: Set<string>, debtIds: strin
 /** Take a save back: its entries, loan, note or bill payment, and any person or place it created that nothing else uses. */
 export async function undoRecord(store: Store, rec: UndoRecord): Promise<void> {
   const data = store.current()
+  // a split can't be taken back once it can't be deleted: same refusals, before anything goes
+  if (rec.debtIds?.length) checkSplitRemovable(store, rec.debtIds)
   const gone = new Set(rec.txIds)
   if (rec.debtId) for (const t of data.transactions) if (t.debt_id === rec.debtId) gone.add(t.id)
   const ious = rec.debtIds ?? []

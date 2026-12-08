@@ -2,7 +2,7 @@ import { useLookups, useStore } from '../../lib/store'
 import { peso } from '../../lib/money'
 import { fmtDate } from '../../lib/dates'
 import type { KatyEntry } from '../../lib/katy'
-import { splitDraftOf } from '../../lib/record'
+import { splitLine } from '../../lib/record'
 import { Glyph } from '../Glyph'
 
 const KIND_WORD: Record<KatyEntry['kind'], string> = {
@@ -11,7 +11,6 @@ const KIND_WORD: Record<KatyEntry['kind'], string> = {
 }
 const EVERY: Record<string, string> = { weekly: 'Every week', monthly: 'Every month', yearly: 'Every year' }
 
-const join = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : (n[0] ?? ''))
 
 /** The words for an entry, shared by saved and draft cards. */
 export function useEntryWords() {
@@ -57,8 +56,7 @@ export function useEntryWords() {
     // shared with others: what's mine of it, or who paid and what I owe
     let shared: string | undefined
     if (e.kind === 'expense' && e.split) {
-      const d = splitDraftOf(e)
-      shared = d.paidBy === 'me' ? `Split with ${join(d.shares.map((x) => x.person))} · yours ${peso(d.myShare)}` : `${d.paidBy} paid · you owe ${peso(d.myShare)}`
+      shared = splitLine(e)
     }
     const line = [
       e.kind === 'transfer' ? `${acc ?? '?'} → ${to ?? '?'}` : cat,

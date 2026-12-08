@@ -229,11 +229,17 @@ export async function updateSplit(store: Store, entry: Tx, total: number, rawSha
   }
 }
 
+/** Throws if a split's IOUs can't be removed: any repayment, or any IOU settled or let go. */
+export function checkSplitRemovable(store: Store, debtIds: string[]): void {
+  const ious = store.current().debts.filter((d) => debtIds.includes(d.id))
+  refuseIfRepaid(store, ious, 'Delete that payment first.')
+  refuseIfClosed(store, ious)
+}
+
 /** Deletes a split entry with its IOUs and their money rows. Refused once any IOU has a repayment. */
 export async function deleteSplit(store: Store, entry: Tx): Promise<void> {
   const ious = iousOf(entry.id, store.current().debts)
-  refuseIfRepaid(store, ious, 'Delete that payment first.')
-  refuseIfClosed(store, ious)
+  checkSplitRemovable(store, ious.map((d) => d.id))
   for (const d of ious) {
     for (const t of store.current().transactions.filter((t) => t.debt_id === d.id)) await store.remove('transactions', t.id)
     await store.remove('debts', d.id)
@@ -269,6 +275,11 @@ export async function letGo(store: Store, original: Debt, as: 'expense' | 'givin
     entryId = tx.id
   }
   const note = [debt.note, 'Let go'].filter(Boolean).join(' · ')
-  await store.update('debts', debt.id, { closed_at: new Date().toISOString(), note })
+  try {
+    await store.update('debts', debt.id, { closed_at: new Date().toISOString(), note })
+  } catch (err) {
+    if (entryId) await store.remove('transactions', entryId).catch(() => {})
+    throw err
+  }
   return { entryId }
 }
