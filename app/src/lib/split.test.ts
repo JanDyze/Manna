@@ -76,6 +76,11 @@ describe('saveSplit', () => {
     expect(bal(store)).toBe(1000 - 1500)
     expect(spent(store)).toBe(500)
   })
+  it('keeps an IOU title within 80 characters when the note is long', async () => {
+    const { store, resolve } = setup()
+    await saveSplit(store, { ...base, note: 'x'.repeat(120) }, { paidBy: 'me', shares: [{ person: MIKE, amount: 750 }, { person: MJ, amount: 750 }], myShare: 0 }, resolve)
+    for (const x of store.current().debts) expect(x.title.length).toBeLessThanOrEqual(80)
+  })
   it('my share 0: no expense, IOUs have no entry', async () => {
     const { store, resolve } = setup()
     await saveSplit(store, base, { paidBy: 'me', shares: [{ person: MIKE, amount: 750 }, { person: MJ, amount: 750 }], myShare: 0 }, resolve)
