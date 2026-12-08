@@ -1,12 +1,15 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useStore } from '../../lib/store'
 import type { Budget } from '../../lib/types'
 import { budgetUse, monthPlan, monthTotals, parseAmount, peso } from '../../lib/money'
-import { daysLeftInMonth, fromISODate, thisMonth, today } from '../../lib/dates'
+import { daysLeftInMonth, fromISODate, shiftMonth, thisMonth, today } from '../../lib/dates'
 import { Bar, Tile, budgetTone } from '../../components/Bits'
 import { Glyph } from '../../components/Glyph'
 import { Mascot } from '../../components/Mascot'
-import { Sheet } from '../../components/Sheet'
+import { Sheet, type SheetHandle } from '../../components/Sheet'
+import { DeleteButton, EntryList, TicketSheet } from '../../components/Ticket'
+import { EntrySheet } from '../../components/EntrySheet'
+import { budgetEntries } from '../../lib/views'
 import { MoneyField } from '../../components/Pickers'
 import { useToast } from '../../components/Toast'
 
@@ -14,7 +17,8 @@ export function BudgetsTab() {
   const store = useStore()
   const { data } = store
   const toast = useToast()
-  const [editing, setEditing] = useState<Budget | 'new' | null>(null)
+  const [editing, setEditing] = useState<{ budget: Budget; mode: 'view' | 'edit' } | 'new' | null>(null)
+  const [entry, setEntry] = useState<string | null>(null)
 
   const t = today()
   const totals = useMemo(() => monthTotals(data.transactions, thisMonth()), [data.transactions])
@@ -67,7 +71,7 @@ export function BudgetsTab() {
         <ul className="card flush list">
           {uses.map((u) => (
             <li key={u.budget.id}>
-              <button className="item" onClick={() => setEditing(u.budget)} aria-label={`${u.category.name} budget, ${peso(u.spent)} of ${peso(u.budget.amount)}`}>
+              <button className="item" onClick={() => setEditing({ budget: u.budget, mode: 'view' })} aria-label={`${u.category.name} budget, ${peso(u.spent)} of ${peso(u.budget.amount)}`}>
                 <Tile icon={u.category.icon} tone={u.pct > 100 ? 'bad' : undefined} />
                 <div className="grow">
                   <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
@@ -107,8 +111,106 @@ export function BudgetsTab() {
         Set a budget
       </button>
 
-      {editing && <BudgetSheet budget={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={(m) => toast(m, 'nod')} store={store} />}
+      {editing === 'new' && <BudgetSheet budget={null} onClose={() => setEditing(null)} onSaved={(m) => toast(m, 'nod')} store={store} />}
+      {editing && editing !== 'new' && editing.mode === 'edit' && (() => {
+        const live = data.budgets.find((b) => b.id === editing.budget.id)
+        return live ? (
+          <BudgetSheet budget={live} onClose={() => setEditing({ budget: live, mode: 'view' })} onSaved={(m) => toast(m, 'nod')} store={store} />
+        ) : (
+          <GoneClose onClose={() => setEditing(null)} />
+        )
+      })()}
+      {editing && editing !== 'new' && editing.mode === 'view' && (
+        <BudgetView id={editing.budget.id} evenPct={evenPct} onEdit={() => setEditing({ budget: editing.budget, mode: 'edit' })} onEntry={setEntry} onClose={() => setEditing(null)} />
+      )}
+      {entry && <EntrySheet id={entry} onClose={() => setEntry(null)} />}
     </>
+  )
+}
+
+function GoneClose({ onClose }: { onClose: () => void }) {
+  useEffect(() => onClose(), [onClose])
+  return null
+}
+
+/** One budget, read-only, as a ticket: this month's spending against it, and the entries behind that. */
+function BudgetView({ id, evenPct, onEdit, onEntry, onClose }: { id: string; evenPct: number; onEdit: () => void; onEntry: (id: string) => void; onClose: () => void }) {
+  const store = useStore()
+  const { data } = store
+  const toast = useToast()
+  const sheet = useRef<SheetHandle>(null)
+  const [working, setWorking] = useState(false)
+  const budget = data.budgets.find((b) => b.id === id)
+  const month = thisMonth()
+  const totals = useMemo(() => monthTotals(data.transactions, month), [data.transactions, month])
+  const lastTotals = useMemo(() => monthTotals(data.transactions, shiftMonth(month, -1)), [data.transactions, month])
+  const use = budget ? budgetUse([budget], data.categories, totals)[0] : undefined
+  const gone = !budget || !use
+  useEffect(() => {
+    if (gone) onClose()
+  }, [gone, onClose])
+  if (!budget || !use) return null
+  const { category, spent, left, pct } = use
+  const lastSpent = lastTotals.byCategory.get(budget.category_id) ?? 0
+
+  async function del() {
+    if (!budget) return
+    setWorking(true)
+    try {
+      await store.remove('budgets', budget.id)
+      toast(`${category.name} budget removed`, 'nod')
+      sheet.current?.close()
+      onClose()
+    } catch (e) {
+      toast((e as Error).message, 'worry')
+      setWorking(false)
+    }
+  }
+
+  const actions = (
+    <div className="entry-actions">
+      <DeleteButton onDelete={del} busy={working} />
+      <button type="button" className="btn grow-btn" onClick={onEdit} disabled={working}>
+        <Glyph name="pen" size={18} /> Edit
+      </button>
+    </div>
+  )
+
+  return (
+    <TicketSheet
+      sheetRef={sheet}
+      label={`${category.name} budget details`}
+      ticketClass="ticket-expense"
+      mark={
+        <span className={`tile ticket-tile${pct > 100 ? ' bad' : ''}`}>
+          <Glyph name={category.icon} size={26} />
+        </span>
+      }
+      pills={<span className={`pill${pct > 100 ? ' bad' : pct >= 85 ? ' gold' : ''}`}>{Math.round(pct)}%</span>}
+      title={`${category.name} budget`}
+      amount={`${peso(budget.amount)} a month`}
+      sub={
+        <>
+          {peso(spent)} spent ·{' '}
+          {left < 0 ? <span className="bad">{peso(-left)} over</span> : `${peso(left)} left`}
+        </>
+      }
+      actions={actions}
+      onClose={onClose}
+      after={<EntryList title="This month" txs={budgetEntries(budget.category_id, month, data.transactions)} onOpen={onEntry} empty="Nothing spent here this month" />}
+    >
+      <div>
+        <dt>This month</dt>
+        <dd>
+          <span className="num">{peso(spent)} of {peso(budget.amount)}</span>
+          <Bar pct={pct} tone={budgetTone(pct)} mark={evenPct} label={`${category.name} spent this month`} />
+        </dd>
+      </div>
+      <div>
+        <dt>Last month</dt>
+        <dd className="num">{peso(lastSpent)}</dd>
+      </div>
+    </TicketSheet>
   )
 }
 
@@ -138,19 +240,6 @@ function BudgetSheet({ budget, onClose, onSaved, store }: { budget: Budget | nul
       setBusy(false)
     }
   }
-  async function remove() {
-    if (!budget) return
-    setBusy(true)
-    try {
-      await store.remove('budgets', budget.id)
-      onSaved(`${name} budget removed`)
-      onClose()
-    } catch (err) {
-      setError((err as Error).message)
-      setBusy(false)
-    }
-  }
-
   return (
     <Sheet title={budget ? `${name} budget` : 'Set a budget'} onClose={onClose}>
       <form onSubmit={save}>
@@ -167,11 +256,6 @@ function BudgetSheet({ budget, onClose, onSaved, store }: { budget: Budget | nul
         <MoneyField id="b-amt" label="Each month" value={amount} onChange={setAmount} required />
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn block" disabled={busy}>Save</button>
-        {budget && (
-          <button type="button" className="btn danger block" onClick={remove} disabled={busy}>
-            Remove this budget
-          </button>
-        )}
       </form>
     </Sheet>
   )
