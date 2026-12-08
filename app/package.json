@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "vitest run",
+    "test:mcp": "vitest run -c vitest.mcp.config.ts",
     "preview": "vite preview",
     "e2e:katy": "node scripts/e2e-katy.mjs"
   },
