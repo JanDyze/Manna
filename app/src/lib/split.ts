@@ -50,10 +50,19 @@ export function splitProblem(total: number, s: SplitDraft): string | null {
 export const iousOf = (entryId: string, debts: Debt[]): Debt[] => debts.filter((d) => isSplit(d) && d.entry_id === entryId)
 
 /** True for the money row an IOU was created with (folded into the split entry in Activity), not a repayment. */
-export function isIouOpening(t: Tx, debts: Debt[]): boolean {
-  if (t.kind !== 'debt_out' || !t.debt_id) return false
-  const d = debts.find((x) => x.id === t.debt_id)
-  return !!d && isSplit(d) && d.direction === 'owed_to_me'
+export function isIouOpening(t: Tx, debts: Debt[], txs: Tx[]): boolean {
+  return iouOpeningTest(debts, txs)(t)
+}
+
+/** isIouOpening for many rows: a row folds into an entry only when its IOU's entry still exists, else it shows as an ordinary row. */
+export function iouOpeningTest(debts: Debt[], txs: Tx[]): (t: Tx) => boolean {
+  const ids = new Set(txs.map((t) => t.id))
+  const byId = new Map(debts.map((d) => [d.id, d]))
+  return (t) => {
+    if (t.kind !== 'debt_out' || !t.debt_id) return false
+    const d = byId.get(t.debt_id)
+    return !!d && isSplit(d) && d.direction === 'owed_to_me' && !!d.entry_id && ids.has(d.entry_id)
+  }
 }
 
 /** An entry's full total when it's a split I paid: my share + the others' shares. */
@@ -61,6 +70,9 @@ export function splitTotal(t: Tx, debts: Debt[]): number {
   const owed = iousOf(t.id, debts).filter((d) => d.direction === 'owed_to_me')
   return round2(t.amount + owed.reduce((a, d) => a + d.principal, 0))
 }
+
+/** The entry with its whole total as the amount when it's a split I paid, as a list row shows it; any other entry as it is. */
+export const withSplitTotal = (t: Tx, debts: Debt[]): Tx => (iousOf(t.id, debts).some((d) => d.direction === 'owed_to_me') ? { ...t, amount: splitTotal(t, debts) } : t)
 
 /** Open IOUs open for 7 days or more, oldest first. */
 export function staleIous(debts: Debt[], txs: Tx[], on: string): Debt[] {
@@ -138,7 +150,7 @@ async function saveParts(
         kind: base.kind ?? 'expense',
         amount: s.myShare,
         person_id: ids[0],
-        with_people: ids.length > 1 ? ids.slice(1) : null,
+        with_people: ids.length > 1 ? ids.slice(1) : [],
       } as Partial<Tx>)
       entryId = tx.id
       expense.id = tx.id
@@ -177,7 +189,7 @@ async function saveParts(
     kind: base.kind ?? 'expense',
     amount: s.myShare,
     person_id: payer,
-    with_people: null,
+    with_people: [],
     affects_balance: false,
   } as Partial<Tx>)
   expense.id = tx.id
@@ -237,7 +249,8 @@ export async function updateSplit(store: Store, entry: Tx, total: number, rawSha
     const amount = shares.find((x) => x.debtId === d.id)?.amount ?? d.principal
     await store.update('debts', d.id, { principal: amount, ...(newDay && { started_on: newDay }) })
     const now = store.current()
-    for (const t of now.transactions.filter((t) => t.debt_id === d.id && isIouOpening(t, now.debts))) {
+    const opening = iouOpeningTest(now.debts, now.transactions)
+    for (const t of now.transactions.filter((t) => t.debt_id === d.id && opening(t))) {
       await store.update('transactions', t.id, { amount, ...(newDay && { occurred_on: newDay }), ...(newAcct && { account_id: newAcct }) })
     }
   }
@@ -299,7 +312,11 @@ export async function letGo(store: Store, original: Debt, as: 'expense' | 'givin
 }
 
 /** Entries without the money rows that opened an IOU (the split entry stands for them). */
-export const hideIouOpenings = (txs: Tx[], debts: Debt[]): Tx[] => (debts.some(isSplit) ? txs.filter((t) => !isIouOpening(t, debts)) : txs)
+export const hideIouOpenings = (txs: Tx[], debts: Debt[]): Tx[] => {
+  if (!debts.some(isSplit)) return txs
+  const opening = iouOpeningTest(debts, txs)
+  return txs.filter((t) => !opening(t))
+}
 
 /** The sub line of a split entry in a list, or null when it isn't one. */
 export function splitSub(t: Tx, debts: Debt[], nameOf: (personId: string) => string): string | null {
@@ -310,8 +327,8 @@ export function splitSub(t: Tx, debts: Debt[], nameOf: (personId: string) => str
   return mine ? `${nameOf(mine.person_id)} paid · you owe ${peso(mine.principal)}` : null
 }
 
-/** True when a closed debt was closed by letting it go (letGo stamps the note). */
-export const wasLetGo = (d: Debt): boolean => !!d.closed_at && /let go/i.test(d.note ?? '')
+/** True when a closed IOU (a split debt) was closed by letting it go (letGo stamps the note). */
+export const wasLetGo = (d: Debt): boolean => isSplit(d) && !!d.closed_at && /let go/i.test(d.note ?? '')
 
 /** An IOU's state in words: open, settled, let go, or how much is back (paid, when I owe it). */
 export function iouState(d: Debt, txs: Tx[]): string {

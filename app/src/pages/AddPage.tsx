@@ -22,7 +22,7 @@ import { PicturePicker } from '../components/PicturePicker'
 import { autoPicture } from '../lib/picture'
 import { byUse, cleanItems, emptyParty, itemsSum, resolveParty, toDrafts, type ItemDraft, type PartyDraft } from '../lib/parties'
 import { recordEntry } from '../lib/record'
-import { equalShares, iousOf, splitProblem, splitTotal, updateSplit, type SplitDraft } from '../lib/split'
+import { deleteSplit, equalShares, iousOf, splitProblem, splitTotal, updateSplit, type SplitDraft } from '../lib/split'
 import { askKaty, type KatyKind } from '../lib/katy'
 
 const KINDS: { kind: TxKind; label: string }[] = [
@@ -174,7 +174,7 @@ export function AddPage() {
       if (problem) return problem
     }
     if (fee.trim() && !parseAmount(fee)) return 'The fee should be an amount, or left empty.'
-    if (hasParties && itemsOpen && value && itemsSum(cleanItems(items)) > value) return 'The items add up to more than the total.'
+    if (hasParties && !splitActive && itemsOpen && value && itemsSum(cleanItems(items)) > value) return 'The items add up to more than the total.'
     return null
   }
 
@@ -272,7 +272,7 @@ export function AddPage() {
     }
     setBusy(true)
     try {
-      const kept = hasParties && itemsOpen ? cleanItems(items) : []
+      const kept = hasParties && !splitActive && itemsOpen ? cleanItems(items) : []
       if (editing) {
         // who, where and the breakdown: only sent when there's something to say, so older rows stay as they were
         if (hasParties && !splitEdit) {
@@ -357,7 +357,9 @@ export function AddPage() {
     if (!editing || !(await sure({ title: 'Delete this entry?', body: 'This can’t be undone.' }))) return
     setBusy(true)
     try {
-      await store.remove('transactions', editing.id)
+      // a split goes with its IOUs and their money rows, and is refused once someone paid back
+      if (iousOf(editing.id, store.current().debts).length) await deleteSplit(store, editing)
+      else await store.remove('transactions', editing.id)
       void removePhoto(editing.receipt_path)
       toast('Deleted', 'nod')
       close()
@@ -620,7 +622,7 @@ export function AddPage() {
               </section>
             )}
 
-            {hasParties && (
+            {hasParties && !splitActive && (
               <section className="items-section">
                 {itemsOpen ? (
                   <>

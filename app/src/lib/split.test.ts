@@ -3,7 +3,7 @@ import { ACC, CAT, baseData, fakeStore } from './testing'
 import { balances, monthTotals } from './money'
 import { addDays, today } from './dates'
 import type { Debt, Tx } from './types'
-import { iouOrigin, iouDaysOpen, openLabel, hideIouOpenings, iouState, splitSub, deleteSplit, equalShares, isIouOpening, iousOf, letGo, makeLoan, saveSplit, splitProblem, splitTotal, staleIous, updateSplit, wasLetGo } from './split'
+import { iouOrigin, iouDaysOpen, openLabel, hideIouOpenings, iouState, splitSub, deleteSplit, equalShares, isIouOpening, iousOf, letGo, makeLoan, saveSplit, splitProblem, splitTotal, staleIous, updateSplit, wasLetGo, withSplitTotal } from './split'
 
 const MIKE = 'p-mike'
 const MJ = 'p-mj'
@@ -134,7 +134,7 @@ describe('saveSplit failures and rounding', () => {
   it('leaves with_people empty with one other person', async () => {
     const { store, resolve } = setup()
     await saveSplit(store, { ...base, amount: 1000 }, { paidBy: 'me', shares: [{ person: MIKE, amount: 500 }], myShare: 500 }, resolve)
-    expect(store.current().transactions.find((t) => t.kind === 'expense')!.with_people ?? null).toBeNull()
+    expect(store.current().transactions.find((t) => t.kind === 'expense')!.with_people).toEqual([])
   })
 })
 
@@ -143,11 +143,35 @@ describe('helpers', () => {
     const { store } = await dinner()
     const d = store.current()
     const opening = d.transactions.find((t) => t.kind === 'debt_out')!
-    expect(isIouOpening(opening, d.debts)).toBe(true)
+    expect(isIouOpening(opening, d.debts, d.transactions)).toBe(true)
     const back = { ...opening, id: 'x', kind: 'debt_in' } as Tx
-    expect(isIouOpening(back, d.debts)).toBe(false)
+    expect(isIouOpening(back, d.debts, d.transactions)).toBe(false)
     const loan = { id: 'l1', person_id: MIKE, direction: 'owed_to_me', title: 'Loan', principal: 100, started_on: DAY, due_on: null, note: null, closed_at: null } as Debt
-    expect(isIouOpening({ ...opening, debt_id: 'l1' }, [loan])).toBe(false)
+    expect(isIouOpening({ ...opening, debt_id: 'l1' }, [loan], d.transactions)).toBe(false)
+  })
+  it('isIouOpening needs the IOU entry entry to still exist', async () => {
+    const { store } = await dinner()
+    const d = store.current()
+    const opening = d.transactions.find((t) => t.kind === 'debt_out')!
+    const entry = d.transactions.find((t) => t.kind === 'expense')!
+    const without = d.transactions.filter((t) => t.id !== entry.id)
+    expect(isIouOpening(opening, d.debts, without)).toBe(false)
+    expect(isIouOpening(opening, d.debts.map((x) => ({ ...x, entry_id: null })), d.transactions)).toBe(false)
+    expect(hideIouOpenings(without, d.debts).some((t) => t.kind === 'debt_out')).toBe(true)
+    expect(hideIouOpenings(d.transactions, d.debts).some((t) => t.kind === 'debt_out')).toBe(false)
+  })
+  it('a split with my share 0 keeps its money rows visible', async () => {
+    const { store, resolve } = setup()
+    await saveSplit(store, base, { paidBy: 'me', shares: [{ person: MIKE, amount: 1500 }], myShare: 0 }, resolve)
+    const d = store.current()
+    expect(hideIouOpenings(d.transactions, d.debts).map((t) => t.kind)).toEqual(['debt_out'])
+  })
+  it('withSplitTotal shows a split I paid at its full total, and leaves other entries alone', async () => {
+    const { store } = await dinner()
+    const d = store.current()
+    const entry = d.transactions.find((t) => t.kind === 'expense')!
+    expect(withSplitTotal(entry, d.debts).amount).toBe(1500)
+    expect(withSplitTotal({ ...entry, id: 'other' }, d.debts).amount).toBe(500)
   })
   it('splitTotal adds the others\' shares', async () => {
     const { store } = await dinner()
@@ -341,7 +365,7 @@ describe('split display helpers', () => {
     expect(splitSub(e, store.current().debts, () => 'x')).toBe('Split · yours ₱500')
   })
   it('states: open, part back, settled, let go', () => {
-    const d = { id: 'd', principal: 250, direction: 'owed_to_me', closed_at: null, note: null } as Debt
+    const d = { id: 'd', principal: 250, direction: 'owed_to_me', kind: 'split', closed_at: null, note: null } as Debt
     expect(iouState(d, [])).toBe('open')
     const back = { kind: 'debt_in', debt_id: 'd', amount: 100 } as Tx
     expect(iouState(d, [back])).toBe('₱100 of ₱250 back')
@@ -351,9 +375,10 @@ describe('split display helpers', () => {
 })
 
 describe('wasLetGo', () => {
-  const d = { id: 'd', closed_at: null, note: null } as Debt
-  it('is true only for a closed debt whose note carries Let go', () => {
+  const d = { id: 'd', closed_at: null, note: null, kind: 'split' } as Debt
+  it('is true only for a closed split debt whose note carries Let go', () => {
     expect(wasLetGo({ ...d, closed_at: 'x', note: 'Let go' })).toBe(true)
+    expect(wasLetGo({ ...d, closed_at: 'x', note: 'Let go', kind: 'loan' })).toBe(false)
     expect(wasLetGo({ ...d, closed_at: 'x', note: 'Dinner · Let go' })).toBe(true)
     expect(wasLetGo({ ...d, closed_at: 'x', note: null })).toBe(false)
     expect(wasLetGo({ ...d, closed_at: 'x', note: 'Forgiven on 2026-11-20' })).toBe(false)

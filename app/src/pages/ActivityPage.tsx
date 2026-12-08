@@ -19,7 +19,7 @@ import { EntrySheet } from '../components/EntrySheet'
 import { useToast } from '../components/Toast'
 import { AccountFilter, accountFrom, inAccount } from '../components/AccountFilter'
 import { InsightsView } from './InsightsView'
-import { deleteSplit, hideIouOpenings, iousOf, isIouOpening, splitSub, splitTotal } from '../lib/split'
+import { checkSplitRemovable, deleteSplit, hideIouOpenings, iouOpeningTest, iousOf, splitSub, withSplitTotal } from '../lib/split'
 
 type FilterKey = 'all' | 'spent' | 'in' | 'given' | 'moves' | 'loans'
 const FILTERS: { key: FilterKey; label: string; dot: string; test: (t: Tx) => boolean }[] = [
@@ -108,7 +108,7 @@ export function ActivityPage() {
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.key, scope.filter(f.test).length])), [scope])
   const shown = useMemo(() => scope.filter(FILTERS.find((f) => f.key === filter)!.test), [scope, filter])
   const days = byDay(shown)
-  const openings = useMemo(() => data.transactions.filter((t) => isIouOpening(t, data.debts) && inAccount(accountId)(t)), [data.transactions, data.debts, accountId])
+  const openings = useMemo(() => data.transactions.filter((t) => iouOpeningTest(data.debts, data.transactions)(t) && inAccount(accountId)(t)), [data.transactions, data.debts, accountId])
   const totals = useMemo(() => monthTotals(data.transactions.filter(inAccount(accountId)), month), [data.transactions, month, accountId])
   // one account: its real change this month, transfers in and out included (they aren't income or spending overall)
   const kept = accountId
@@ -195,7 +195,7 @@ export function ActivityPage() {
     return line && `${line} · ${look.account.get(t.account_id)?.name ?? ''}`
   }
   /** the entry, with its whole total as the amount when it's a split I paid */
-  const splitAmount = (t: Tx): Tx => (iousOf(t.id, data.debts).some((d) => d.direction === 'owed_to_me') ? { ...t, amount: splitTotal(t, data.debts) } : t)
+  const splitAmount = (t: Tx): Tx => withSplitTotal(t, data.debts)
 
   function content(t: Tx, isPicked = false) {
     // the store's or person's picture, or the banks', when there's one; else the entry's own picture or icon
@@ -348,7 +348,7 @@ export function ActivityPage() {
         {q ? (
           <p className="act-found small muted">
             {shown.length === 0 ? 'Nothing found yet' : `${shown.length} ${shown.length === 1 ? 'entry' : 'entries'} across every month${account ? ` in ${account.name}` : ''}`}
-            {shown.length > 0 && <span className="num"> · {peso(shown.reduce((s, t) => s + signedFor(t, accountId), 0), { sign: true })}</span>}
+            {shown.length > 0 && <span className="num"> · {peso(shown.reduce((s, t) => s + signedFor(splitAmount(t), accountId), 0), { sign: true })}</span>}
           </p>
         ) : (
           <MonthCard
@@ -660,7 +660,7 @@ function PickBar({
     setArmed(false)
   }
 
-  const net = txs.reduce((s, t) => s + signed(t), 0)
+  const net = txs.reduce((s, t) => s + signed(withSplitTotal(t, store.data.debts)), 0)
   const copyable = txs.filter((t) => canCopy(t) && iousOf(t.id, store.data.debts).length === 0)
   const one = n === 1 ? txs[0] : null
 
@@ -681,6 +681,12 @@ function PickBar({
     if (!armed) return setArmed(true)
     setBusy(true)
     try {
+      // refuse before deleting anything, so a refused split can't leave the others half-deleted
+      const debts = store.current().debts
+      for (const t of txs) {
+        const ious = iousOf(t.id, debts)
+        if (ious.length) checkSplitRemovable(store, ious.map((d) => d.id))
+      }
       for (const t of txs) {
         if (iousOf(t.id, store.current().debts).length) await deleteSplit(store, t)
         else await store.remove('transactions', t.id)
@@ -699,7 +705,7 @@ function PickBar({
     <div className="pick-bar" role="toolbar" aria-label={`${n} picked`}>
       <div className="pick-sum">
         <span className="flow-label">{n === 1 ? '1 entry' : `${n} entries`}</span>
-        <span className="num pick-net">{net === 0 ? peso(txs.reduce((s, t) => s + t.amount, 0)) : peso(net, { sign: true })}</span>
+        <span className="num pick-net">{net === 0 ? peso(txs.reduce((s, t) => s + withSplitTotal(t, store.data.debts).amount, 0)) : peso(net, { sign: true })}</span>
       </div>
       <div className="pick-actions">
         {one && (
