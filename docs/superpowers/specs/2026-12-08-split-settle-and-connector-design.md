@@ -45,7 +45,8 @@ in `MigraineTracker/supabase/`.
 4. **`skip_bill`** (new). Moves the bill to its next due date without an entry; `payments_left` doesn't change.
    Refused for a paused or finished bill. Returns the skipped date and the new one.
 5. **`list_entries` compact mode.** `compact: true` returns each entry as `{id, date, kind, amount, note, category,
-   place, people}` and allows `limit` up to 500. Totals and `truncated` are unchanged.
+   place, person}` (a loan entry's person is the loan's) and allows `limit` up to 500. Totals and `truncated` are
+   unchanged. Piece B replaces `person` with `people`.
 6. **Date check.** `todayIn('Asia/Manila')` is computed per request and is correct in the source. Compare the deployed
    `manna-mcp` with the repo (version string in `overview`); redeploy if older. No code change unless the check
    finds a real fault.
