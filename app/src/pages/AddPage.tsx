@@ -95,7 +95,7 @@ export function AddPage() {
       .filter((p): p is Person => !!p)
       .map((p) => ({ id: p.id, name: p.name, photo: null })),
   )
-  const personOptions =useMemo(() => byUse(data.people, data.transactions, 'person'), [data.people, data.transactions])
+  const personOptions = useMemo(() => byUse(data.people, data.transactions, 'person'), [data.people, data.transactions])
   const catKind = (kind === 'income' || kind === 'giving' ? kind : 'expense') as CategoryKind
   const cats = data.categories.filter((c) => c.kind === catKind && (!c.archived || c.id === categoryId)).sort((a, b) => a.sort - b.sort)
   const bal = useMemo(() => balances(data.accounts, data.transactions), [data.accounts, data.transactions])
@@ -235,6 +235,8 @@ export function AddPage() {
             const id = await resolveParty(store, 'person', o)
             if (id && id !== personId && !otherIds.includes(id)) otherIds.push(id)
           }
+          // the first person was cleared but others remain: the next one becomes the first
+          if (!personId && otherIds.length) row.person_id = otherIds.shift()!
           if (otherIds.length || editing.with_people?.length) row.with_people = otherIds
           if (kept.length || editing.items?.length) row.items = kept.length ? kept : null
         } else if (kind === 'transfer') {
@@ -382,7 +384,7 @@ export function AddPage() {
           options={personOptions}
         />
       ))}
-      {kind !== 'income' && person.name.trim() && others.length < 9 && (
+      {kind !== 'income' && person.name.trim() && others.length < 9 && (others.length === 0 || others[others.length - 1].name.trim() !== '') && (
         <button type="button" className="btn soft sm" onClick={() => setOthers([...others, emptyParty])}>
           <Glyph name="plus" size={16} /> Someone else too
         </button>

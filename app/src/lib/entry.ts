@@ -71,7 +71,7 @@ export function copyOf(t: Tx, on: string): Partial<Tx> {
     recurring_id: null,
     note: t.note,
     person_id: t.person_id ?? null,
-    with_people: t.with_people ?? [],
+    ...(t.with_people?.length && { with_people: t.with_people }),
     place_id: t.place_id ?? null,
     items: t.items ?? null,
     receipt_path: null,
