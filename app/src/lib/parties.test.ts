@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cleanItems, entryPeople, partyStats, itemLabel, itemsSum, keepOnRename, parseQty, toDrafts, topItems } from './parties'
-import type { Tx } from './types'
+import type { Debt, Tx } from './types'
 
 const tx = (occurred_on: string, items: Tx['items']) => ({ kind: 'expense', amount: 100, occurred_on, items }) as Tx
 
@@ -92,5 +92,24 @@ describe('more than one person', () => {
   it('divides the amount evenly between them in the stats', () => {
     const stats = partyStats([dinner], 'person')
     expect(stats.map((s) => [s.id, s.total, s.count])).toEqual([['p-mike', 750, 1], ['p-mj', 750, 1]])
+  })
+})
+
+describe('partyStats with splits', () => {
+  const entry = { id: 'e1', kind: 'expense', amount: 500, occurred_on: '2026-12-05', person_id: 'p-mike', with_people: ['p-mj'] } as Tx
+  const iou = (id: string, person_id: string, principal: number, direction: Debt['direction'] = 'owed_to_me') =>
+    ({ id, person_id, direction, kind: 'split', entry_id: 'e1', principal }) as Debt
+  it('gives each person their IOU share, not an even division of the entry', () => {
+    const stats = partyStats([entry], 'person', undefined, [iou('d1', 'p-mike', 500), iou('d2', 'p-mj', 500)])
+    expect(stats.map((s) => [s.id, s.total, s.count])).toEqual([['p-mike', 500, 1], ['p-mj', 500, 1]])
+  })
+  it('counts a someone-else-paid entry under the payer at the full amount', () => {
+    const paid = { ...entry, id: 'e2', person_id: 'p-mike', with_people: null, amount: 300 } as Tx
+    const stats = partyStats([paid], 'person', undefined, [{ ...iou('d3', 'p-mike', 300, 'i_owe'), entry_id: 'e2' }])
+    expect(stats.map((s) => [s.id, s.total])).toEqual([['p-mike', 300]])
+  })
+  it('leaves places alone', () => {
+    const p = { ...entry, place_id: 'pl' } as Tx
+    expect(partyStats([p], 'place', undefined, [iou('d1', 'p-mike', 500)])[0].total).toBe(500)
   })
 })

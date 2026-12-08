@@ -5,6 +5,8 @@ import { addToGallery, deleteGallery } from './gallery'
 import { autoPicture } from './picture'
 import { removePhoto, type Photo } from './photos'
 import { parseAmount } from './money'
+import { iousOf } from './split'
+import type { Debt } from './types'
 
 export type PartyKind = 'place' | 'person'
 
@@ -105,15 +107,31 @@ export const isSpend = (t: Tx) => t.kind === 'expense' && !t.is_adjustment
 
 export type PartyStat = { id: string; total: number; count: number; last: string }
 
+/**
+ * What an entry counts for one person or place: an even division among its people, except that an entry with IOUs
+ * gives each IOU's person their share (the principal), and nobody else anything.
+ */
+export function shareOf(t: Tx, k: PartyKind, id: string, debts: Debt[] = []): number {
+  if (k === 'person') {
+    const owed = iousOf(t.id, debts).filter((d) => d.direction === 'owed_to_me')
+    if (owed.length) return owed.filter((d) => d.person_id === id).reduce((s, d) => s + d.principal, 0)
+  }
+  return t.amount / partyIds(t, k).length
+}
+
 /** For each person or place: how much, how many times, and when last. An entry with several people is divided evenly. */
-export function partyStats(txs: Tx[], k: PartyKind, test: (t: Tx) => boolean = isOut): PartyStat[] {
+export function partyStats(txs: Tx[], k: PartyKind, test: (t: Tx) => boolean = isOut, debts: Debt[] = []): PartyStat[] {
   const by = new Map<string, PartyStat>()
   for (const t of txs) {
     if (!test(t)) continue
-    const ids = partyIds(t, k)
+    let ids = partyIds(t, k)
+    if (k === 'person') {
+      const owed = iousOf(t.id, debts).filter((d) => d.direction === 'owed_to_me')
+      if (owed.length) ids = [...new Set(owed.map((d) => d.person_id))]
+    }
     for (const id of ids) {
       const s = by.get(id) ?? { id, total: 0, count: 0, last: t.occurred_on }
-      s.total = Math.round((s.total + t.amount / ids.length) * 100) / 100
+      s.total = Math.round((s.total + shareOf(t, k, id, debts)) * 100) / 100
       s.count++
       if (t.occurred_on > s.last) s.last = t.occurred_on
       by.set(id, s)

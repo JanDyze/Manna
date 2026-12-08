@@ -17,6 +17,7 @@ import { autoPicture } from '../lib/picture'
 import { entryPeople, itemLabel, itemsSum } from '../lib/parties'
 import type { SheetHandle } from './Sheet'
 import { DeleteButton, TicketSheet } from './Ticket'
+import { deleteSplit, iouState, iousOf, splitTotal } from '../lib/split'
 
 const longDate = (s: string) => fromISODate(s).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 
@@ -56,7 +57,8 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
     if (!t) return
     setBusy(true)
     try {
-      await store.remove('transactions', t.id)
+      if (iousOf(t.id, store.current().debts).length) await deleteSplit(store, t)
+      else await store.remove('transactions', t.id)
       void removePhoto(t.receipt_path)
       toast('Deleted', 'nod')
       close()
@@ -77,12 +79,16 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
   const itemized = itemsSum(items)
   const bill = t.recurring_id ? data.recurring.find((r) => r.id === t.recurring_id) : undefined
   const history = t.affects_balance === false
+  const ious = iousOf(t.id, data.debts)
+  const owedIous = ious.filter((d) => d.direction === 'owed_to_me')
+  const iOweIou = ious.find((d) => d.direction === 'i_owe')
+  const payer = iOweIou ? look.person.get(iOweIou.person_id) : undefined
   const note = insight(t, data, look)
 
   const actions = (
     <div className="entry-actions">
       <DeleteButton onDelete={del} busy={busy} />
-      {canCopy(t) && (
+      {canCopy(t) && ious.length === 0 && (
         <button type="button" className="btn soft" onClick={again} disabled={busy}>
           <Glyph name="repeat" size={18} /> Again today
         </button>
@@ -115,7 +121,7 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
         </>
       }
       title={entryTitle(t, look)}
-      amount={<TxAmount tx={t} />}
+      amount={<TxAmount tx={owedIous.length ? { ...t, amount: splitTotal(t, data.debts) } : t} />}
       sub={longDate(t.occurred_on)}
       details={t.details || undefined}
       after={
@@ -145,7 +151,49 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
             </dd>
           </div>
         )}
-        {people.length > 0 && (
+        {owedIous.length > 0 && (
+          <div>
+            <dt>Yours</dt>
+            <dd className="num">{peso(t.amount)}</dd>
+          </div>
+        )}
+        {owedIous.map((d) => {
+          const who = look.person.get(d.person_id)
+          return (
+            <div key={d.id}>
+              <dt>{who?.name ?? 'Someone'}</dt>
+              <dd>
+                <Link to={`/owed/${d.id}`} className="ticket-link" style={{ flexWrap: 'wrap' }}>
+                  {who && <PartyAvatar kind="person" name={who.name} picture={who.picture} path={who.photo_path} size={22} />}
+                  <span className="num">{peso(d.principal)}</span>
+                  <span className="faint"> · {iouState(d, data.transactions)}</span>
+                  <Glyph name="fwd" size={14} />
+                </Link>
+              </dd>
+            </div>
+          )
+        })}
+        {iOweIou && (
+          <>
+            <div>
+              <dt>Paid by</dt>
+              <dd>
+                {payer && <PartyAvatar kind="person" name={payer.name} picture={payer.picture} path={payer.photo_path} size={22} />} {payer?.name ?? 'Someone'}
+              </dd>
+            </div>
+            <div>
+              <dt>You owe</dt>
+              <dd>
+                <Link to={`/owed/${iOweIou.id}`} className="ticket-link" style={{ flexWrap: 'wrap' }}>
+                  <span className="num">{peso(iOweIou.principal)}</span>
+                  <span className="faint"> · {iouState(iOweIou, data.transactions)}</span>
+                  <Glyph name="fwd" size={14} />
+                </Link>
+              </dd>
+            </div>
+          </>
+        )}
+        {people.length > 0 && ious.length === 0 && (
           <div>
             <dt>{t.kind === 'income' ? 'Sent by' : t.kind === 'giving' ? 'Given to' : people.length > 1 ? 'With' : 'For'}</dt>
             <dd className="ticket-people">

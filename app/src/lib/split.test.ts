@@ -3,7 +3,7 @@ import { ACC, CAT, baseData, fakeStore } from './testing'
 import { balances, monthTotals } from './money'
 import { addDays, today } from './dates'
 import type { Debt, Tx } from './types'
-import { deleteSplit, equalShares, isIouOpening, iousOf, letGo, makeLoan, saveSplit, splitProblem, splitTotal, staleIous, updateSplit } from './split'
+import { hideIouOpenings, iouState, splitSub, deleteSplit, equalShares, isIouOpening, iousOf, letGo, makeLoan, saveSplit, splitProblem, splitTotal, staleIous, updateSplit } from './split'
 
 const MIKE = 'p-mike'
 const MJ = 'p-mj'
@@ -324,5 +324,28 @@ describe('makeLoan', () => {
     const { store } = await dinner()
     await makeLoan(store, store.current().debts[0], '2027-01-15')
     expect(store.current().debts[0]).toMatchObject({ kind: 'loan', due_on: '2027-01-15' })
+  })
+})
+
+describe('split display helpers', () => {
+  it('hides opening rows but keeps the expense and repayments', async () => {
+    const { store, made } = await dinner()
+    const all = store.current().transactions
+    const shown = hideIouOpenings(all, store.current().debts)
+    expect(shown.map((t) => t.id)).toEqual([made.txIds[0]])
+    expect(all.length).toBeGreaterThan(shown.length)
+  })
+  it('describes the sub line', async () => {
+    const { store, made } = await dinner()
+    const e = store.current().transactions.find((t) => t.id === made.txIds[0])!
+    expect(splitSub(e, store.current().debts, () => 'x')).toBe('Split · yours ₱500')
+  })
+  it('states: open, part back, settled, let go', () => {
+    const d = { id: 'd', principal: 250, direction: 'owed_to_me', closed_at: null, note: null } as Debt
+    expect(iouState(d, [])).toBe('open')
+    const back = { kind: 'debt_in', debt_id: 'd', amount: 100 } as Tx
+    expect(iouState(d, [back])).toBe('₱100 of ₱250 back')
+    expect(iouState({ ...d, closed_at: 'x' }, [back])).toBe('settled')
+    expect(iouState({ ...d, closed_at: 'x', note: 'Let go' }, [])).toBe('let go')
   })
 })

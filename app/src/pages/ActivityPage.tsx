@@ -19,6 +19,7 @@ import { EntrySheet } from '../components/EntrySheet'
 import { useToast } from '../components/Toast'
 import { AccountFilter, accountFrom, inAccount } from '../components/AccountFilter'
 import { InsightsView } from './InsightsView'
+import { deleteSplit, hideIouOpenings, iousOf, isIouOpening, splitSub, splitTotal } from '../lib/split'
 
 type FilterKey = 'all' | 'spent' | 'in' | 'given' | 'moves' | 'loans'
 const FILTERS: { key: FilterKey; label: string; dot: string; test: (t: Tx) => boolean }[] = [
@@ -89,7 +90,7 @@ export function ActivityPage() {
   const q = query.trim().toLowerCase()
   const scope = useMemo(
     () =>
-      data.transactions.filter((t) => {
+      hideIouOpenings(data.transactions, data.debts).filter((t) => {
         if (!inAccount(accountId)(t)) return false
         if (!q) return monthOf(t.occurred_on) === month
         // searching looks across every month
@@ -102,11 +103,12 @@ export function ActivityPage() {
         const items = (t.items ?? []).map((i) => i.name).join(' ')
         return `${t.note ?? ''} ${t.details ?? ''} ${cat ?? ''} ${acc ?? ''} ${who ?? ''} ${person ?? ''} ${others} ${place ?? ''} ${items} ${t.amount}`.toLowerCase().includes(q)
       }),
-    [data.transactions, month, q, look, accountId],
+    [data.transactions, data.debts, month, q, look, accountId],
   )
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.key, scope.filter(f.test).length])), [scope])
   const shown = useMemo(() => scope.filter(FILTERS.find((f) => f.key === filter)!.test), [scope, filter])
   const days = byDay(shown)
+  const openings = useMemo(() => data.transactions.filter((t) => isIouOpening(t, data.debts) && inAccount(accountId)(t)), [data.transactions, data.debts, accountId])
   const totals = useMemo(() => monthTotals(data.transactions.filter(inAccount(accountId)), month), [data.transactions, month, accountId])
   // one account: its real change this month, transfers in and out included (they aren't income or spending overall)
   const kept = accountId
@@ -187,6 +189,14 @@ export function ActivityPage() {
     }
   }
 
+  /** a split's sub line (with its account), or null for any other entry */
+  function splitLine(t: Tx) {
+    const line = splitSub(t, data.debts, (id) => look.person.get(id)?.name ?? 'Someone')
+    return line && `${line} · ${look.account.get(t.account_id)?.name ?? ''}`
+  }
+  /** the entry, with its whole total as the amount when it's a split I paid */
+  const splitAmount = (t: Tx): Tx => (iousOf(t.id, data.debts).some((d) => d.direction === 'owed_to_me') ? { ...t, amount: splitTotal(t, data.debts) } : t)
+
   function content(t: Tx, isPicked = false) {
     // the store's or person's picture, or the banks', when there's one; else the entry's own picture or icon
     const mark = entryMark(t, look)
@@ -212,11 +222,11 @@ export function ActivityPage() {
                 <Glyph name="receipt" size={13} />
               </span>
             )}
-            {entrySub(t, look)}
+            {splitLine(t) ?? entrySub(t, look)}
           </span>
         </span>
         <span className="row-end">
-          <TxAmount tx={t} />
+          <TxAmount tx={splitAmount(t)} />
           {t.affects_balance === false && <span className="row-tag">history</span>}
           {t.is_adjustment && <span className="row-tag">balance fix</span>}
         </span>
@@ -399,7 +409,10 @@ export function ActivityPage() {
             </div>
           ) : (
             days.map((g) => {
-              const net = g.txs.reduce((s, t) => s + signedFor(t, accountId), 0)
+              // a split's IOU rows aren't listed, but the money did go out: count them with their expense
+              const ids = new Set(g.txs.map((t) => t.id))
+              const hidden = openings.filter((t) => ids.has(data.debts.find((d) => d.id === t.debt_id)?.entry_id ?? ''))
+              const net = [...g.txs, ...hidden].reduce((s, t) => s + signedFor(t, accountId), 0)
               const arrange = canArrange && arranging === g.day
               const diff = daysBetween(g.day, today())
               const name = diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : weekday(g.day)
@@ -648,7 +661,7 @@ function PickBar({
   }
 
   const net = txs.reduce((s, t) => s + signed(t), 0)
-  const copyable = txs.filter(canCopy)
+  const copyable = txs.filter((t) => canCopy(t) && iousOf(t.id, store.data.debts).length === 0)
   const one = n === 1 ? txs[0] : null
 
   async function again() {
@@ -669,7 +682,8 @@ function PickBar({
     setBusy(true)
     try {
       for (const t of txs) {
-        await store.remove('transactions', t.id)
+        if (iousOf(t.id, store.current().debts).length) await deleteSplit(store, t)
+        else await store.remove('transactions', t.id)
         void removePhoto(t.receipt_path)
       }
       toast(n === 1 ? 'Deleted' : `${n} entries deleted`, 'nod')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { GoalEntry, Tx } from './types'
+import type { Debt, GoalEntry, Tx } from './types'
 import { ACC, BILL_ID, CAT } from './testing'
 import { accountEntries, billPayments, budgetEntries, goalMoves } from './views'
 
@@ -77,5 +77,13 @@ describe('accountEntries', () => {
   })
   it('respects the limit', () => {
     expect(ids(accountEntries(ACC.wallet, txs, 2))).toEqual(['b', 'd'])
+  })
+})
+
+describe('accountEntries with splits', () => {
+  it('leaves out the IOU opening rows', () => {
+    const debts = [{ id: 'd1', kind: 'split', direction: 'owed_to_me', entry_id: 'e' }] as Debt[]
+    const txs = [tx({ id: 'e' }), tx({ id: 'o', kind: 'debt_out', debt_id: 'd1' }), tx({ id: 'l', kind: 'debt_out', debt_id: 'loan' })]
+    expect(ids(accountEntries(ACC.wallet, txs, 30, debts)).sort()).toEqual(['e', 'l'])
   })
 })

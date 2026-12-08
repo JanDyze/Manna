@@ -4,7 +4,7 @@ import type { Tx } from '../lib/types'
 import { peso } from '../lib/money'
 import { fromISODate, shiftMonth, thisMonth } from '../lib/dates'
 import { entryTitle } from '../lib/entry'
-import { isIn, isOut, isSpend, partyIds, partyList, partyStats, partyTable, topItems, type PartyKind, type PartyStat } from '../lib/parties'
+import { isIn, isOut, isSpend, partyIds, shareOf, partyList, partyStats, partyTable, topItems, type PartyKind, type PartyStat } from '../lib/parties'
 import { autoPicture } from '../lib/picture'
 import { Glyph } from '../components/Glyph'
 import { PartyAvatar } from '../components/Party'
@@ -45,9 +45,9 @@ export function InsightsView({ onOpenEntry, accountId = null }: { onOpenEntry: (
   const [open, setOpen] = useState<{ kind: PartyKind; id: string } | null>(null)
 
   const txs = useMemo(() => data.transactions.filter((t) => inPeriod(t, period) && inAccount(accountId)(t)), [data.transactions, period, accountId])
-  const places = useMemo(() => partyStats(txs, 'place', isSpend), [txs])
-  const sentTo = useMemo(() => partyStats(txs, 'person', isOut), [txs])
-  const gotFrom = useMemo(() => partyStats(txs, 'person', isIn), [txs])
+  const places = useMemo(() => partyStats(txs, 'place', isSpend, data.debts), [txs, data.debts])
+  const sentTo = useMemo(() => partyStats(txs, 'person', isOut, data.debts), [txs, data.debts])
+  const gotFrom = useMemo(() => partyStats(txs, 'person', isIn, data.debts), [txs, data.debts])
   const items = useMemo(() => topItems(txs).slice(0, 8), [txs])
 
   const spent = txs.filter(isSpend)
@@ -193,8 +193,8 @@ function PartySheet({ kind, id, accountId, onOpenEntry, onClose }: { kind: Party
   const accountName = accountId ? data.accounts.find((a) => a.id === accountId)?.name : undefined
   const outs = mine.filter(isOut)
   const ins = mine.filter(isIn)
-  const outSum = outs.reduce((s, t) => s + t.amount / partyIds(t, kind).length, 0)
-  const inSum = ins.reduce((s, t) => s + t.amount / partyIds(t, kind).length, 0)
+  const outSum = outs.reduce((s, t) => s + shareOf(t, kind, id, data.debts), 0)
+  const inSum = ins.reduce((s, t) => s + shareOf(t, kind, id, data.debts), 0)
   const table = partyTable(kind)
 
   async function pick(v: string | null) {

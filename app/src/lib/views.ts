@@ -1,6 +1,7 @@
 // The history lists the read-only views show: what was paid toward a bill, moved in or out of a goal, counted in a
 // budget, or moved through an account. All newest first.
-import type { GoalEntry, Tx } from './types'
+import type { Debt, GoalEntry, Tx } from './types'
+import { hideIouOpenings } from './split'
 import { categoryShares, withinDay } from './money'
 import { monthOf } from './dates'
 import { isOut } from './parties'
@@ -30,6 +31,6 @@ export function budgetEntries(categoryId: string, month: string, txs: Tx[]): Tx[
 }
 
 /** Entries that moved money in or out of an account (account_id or to_account_id), newest first, at most `limit`. */
-export function accountEntries(accountId: string, txs: Tx[], limit = 30): Tx[] {
-  return newestFirst(txs.filter((t) => t.account_id === accountId || t.to_account_id === accountId)).slice(0, limit)
+export function accountEntries(accountId: string, txs: Tx[], limit = 30, debts: Debt[] = []): Tx[] {
+  return newestFirst(hideIouOpenings(txs, debts).filter((t) => t.account_id === accountId || t.to_account_id === accountId)).slice(0, limit)
 }

@@ -286,3 +286,23 @@ export async function letGo(store: Store, original: Debt, as: 'expense' | 'givin
   }
   return { entryId }
 }
+
+/** Entries without the money rows that opened an IOU (the split entry stands for them). */
+export const hideIouOpenings = (txs: Tx[], debts: Debt[]): Tx[] => (debts.some(isSplit) ? txs.filter((t) => !isIouOpening(t, debts)) : txs)
+
+/** The sub line of a split entry in a list, or null when it isn't one. */
+export function splitSub(t: Tx, debts: Debt[], nameOf: (personId: string) => string): string | null {
+  const ious = iousOf(t.id, debts)
+  const owed = ious.filter((d) => d.direction === 'owed_to_me')
+  if (owed.length) return `Split · yours ${peso(t.amount)}`
+  const mine = ious.find((d) => d.direction === 'i_owe')
+  return mine ? `${nameOf(mine.person_id)} paid · you owe ${peso(mine.principal)}` : null
+}
+
+/** An IOU's state in words: open, settled, let go, or how much is back (paid, when I owe it). */
+export function iouState(d: Debt, txs: Tx[]): string {
+  if (d.closed_at) return /let go/i.test(d.note ?? '') ? 'let go' : 'settled'
+  const paid = repaid(d, txs)
+  if (paid <= 0.004) return 'open'
+  return `${peso(paid)} of ${peso(d.principal)} ${d.direction === 'owed_to_me' ? 'back' : 'paid'}`
+}

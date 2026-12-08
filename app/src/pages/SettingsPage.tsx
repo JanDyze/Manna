@@ -478,7 +478,7 @@ function AccountView({ id, onEdit, onEntry, onClose }: { id: string; onEdit: () 
       sub={used ? 'Has entries, so it can be hidden but not deleted' : undefined}
       actions={actions}
       onClose={onClose}
-      after={<EntryList title="Recent" txs={accountEntries(account.id, data.transactions)} onOpen={onEntry} empty="No entries yet" />}
+      after={<EntryList title="Recent" txs={accountEntries(account.id, data.transactions, 30, data.debts)} onOpen={onEntry} empty="No entries yet" />}
     >
       {card?.limit != null && (
         <>
