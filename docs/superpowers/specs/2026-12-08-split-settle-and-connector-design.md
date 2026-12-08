@@ -46,7 +46,7 @@ in `MigraineTracker/supabase/`.
    Refused for a paused or finished bill. Returns the skipped date and the new one.
 5. **`list_entries` compact mode.** `compact: true` returns each entry as `{id, date, kind, amount, note, category,
    place, person}` (a loan entry's person is the loan's) and allows `limit` up to 500. Totals and `truncated` are
-   unchanged. Piece B replaces `person` with `people`.
+   unchanged. Piece B adds `with_people`.
 6. **Date check.** `todayIn('Asia/Manila')` is computed per request and is correct in the source. Compare the deployed
    `manna-mcp` with the repo (version string in `overview`); redeploy if older. No code change unless the check
    finds a real fault.
@@ -72,9 +72,9 @@ KATY (`manna-mascot` + `app/src/lib/katy.ts`) learns "skip Netflix", using the a
   `with_people` (a trigger on `manna.people`).
 - Insights "who your money goes to": an entry's amount is divided evenly between its people; for a split, each
   person gets their IOU share instead.
-- Picking people: the person picker in the Add form and entry sheet allows several. KATY and the connector take
-  `people: [names]` (the connector's `person` stays, meaning one person). `list_entries`' `person` filter matches any
-  of an entry's people. `tag_entries` gains `add_people` / `people` (replace).
+- Picking people: the Add form gains "Someone else too" for more people after the first. KATY and the connector
+  keep `person` (the first person) and add `with_people: [names]` for the rest. `list_entries`' `person` filter
+  matches any of an entry's people. `tag_entries` stays as it is; `update_entries` sets `with_people` in bulk.
 
 ### Loan payments category
 - New expense category **Loan payments** (icon chosen from those Glyph already draws). Added to
