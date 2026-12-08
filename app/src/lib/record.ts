@@ -4,7 +4,7 @@ import type { Data, useStore } from './store'
 import type { CategoryKind, Recurring, Tx } from './types'
 import { addDays, today } from './dates'
 import { debtLeft, nextDue, peso } from './money'
-import { addDebt, moveForGoal, payBill, recordPayment, savingsAccounts } from './actions'
+import { addDebt, moveForGoal, payBill, recordPayment, savingsAccounts, skipBill } from './actions'
 import { keepPhoto } from './assistant'
 import { removePhoto, type Photo } from './photos'
 import { addToGallery, deleteGallery, galleryUses } from './gallery'
@@ -78,6 +78,13 @@ export function checkReady(e: KatyEntry, data: Data, on = today(), now = Date.no
   const accountChoices = (field: 'account_id' | 'to_account_id', except?: string) => accounts.filter((a) => a.id !== except).map((a) => ({ label: a.name, value: `${field}:${a.id}` }))
 
   if (e.kind === 'note') return (e.note ?? '').trim() ? { ...e, status: 'ready', missing: undefined, question: undefined, choices: undefined } : need(e, 'what', 'What should I remember?')
+  // skipping a bill this time moves no money: the bill gives the name and amount shown
+  if (e.kind === 'bill_skip') {
+    const bill = data.recurring.find((r) => r.id === e.bill_id)
+    if (!bill) return need(e, 'what', 'Skip which bill?')
+    if (!bill.active) return need(e, 'what', `${bill.title} isn’t waiting for a payment.`)
+    return { ...e, amount: bill.amount, note: bill.title, occurred_on: e.occurred_on ?? on, status: 'ready', missing: undefined, question: undefined, choices: undefined }
+  }
   if (!e.amount || e.amount <= 0) return e.status === 'needs' && e.missing === 'amount' ? e : need(e, 'amount', 'How much was it?')
 
   if (PLAN_KINDS.includes(e.kind)) return checkPlan(e, data, on, need, has, accountChoices)
@@ -288,6 +295,15 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
     rec.billBefore = { next_due: bill.next_due, payments_left: bill.payments_left ?? null, active: bill.active }
     const { tx } = await payBill(store, bill, { accountId: e.account_id, amount: e.amount ?? undefined, on: e.occurred_on })
     rec.txIds.push(tx.id)
+    return rec
+  }
+
+  if (e.kind === 'bill_skip') {
+    const bill = data.recurring.find((r) => r.id === e.bill_id) as Recurring | undefined
+    if (!bill) throw new Error('That bill isn’t on your list anymore.')
+    rec.billId = bill.id
+    rec.billBefore = { next_due: bill.next_due, payments_left: bill.payments_left ?? null, active: bill.active }
+    await skipBill(store, bill)
     return rec
   }
 

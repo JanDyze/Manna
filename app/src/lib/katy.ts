@@ -17,7 +17,7 @@ import { snapshot } from './katyReads'
  * bill or regular income to be reminded of), loan_paid (money paid back on a loan, either way) and budget (a category's
  * monthly limit).
  */
-export type KatyKind = 'expense' | 'income' | 'giving' | 'transfer' | 'lend' | 'borrow' | 'note' | 'bill_paid' | 'goal_new' | 'goal_add' | 'bill_new' | 'loan_paid' | 'budget'
+export type KatyKind = 'expense' | 'income' | 'giving' | 'transfer' | 'lend' | 'borrow' | 'note' | 'bill_paid' | 'bill_skip' | 'goal_new' | 'goal_add' | 'bill_new' | 'loan_paid' | 'budget'
 export type Missing = 'amount' | 'what' | 'account' | 'to_account' | 'grouping' | 'duplicate' | 'date'
 export type Choice = { label: string; value: string }
 export type KatyEntry = {
@@ -63,7 +63,7 @@ export type KatyTurn = { role: 'user' | 'assistant'; text: string }
 export type KatyReply = { reply: string; entries: KatyEntry[]; photos: PhotoUse[]; usage: Usage | null; offline: boolean; limited?: { resetsOn: string } }
 export type UsualKind = 'expense' | 'income' | 'giving'
 
-const KINDS: readonly string[] = ['expense', 'income', 'giving', 'transfer', 'lend', 'borrow', 'note', 'bill_paid', 'goal_new', 'goal_add', 'bill_new', 'loan_paid', 'budget']
+const KINDS: readonly string[] = ['expense', 'income', 'giving', 'transfer', 'lend', 'borrow', 'note', 'bill_paid', 'bill_skip', 'goal_new', 'goal_add', 'bill_new', 'loan_paid', 'budget']
 const MISSING: readonly string[] = ['amount', 'what', 'account', 'to_account', 'grouping', 'duplicate', 'date']
 const cents = (n: number) => Math.round(n * 100) / 100
 
@@ -149,7 +149,7 @@ const AMOUNT_QUESTION: Partial<Record<KatyKind, string>> = { goal_new: 'How much
 
 /** An on-phone reading as a draft: never saved without a tap. */
 export function fromLocal(e: Entry, i: number): KatyEntry {
-  const noAmount = e.kind !== 'note' && !(e.amount > 0)
+  const noAmount = e.kind !== 'note' && e.kind !== 'bill_skip' && !(e.amount > 0)
   return {
     ref: `local-${Date.now().toString(36)}-${i}`,
     status: 'needs',

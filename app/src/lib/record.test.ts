@@ -11,6 +11,10 @@ const ON = '2026-11-30'
 const ready = (e: Partial<KatyEntry>): KatyEntry => ({ ref: 'e1', status: 'ready', kind: 'expense', amount: 180, category_id: CAT.food, account_id: ACC.gcash, occurred_on: ON, ...e })
 
 describe('checkReady', () => {
+  it('a skip needs no amount and takes the bill’s name', () => {
+    const r = checkReady(ready({ kind: 'bill_skip', bill_id: BILL_ID, amount: null, category_id: undefined, account_id: undefined }), baseData(), ON)
+    expect(r).toMatchObject({ status: 'ready', amount: 1850, note: 'Meralco' })
+  })
   it('asks for a missing amount', () => {
     const r = checkReady(ready({ amount: null }), baseData(), ON)
     expect(r).toMatchObject({ status: 'needs', missing: 'amount' })
@@ -104,6 +108,14 @@ describe('recordEntry and undoRecord', () => {
     await undoRecord(s, rec)
     expect(s.current().recurring[0].next_due).toBe('2026-12-06')
     expect(s.current().transactions).toHaveLength(0)
+  })
+  it('skips a bill without a payment, and undo puts the date back', async () => {
+    const s = fakeStore(baseData())
+    const rec = await recordEntry(s, ready({ kind: 'bill_skip', bill_id: BILL_ID, amount: 1850, category_id: undefined }))
+    expect(s.current().recurring[0].next_due).toBe('2027-01-06')
+    expect(s.current().transactions).toHaveLength(0)
+    await undoRecord(s, rec)
+    expect(s.current().recurring[0].next_due).toBe('2026-12-06')
   })
   it('keeps a note, and undo removes it', async () => {
     const s = fakeStore(baseData())

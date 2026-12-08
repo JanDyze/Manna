@@ -8,7 +8,7 @@ import { answer, says } from './katyReads'
 import { uploadPhoto, type Photo } from './photos'
 import { readReceipt, ReaderUnavailable, type ReadReceipt } from './receipt'
 
-export type EntryKind = 'expense' | 'income' | 'giving' | 'transfer' | 'lend' | 'borrow' | 'note' | 'bill_paid' | 'goal_new' | 'goal_add' | 'bill_new' | 'loan_paid' | 'budget'
+export type EntryKind = 'expense' | 'income' | 'giving' | 'transfer' | 'lend' | 'borrow' | 'note' | 'bill_paid' | 'bill_skip' | 'goal_new' | 'goal_add' | 'bill_new' | 'loan_paid' | 'budget'
 export type Entry = {
   kind: EntryKind
   /** for a note: money mentioned, if any (0 when none) */
@@ -244,6 +244,15 @@ function readPlan(message: string, data: Data): { reply: string; entries: Entry[
     return {
       reply: cat ? `A monthly limit for ${cat.name}. Check it and tap Save.` : 'A monthly limit for which category?',
       entries: [{ ...base, kind: 'budget', amount: money.amount, category_id: cat?.id }],
+    }
+  }
+
+  // skipping one this time: "skip netflix", "laktaw muna meralco"
+  const skipping = data.recurring.find((r) => r.active && says(message, r.title))
+  if (skipping && /\b(skip|skipped|laktaw|laktawan)\b/i.test(message)) {
+    return {
+      reply: `Skip ${skipping.title} this time? Tap Save.`,
+      entries: [{ ...base, kind: 'bill_skip', amount: skipping.amount, bill_id: skipping.id, note: skipping.title }],
     }
   }
 

@@ -64,6 +64,10 @@ describe('KATY answers questions about their money (on the phone)', () => {
 })
 
 describe('KATY records goals, bills, loan payments and limits (on the phone)', () => {
+  it('skipping a bill this time', async () => {
+    const { entries } = await read('skip meralco this month')
+    expect(entries[0]).toMatchObject({ kind: 'bill_skip', bill_id: BILL_ID, note: 'Meralco', status: 'ready' })
+  })
   it('a new goal, with a target date', async () => {
     const { entries } = await read('new goal emergency fund 30k by June')
     expect(entries[0]).toMatchObject({ kind: 'goal_new', amount: 30000, note: 'Emergency fund', target_on: '2027-06-30', status: 'ready' })

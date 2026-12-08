@@ -5,7 +5,7 @@ import type { KatyEntry } from '../../lib/katy'
 import { Glyph } from '../Glyph'
 
 const KIND_WORD: Record<KatyEntry['kind'], string> = {
-  expense: 'Spent', income: 'Received', giving: 'Given', transfer: 'Moved', lend: 'Lent', borrow: 'Borrowed', note: 'Note', bill_paid: 'Bill paid',
+  expense: 'Spent', income: 'Received', giving: 'Given', transfer: 'Moved', lend: 'Lent', borrow: 'Borrowed', note: 'Note', bill_paid: 'Bill paid', bill_skip: 'Skipped',
   goal_new: 'New goal', goal_add: 'Set aside', bill_new: 'New bill', loan_paid: 'Paid back', budget: 'Monthly limit',
 }
 const EVERY: Record<string, string> = { weekly: 'Every week', monthly: 'Every month', yearly: 'Every year' }
@@ -29,6 +29,7 @@ export function useEntryWords() {
       }
     if (e.kind === 'bill_new')
       return { title: e.note || KIND_WORD.bill_new, line: [cat, EVERY[e.frequency ?? 'monthly'], e.next_due && `next ${fmtDate(e.next_due)}`, acc].filter(Boolean).join(' · '), amount: money }
+    if (e.kind === 'bill_skip') return { title: e.note || 'A bill', line: 'Skipped this time, nothing paid', amount: '' }
     if (e.kind === 'budget') return { title: cat ?? 'A category', line: 'Monthly limit', amount: money }
     if (e.kind === 'loan_paid') {
       const d = e.debt_id ? look.debt.get(e.debt_id) : undefined
