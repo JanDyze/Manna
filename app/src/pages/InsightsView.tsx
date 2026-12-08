@@ -12,6 +12,7 @@ import { Picture } from '../components/Picture'
 import { PicturePicker } from '../components/PicturePicker'
 import { TxAmount } from '../components/Bits'
 import { Sheet, type SheetHandle } from '../components/Sheet'
+import { useGone } from '../components/Ticket'
 import { useToast } from '../components/Toast'
 import { inAccount } from '../components/AccountFilter'
 
@@ -184,6 +185,7 @@ function PartySheet({ kind, id, accountId, onOpenEntry, onClose }: { kind: Party
   const [busy, setBusy] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const [editing, setEditing] = useState(false)
+  useGone(!p, onClose)
   if (!p) return null
 
   // with one account picked in Activity, only that account's entries here too
@@ -259,7 +261,7 @@ function PartySheet({ kind, id, accountId, onOpenEntry, onClose }: { kind: Party
   )
 
   return (
-    <Sheet ref={sheet} label={p.name} className="party-sheet" focus="sheet" onClose={onClose} foot={actions}>
+    <Sheet ref={sheet} label={`${p.name} details`} className="party-sheet" focus="sheet" onClose={onClose} foot={actions}>
       <div className="party-hero">
         {editing ? (
           <button type="button" className="party-hero-photo" aria-label={hasPic ? 'Change the picture' : 'Add a picture'} onClick={() => setChoosing(true)} disabled={busy}>
@@ -275,12 +277,13 @@ function PartySheet({ kind, id, accountId, onOpenEntry, onClose }: { kind: Party
         )}
         <div className="party-name-row">
           {editing ? (
-            <input className="input party-name" value={name} aria-label="Name" maxLength={kind === 'place' ? 80 : 60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void save()} disabled={busy} />
+            <input className="input party-name" autoFocus value={name} aria-label="Name" maxLength={kind === 'place' ? 80 : 60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void save()} disabled={busy} />
           ) : (
             <h2 className="party-name">{p.name}</h2>
           )}
         </div>
         <p className="small muted">{kind === 'place' ? 'Place' : 'Person'}{editing && <> · tap the picture to {hasPic ? 'change' : 'choose'} it</>}</p>
+        {editing && <p className="tiny muted">Pictures save as you pick them</p>}
         {accountName && <p className="small muted">Showing {accountName} only</p>}
       </div>
       {editing && choosing &&<PicturePicker kind={kind} name={p.name} value={p.picture ?? null} onPick={(v) => void pick(v)} onClose={() => setChoosing(false)} />}

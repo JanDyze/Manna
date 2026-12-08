@@ -55,10 +55,16 @@ export function Tile({ icon, tone, size = 20 }: { icon: string; tone?: string; s
 }
 
 /** An account's picture: its bank's or e-wallet's logo when it's named after one, otherwise the kind's icon. */
-export function AccountMark({ name, kind, size = 20, tile = false }: { name: string; kind: Account['kind']; size?: number; tile?: boolean }) {
+export function AccountMark({ name, kind, size = 20, tile = false, className = '' }: { name: string; kind: Account['kind']; size?: number; tile?: boolean; className?: string }) {
   const brand = brandFor(name)
-  if (brand) return <img className={tile ? 'tile brand-tile' : 'brand-mark'} src={brand.logo} alt="" width={tile ? undefined : size} height={tile ? undefined : size} />
-  return tile ? <Tile icon={ACCOUNT_ICON[kind]} size={size} /> : <Glyph name={ACCOUNT_ICON[kind]} size={size} />
+  if (brand) return <img className={tile ? `tile brand-tile${className ? ` ${className}` : ''}` : 'brand-mark'} src={brand.logo} alt="" width={tile ? undefined : size} height={tile ? undefined : size} />
+  return tile ? (
+    <span className={`tile${className ? ` ${className}` : ''}`}>
+      <Glyph name={ACCOUNT_ICON[kind]} size={size} />
+    </span>
+  ) : (
+    <Glyph name={ACCOUNT_ICON[kind]} size={size} />
+  )
 }
 
 export function initials(name: string) {

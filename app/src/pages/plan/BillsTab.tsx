@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useStore } from '../../lib/store'
 import type { BillKind, Frequency, Recurring } from '../../lib/types'
-import { frequencyLabel, parseAmount, paymentsLeftLabel, peso, upcoming } from '../../lib/money'
+import { frequencyLabel, nextDue, parseAmount, paymentsLeftLabel, peso, upcoming } from '../../lib/money'
 import { addDays, daysBetween, dueLabel, endOfMonth, nextDayOfMonth, shortDate, today } from '../../lib/dates'
 import { DateField } from '../../components/DateField'
 import { paidMessage, payBill, skipBill } from '../../lib/actions'
@@ -9,7 +9,7 @@ import { AccountMark, Tile } from '../../components/Bits'
 import { Glyph } from '../../components/Glyph'
 import { Mascot } from '../../components/Mascot'
 import { Sheet, type SheetHandle } from '../../components/Sheet'
-import { DeleteButton, EntryList, TicketSheet } from '../../components/Ticket'
+import { DeleteButton, EntryList, GoneClose, TicketSheet, useGone } from '../../components/Ticket'
 import { EntrySheet } from '../../components/EntrySheet'
 import { billPayments } from '../../lib/views'
 import { MoneyField } from '../../components/Pickers'
@@ -152,11 +152,6 @@ export function BillsTab() {
   )
 }
 
-function GoneClose({ onClose }: { onClose: () => void }) {
-  useEffect(() => onClose(), [onClose])
-  return null
-}
-
 const KIND_PILL: Record<string, string> = { expense: 'Bill', income: 'Income', giving: 'Giving', transfer: 'Card payment' }
 
 /** One bill, read-only, as a ticket. Pay stays the main action while it is active; Edit opens the form. */
@@ -167,10 +162,7 @@ function BillView({ id, busy, pay, onEdit, onEntry, onClose }: { id: string; bus
   const sheet = useRef<SheetHandle>(null)
   const [working, setWorking] = useState(false)
   const bill = data.recurring.find((r) => r.id === id)
-  const gone = !bill
-  useEffect(() => {
-    if (gone) onClose()
-  }, [gone, onClose])
+  useGone(!bill, onClose)
   if (!bill) return null
   const close = () => sheet.current?.close()
   const card = bill.kind === 'transfer'
@@ -184,8 +176,9 @@ function BillView({ id, busy, pay, onEdit, onEntry, onClose }: { id: string; bus
     if (!bill) return
     setWorking(true)
     try {
+      const next = nextDue(bill)
       await skipBill(store, bill)
-      toast('Skipped this one', 'nod')
+      toast(`Skipped · next due ${shortDate(next)}`, 'nod')
     } catch (e) {
       toast((e as Error).message, 'worry')
     } finally {
@@ -194,15 +187,13 @@ function BillView({ id, busy, pay, onEdit, onEntry, onClose }: { id: string; bus
   }
   async function del() {
     if (!bill) return
-    setWorking(true)
+    // slide away first (its onClose clears the page state), then remove; a failure still toasts
+    close()
     try {
       await store.remove('recurring', bill.id)
       toast('Bill deleted · past payments stay in Activity', 'nod')
-      close()
-      onClose()
     } catch (e) {
       toast((e as Error).message, 'worry')
-      setWorking(false)
     }
   }
 
@@ -248,9 +239,9 @@ function BillView({ id, busy, pay, onEdit, onEntry, onClose }: { id: string; bus
       {bill.active && (
         <div>
           <dt>Next due</dt>
-          <dd>
-            {shortDate(bill.next_due)} <span className={`pill${daysBetween(today(), bill.next_due) < 0 ? ' bad' : daysBetween(today(), bill.next_due) <= 3 ? ' gold' : ''}`}>{dueLabel(bill.next_due)}</span>{' '}
-            <button type="button" className="ticket-link" style={{ background: 'none', border: 0, padding: '8px 4px', font: 'inherit', fontWeight: 600 }} onClick={skip} disabled={off}>
+          <dd className="ticket-people">
+            {shortDate(bill.next_due)} <span className={`pill${daysBetween(today(), bill.next_due) < 0 ? ' bad' : daysBetween(today(), bill.next_due) <= 3 ? ' gold' : ''}`}>{dueLabel(bill.next_due)}</span>
+            <button type="button" className="ticket-link" onClick={skip} disabled={off}>
               Skip this one
             </button>
           </dd>

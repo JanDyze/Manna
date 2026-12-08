@@ -1179,13 +1179,19 @@ html.vt-add-close::view-transition-old(root) { z-index: 1; animation: add-grow .
 .ticket-rows dd .ic { --ic-accent: var(--gold); color: var(--ink-2); }
 .ticket-receipt { padding: 8px 0; }
 .ticket-link { display: inline-flex; align-items: center; gap: 4px; color: var(--gold-ink); text-decoration: none; font-weight: 600; }
+button.ticket-link { background: none; border: 0; padding: 8px 4px; font: inherit; font-weight: 600; cursor: pointer; }
+.ticket-list { margin-top: 12px; }
+.ticket-list .grow { min-width: 0; }
+.ticket-list .grow > span { display: block; }
+.ticket-rows dd:has(.bar) { flex: 1; flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
+.ticket-rows dd .bar { flex: 1 1 64px; min-width: 64px; }
 .ticket-katy { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 8px 12px 8px 6px; border-radius: 16px; background: var(--sand); }
 .ticket-katy .hand { font-size: 19px; line-height: 1.15; }
 .entry-actions { display: flex; gap: 8px; margin-top: 16px; }
 .entry-actions .btn { min-height: 52px; }
 .entry-actions .btn.danger { padding: 0 16px; flex: none; transition: padding .2s, background .2s; }
 .entry-actions .btn.danger.is-armed { background: var(--bad); color: #fff; animation: armed .3s; }
-.entry-actions .grow-btn { flex: 1; }
+.entry-actions .grow-btn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .entry-actions .btn .ic { --ic-accent: var(--gold); }
 .entry-actions .btn.soft { flex: none; }
 /* the pick bar stands in for the tab bar */

@@ -153,13 +153,14 @@ function ImageSheet({ image, onClose }: { image: GalleryImage; onClose: () => vo
   )
 
   return (
-    <Sheet ref={sheet} title={image.label || 'Photo'} onClose={onClose} foot={actions}>
+    <Sheet ref={sheet} label={`${image.label || 'Photo'} details`} focus="sheet" onClose={onClose} foot={actions}>
       <div className="gallery-view">{url ? <img src={url} alt={image.label || 'Photo'} /> : <Glyph name="image" size={40} />}</div>
       {editing ? (
         <div className="field">
           <label htmlFor="gallery-label">Label</label>
           <input
             id="gallery-label"
+            autoFocus
             value={label}
             maxLength={80}
             placeholder="e.g. Aling Nena’s store"
@@ -169,8 +170,14 @@ function ImageSheet({ image, onClose }: { image: GalleryImage; onClose: () => vo
         </div>
       ) : (
         <div className="field">
-          <label>Label</label>
+          <p className="label">Label</p>
           <p style={{ margin: 0 }} className={image.label ? undefined : 'faint'}>{image.label || 'No label'}</p>
+        </div>
+      )}
+      {!editing && used && (
+        <div className="field">
+          <p className="label">Used for</p>
+          <p style={{ margin: 0 }}>{used}</p>
         </div>
       )}
     </Sheet>

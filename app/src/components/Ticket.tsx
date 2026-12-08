@@ -73,6 +73,19 @@ export function TicketSheet({
   )
 }
 
+/** Calls onClose once the thing a view shows is gone (deleted elsewhere), so the sheet doesn't hang on nothing. */
+export function useGone(gone: boolean, onClose: () => void) {
+  useEffect(() => {
+    if (gone) onClose()
+  }, [gone, onClose])
+}
+
+/** Closes the page's state as soon as it renders: for an edit form whose item has been deleted. */
+export function GoneClose({ onClose }: { onClose: () => void }) {
+  useGone(true, onClose)
+  return null
+}
+
 /** Tap twice to delete: the first tap arms it ("Tap again") for 3.2 s. */
 export function DeleteButton({ onDelete, busy, label = 'Delete' }: { onDelete: () => void | Promise<void>; busy?: boolean; label?: string }) {
   const [confirm, setConfirm] = useState(false)

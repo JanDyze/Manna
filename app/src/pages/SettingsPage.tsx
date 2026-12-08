@@ -13,7 +13,7 @@ import { ACCOUNT_ICON, ACCOUNT_KIND_LABEL, AccountMark, Tile, initials } from '.
 import { Glyph } from '../components/Glyph'
 import { IconPicker } from '../components/IconPicker'
 import { Sheet, type SheetHandle } from '../components/Sheet'
-import { DeleteButton, EntryList, TicketSheet } from '../components/Ticket'
+import { DeleteButton, EntryList, GoneClose, TicketSheet, useGone } from '../components/Ticket'
 import { EntrySheet } from '../components/EntrySheet'
 import { accountEntries } from '../lib/views'
 import { MoneyField } from '../components/Pickers'
@@ -408,11 +408,6 @@ export function SettingsPage() {
   )
 }
 
-function GoneClose({ onClose }: { onClose: () => void }) {
-  useEffect(() => onClose(), [onClose])
-  return null
-}
-
 /** One account or card, read-only, as a ticket. Edit opens the form; Hide and Delete live here. */
 function AccountView({ id, onEdit, onEntry, onClose }: { id: string; onEdit: () => void; onEntry: (id: string) => void; onClose: () => void }) {
   const store = useStore()
@@ -421,10 +416,7 @@ function AccountView({ id, onEdit, onEntry, onClose }: { id: string; onEdit: () 
   const sheet = useRef<SheetHandle>(null)
   const [working, setWorking] = useState(false)
   const account = data.accounts.find((a) => a.id === id)
-  const gone = !account
-  useEffect(() => {
-    if (gone) onClose()
-  }, [gone, onClose])
+  useGone(!account, onClose)
   if (!account) return null
   const b = balances(data.accounts, data.transactions).get(account.id) ?? 0
   const isCard = account.kind === 'card'
@@ -447,14 +439,13 @@ function AccountView({ id, onEdit, onEntry, onClose }: { id: string; onEdit: () 
   }
   async function del() {
     if (!account) return
-    setWorking(true)
+    // slide away first (its onClose clears the page state), then remove; a failure still toasts
+    sheet.current?.close()
     try {
       await store.remove('accounts', account.id)
       toast('Account deleted', 'nod')
-      sheet.current?.close()
     } catch (e) {
       toast((e as Error).message, 'worry')
-      setWorking(false)
     }
   }
 
@@ -475,7 +466,7 @@ function AccountView({ id, onEdit, onEntry, onClose }: { id: string; onEdit: () 
       sheetRef={sheet}
       label={`${account.name} details`}
       ticketClass="ticket-expense"
-      mark={<AccountMark name={account.name} kind={account.kind} tile />}
+      mark={<AccountMark name={account.name} kind={account.kind} tile size={26} className="ticket-tile" />}
       pills={
         <>
           <span className="pill">{ACCOUNT_KIND_LABEL[account.kind]}</span>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import type { Goal } from '../../lib/types'
@@ -12,7 +12,7 @@ import { Glyph } from '../../components/Glyph'
 import { IconPicker } from '../../components/IconPicker'
 import { Mascot } from '../../components/Mascot'
 import { Sheet, type SheetHandle } from '../../components/Sheet'
-import { DeleteButton, TicketSheet } from '../../components/Ticket'
+import { DeleteButton, GoneClose, TicketSheet, useGone } from '../../components/Ticket'
 import { goalMoves } from '../../lib/views'
 import { AccountChips, MoneyField } from '../../components/Pickers'
 import { useToast } from '../../components/Toast'
@@ -110,11 +110,6 @@ export function GoalsTab() {
   )
 }
 
-function GoneClose({ onClose }: { onClose: () => void }) {
-  useEffect(() => onClose(), [onClose])
-  return null
-}
-
 /** One goal, read-only, as a ticket. Add money stays the main action while it is open; Edit opens the form. */
 function GoalView({ id, onEdit, onAdd, onClose }: { id: string; onEdit: () => void; onAdd: (g: Goal) => void; onClose: () => void }) {
   const store = useStore()
@@ -123,10 +118,7 @@ function GoalView({ id, onEdit, onAdd, onClose }: { id: string; onEdit: () => vo
   const sheet = useRef<SheetHandle>(null)
   const [working, setWorking] = useState(false)
   const goal = data.goals.find((g) => g.id === id)
-  const gone = !goal
-  useEffect(() => {
-    if (gone) onClose()
-  }, [gone, onClose])
+  useGone(!goal, onClose)
   if (!goal) return null
   const closed = !!goal.closed_at
   const saved = goalSaved(goal, data.goal_entries)
@@ -148,14 +140,24 @@ function GoalView({ id, onEdit, onAdd, onClose }: { id: string; onEdit: () => vo
   }
   async function del() {
     if (!goal) return
-    setWorking(true)
+    // slide away first (its onClose clears the page state), then remove; a failure still toasts
+    sheet.current?.close()
     try {
       await store.remove('goals', goal.id)
       toast('Goal deleted', 'nod')
-      sheet.current?.close()
-      onClose()
     } catch (e) {
       toast((e as Error).message, 'worry')
+    }
+  }
+  async function reopen() {
+    if (!goal) return
+    setWorking(true)
+    try {
+      await store.update('goals', goal.id, { closed_at: null })
+      toast(`${goal.name} is open again`, 'nod')
+    } catch (e) {
+      toast((e as Error).message, 'worry')
+    } finally {
       setWorking(false)
     }
   }
@@ -214,13 +216,11 @@ function GoalView({ id, onEdit, onAdd, onClose }: { id: string; onEdit: () => vo
       <div>
         <dt>Progress</dt>
         <dd>
-          {Math.min(100, Math.round(pct))}%{' '}
-          {!closed && (
-            <button type="button" className="ticket-link" style={{ background: 'none', border: 0, padding: '8px 4px', font: 'inherit', fontWeight: 600 }} onClick={markDone} disabled={working}>
-              Mark done
-            </button>
-          )}
+          {Math.min(100, Math.round(pct))}%
           <Bar pct={pct} thick tone={pct >= 100 ? 'good' : 'gold'} label={`${goal.name} progress`} />
+          <button type="button" className="ticket-link" onClick={closed ? reopen : markDone} disabled={working}>
+            {closed ? 'Reopen' : 'Mark done'}
+          </button>
         </dd>
       </div>
       {left > 0 && (
