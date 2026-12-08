@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import type { Goal } from '../../lib/types'
@@ -11,8 +11,9 @@ import { Bar, Tile } from '../../components/Bits'
 import { Glyph } from '../../components/Glyph'
 import { IconPicker } from '../../components/IconPicker'
 import { Mascot } from '../../components/Mascot'
-import { useConfirm } from '../../components/Confirm'
-import { Sheet } from '../../components/Sheet'
+import { Sheet, type SheetHandle } from '../../components/Sheet'
+import { DeleteButton, TicketSheet } from '../../components/Ticket'
+import { goalMoves } from '../../lib/views'
 import { AccountChips, MoneyField } from '../../components/Pickers'
 import { useToast } from '../../components/Toast'
 
@@ -20,7 +21,7 @@ import { useToast } from '../../components/Toast'
 export function GoalsTab() {
   const store = useStore()
   const { data } = store
-  const [editing, setEditing] = useState<Goal | 'new' | null>(null)
+  const [open, setOpen] = useState<{ goal: Goal; mode: 'view' | 'edit' } | 'new' | null>(null)
   const [adding, setAdding] = useState<Goal | null>(null)
   const goals = data.goals.filter((g) => !g.closed_at)
   const done = data.goals.filter((g) => g.closed_at)
@@ -54,7 +55,7 @@ export function GoalsTab() {
           }
           return (
             <li key={g.id} className="card">
-              <button className="row" style={{ width: '100%', background: 'none', border: 0, padding: 0, textAlign: 'left' }} onClick={() => setEditing(g)} aria-label={`Edit ${g.name}`}>
+              <button className="row" style={{ width: '100%', background: 'none', border: 0, padding: 0, textAlign: 'left' }} onClick={() => setOpen({ goal: g, mode: 'view' })} aria-label={`${g.name} details`}>
                 <Tile icon={g.icon} tone="gold" />
                 <div className="grow">
                   <p className="item-title" style={{ fontWeight: 600 }}>{g.name}</p>
@@ -79,21 +80,160 @@ export function GoalsTab() {
         })}
       </ul>
 
-      {done.length > 0 && <p className="small muted" style={{ padding: '0 4px' }}>Reached: {done.map((g) => g.name).join(', ')}</p>}
+      {done.length > 0 && (
+        <p className="small muted" style={{ padding: '0 4px' }}>
+          Reached:{' '}
+          {done.map((g, i) => (
+            <span key={g.id}>
+              {i > 0 && ', '}
+              <button type="button" className="link" style={{ background: 'none', border: 0, padding: 0, margin: 0, font: 'inherit' }} onClick={() => setOpen({ goal: g, mode: 'view' })}>{g.name}</button>
+            </span>
+          ))}
+        </p>
+      )}
 
-      <button className="btn soft block" onClick={() => setEditing('new')}>
+      <button className="btn soft block" onClick={() => setOpen('new')}>
         <Glyph name="plus" size={18} />
         New goal
       </button>
 
-      {editing && <GoalSheet goal={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {open === 'new' && <GoalSheet goal={null} onClose={() => setOpen(null)} />}
+      {open && open !== 'new' && open.mode === 'edit' && (() => {
+        const live = data.goals.find((g) => g.id === open.goal.id)
+        return live ? <GoalSheet goal={live} onClose={() => setOpen({ goal: live, mode: 'view' })} /> : <GoneClose onClose={() => setOpen(null)} />
+      })()}
+      {open && open !== 'new' && open.mode === 'view' && (
+        <GoalView id={open.goal.id} onEdit={() => setOpen({ goal: open.goal, mode: 'edit' })} onAdd={setAdding} onClose={() => setOpen(null)} />
+      )}
       {adding && <AddMoneySheet goal={adding} onClose={() => setAdding(null)} />}
     </>
   )
 }
 
+function GoneClose({ onClose }: { onClose: () => void }) {
+  useEffect(() => onClose(), [onClose])
+  return null
+}
+
+/** One goal, read-only, as a ticket. Add money stays the main action while it is open; Edit opens the form. */
+function GoalView({ id, onEdit, onAdd, onClose }: { id: string; onEdit: () => void; onAdd: (g: Goal) => void; onClose: () => void }) {
+  const store = useStore()
+  const { data } = store
+  const toast = useToast()
+  const sheet = useRef<SheetHandle>(null)
+  const [working, setWorking] = useState(false)
+  const goal = data.goals.find((g) => g.id === id)
+  const gone = !goal
+  useEffect(() => {
+    if (gone) onClose()
+  }, [gone, onClose])
+  if (!goal) return null
+  const closed = !!goal.closed_at
+  const saved = goalSaved(goal, data.goal_entries)
+  const pct = (saved / goal.target) * 100
+  const left = goal.target - saved
+  const moves = goalMoves(goal.id, data.goal_entries).slice(0, 12)
+
+  async function markDone() {
+    if (!goal) return
+    setWorking(true)
+    try {
+      await store.update('goals', goal.id, { closed_at: new Date().toISOString() })
+      toast(`${goal.name} marked done`, 'cheer')
+    } catch (e) {
+      toast((e as Error).message, 'worry')
+    } finally {
+      setWorking(false)
+    }
+  }
+  async function del() {
+    if (!goal) return
+    setWorking(true)
+    try {
+      await store.remove('goals', goal.id)
+      toast('Goal deleted', 'nod')
+      sheet.current?.close()
+      onClose()
+    } catch (e) {
+      toast((e as Error).message, 'worry')
+      setWorking(false)
+    }
+  }
+
+  const actions = (
+    <div className="entry-actions">
+      <DeleteButton onDelete={del} busy={working} />
+      <button type="button" className={`btn ${closed ? 'grow-btn' : 'soft'}`} onClick={onEdit} disabled={working}>
+        <Glyph name="pen" size={18} /> Edit
+      </button>
+      {!closed && (
+        <button type="button" className="btn grow-btn" onClick={() => onAdd(goal)} disabled={working}>
+          <Glyph name="plus" size={18} /> Add money
+        </button>
+      )}
+    </div>
+  )
+
+  return (
+    <TicketSheet
+      sheetRef={sheet}
+      label={`${goal.name} details`}
+      ticketClass="ticket-expense"
+      mark={
+        <span className="tile ticket-tile gold">
+          <Glyph name={goal.icon} size={26} />
+        </span>
+      }
+      pills={closed ? <span className="pill">Done</span> : undefined}
+      title={goal.name}
+      amount={`${peso(saved)} of ${peso(goal.target)}`}
+      sub={goal.target_on ? `By ${shortDate(goal.target_on)}` : undefined}
+      actions={actions}
+      onClose={onClose}
+      after={
+        <section className="ticket-list">
+          <p className="label" style={{ margin: '4px 0 4px' }}>Money in and out</p>
+          {moves.length === 0 ? (
+            <p className="small muted">Nothing put in yet</p>
+          ) : (
+            <ul className="list">
+              {moves.map((m) => (
+                <li key={m.id} className="item">
+                  <span className="grow">
+                    <span className="item-title ellipsis">{shortDate(m.occurred_on)}</span>
+                    {m.note && <span className="item-sub ellipsis">{m.note}</span>}
+                  </span>
+                  <span className={`amount${m.amount > 0 ? ' in' : ''} num`}>{m.amount > 0 ? '+' : '−'}{peso(Math.abs(m.amount))}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      }
+    >
+      <div>
+        <dt>Progress</dt>
+        <dd>
+          {Math.min(100, Math.round(pct))}%{' '}
+          {!closed && (
+            <button type="button" className="ticket-link" style={{ background: 'none', border: 0, padding: '8px 4px', font: 'inherit', fontWeight: 600 }} onClick={markDone} disabled={working}>
+              Mark done
+            </button>
+          )}
+          <Bar pct={pct} thick tone={pct >= 100 ? 'good' : 'gold'} label={`${goal.name} progress`} />
+        </dd>
+      </div>
+      {left > 0 && (
+        <div>
+          <dt>Still to go</dt>
+          <dd>{peso(left)}</dd>
+        </div>
+      )}
+    </TicketSheet>
+  )
+}
+
 function GoalSheet({ goal, onClose }: { goal: Goal | null; onClose: () => void }) {
-  const ask = useConfirm()
   const store = useStore()
   const toast = useToast()
   const [name, setName] = useState(goal?.name ?? '')
@@ -117,19 +257,6 @@ function GoalSheet({ goal, onClose }: { goal: Goal | null; onClose: () => void }
       setError((err as Error).message)
     }
   }
-  async function close() {
-    if (!goal) return
-    await store.update('goals', goal.id, { closed_at: new Date().toISOString() })
-    toast(`${goal.name} marked done`, 'cheer')
-    onClose()
-  }
-  async function remove() {
-    if (!goal || !(await ask({ title: `Delete ${goal.name}?`, body: 'Its saving history goes with it. This can’t be undone.' }))) return
-    await store.remove('goals', goal.id)
-    toast('Goal deleted', 'nod')
-    onClose()
-  }
-
   return (
     <Sheet title={goal ? goal.name : 'New goal'} onClose={onClose}>
       <form onSubmit={save}>
@@ -156,12 +283,6 @@ function GoalSheet({ goal, onClose }: { goal: Goal | null; onClose: () => void }
         </div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn block">Save</button>
-        {goal && (
-          <div className="grid-2">
-            <button type="button" className="btn soft" onClick={close}>Mark done</button>
-            <button type="button" className="btn danger" onClick={remove}>Delete</button>
-          </div>
-        )}
       </form>
     </Sheet>
   )
