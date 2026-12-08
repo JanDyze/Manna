@@ -11,10 +11,9 @@ import { balances, cardStatus, fixedTithe, monthTotals, parseSigned, peso } from
 import { thisMonth } from '../lib/dates'
 import { ACCOUNT_ICON, ACCOUNT_KIND_LABEL, AccountMark, Tile, initials } from '../components/Bits'
 import { Glyph } from '../components/Glyph'
-import { useConfirm } from '../components/Confirm'
 import { IconPicker } from '../components/IconPicker'
 import { Sheet, type SheetHandle } from '../components/Sheet'
-import { EntryList, TicketSheet } from '../components/Ticket'
+import { DeleteButton, EntryList, TicketSheet } from '../components/Ticket'
 import { EntrySheet } from '../components/EntrySheet'
 import { accountEntries } from '../lib/views'
 import { MoneyField } from '../components/Pickers'
@@ -419,7 +418,6 @@ function AccountView({ id, onEdit, onEntry, onClose }: { id: string; onEdit: () 
   const store = useStore()
   const { data } = store
   const toast = useToast()
-  const ask = useConfirm()
   const sheet = useRef<SheetHandle>(null)
   const [working, setWorking] = useState(false)
   const account = data.accounts.find((a) => a.id === id)
@@ -448,13 +446,12 @@ function AccountView({ id, onEdit, onEntry, onClose }: { id: string; onEdit: () 
     }
   }
   async function del() {
-    if (!account || !(await ask({ title: `Delete ${account.name}?`, body: 'It has no entries, so nothing else changes.' }))) return
+    if (!account) return
     setWorking(true)
     try {
       await store.remove('accounts', account.id)
       toast('Account deleted', 'nod')
       sheet.current?.close()
-      onClose()
     } catch (e) {
       toast((e as Error).message, 'worry')
       setWorking(false)
@@ -463,11 +460,7 @@ function AccountView({ id, onEdit, onEntry, onClose }: { id: string; onEdit: () 
 
   const actions = (
     <div className="entry-actions">
-      {!used && (
-        <button type="button" className="btn danger" onClick={() => void del()} disabled={working} aria-label="Delete">
-          <Glyph name="trash" size={18} />
-        </button>
-      )}
+      {!used && <DeleteButton onDelete={del} busy={working} />}
       <button type="button" className="btn soft" onClick={() => void toggleHidden()} disabled={working}>
         <Glyph name={account.archived ? 'eye' : 'eye-off'} size={18} /> {account.archived ? 'Show' : 'Hide'}
       </button>
