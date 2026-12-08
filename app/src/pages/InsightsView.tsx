@@ -4,7 +4,7 @@ import type { Tx } from '../lib/types'
 import { peso } from '../lib/money'
 import { fromISODate, shiftMonth, thisMonth } from '../lib/dates'
 import { entryTitle } from '../lib/entry'
-import { isIn, isOut, isSpend, partyList, partyStats, partyTable, topItems, type PartyKind, type PartyStat } from '../lib/parties'
+import { isIn, isOut, isSpend, partyIds, partyList, partyStats, partyTable, topItems, type PartyKind, type PartyStat } from '../lib/parties'
 import { autoPicture } from '../lib/picture'
 import { Glyph } from '../components/Glyph'
 import { PartyAvatar } from '../components/Party'
@@ -185,14 +185,13 @@ function PartySheet({ kind, id, accountId, onOpenEntry, onClose }: { kind: Party
   const [choosing, setChoosing] = useState(false)
   if (!p) return null
 
-  const key = kind === 'place' ? 'place_id' : 'person_id'
   // with one account picked in Activity, only that account's entries here too
-  const mine = data.transactions.filter((t) => t[key] === id && inAccount(accountId)(t)).sort((a, b) => (a.occurred_on < b.occurred_on ? 1 : -1))
+  const mine = data.transactions.filter((t) => partyIds(t, kind).includes(id) && inAccount(accountId)(t)).sort((a, b) => (a.occurred_on < b.occurred_on ? 1 : -1))
   const accountName = accountId ? data.accounts.find((a) => a.id === accountId)?.name : undefined
   const outs = mine.filter(isOut)
   const ins = mine.filter(isIn)
-  const outSum = outs.reduce((s, t) => s + t.amount, 0)
-  const inSum = ins.reduce((s, t) => s + t.amount, 0)
+  const outSum = outs.reduce((s, t) => s + t.amount / partyIds(t, kind).length, 0)
+  const inSum = ins.reduce((s, t) => s + t.amount / partyIds(t, kind).length, 0)
   const table = partyTable(kind)
 
   async function pick(v: string | null) {

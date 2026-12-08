@@ -97,9 +97,10 @@ export function ActivityPage() {
         const acc = look.account.get(t.account_id)?.name
         const who = t.debt_id ? look.person.get(look.debt.get(t.debt_id)?.person_id ?? '')?.name : ''
         const person = t.person_id ? look.person.get(t.person_id)?.name : ''
+        const others = (t.with_people ?? []).map((id) => look.person.get(id)?.name ?? '').join(' ')
         const place = t.place_id ? look.place.get(t.place_id)?.name : ''
         const items = (t.items ?? []).map((i) => i.name).join(' ')
-        return `${t.note ?? ''} ${t.details ?? ''} ${cat ?? ''} ${acc ?? ''} ${who ?? ''} ${person ?? ''} ${place ?? ''} ${items} ${t.amount}`.toLowerCase().includes(q)
+        return `${t.note ?? ''} ${t.details ?? ''} ${cat ?? ''} ${acc ?? ''} ${who ?? ''} ${person ?? ''} ${others} ${place ?? ''} ${items} ${t.amount}`.toLowerCase().includes(q)
       }),
     [data.transactions, month, q, look, accountId],
   )

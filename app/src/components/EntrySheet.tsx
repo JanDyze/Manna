@@ -14,7 +14,7 @@ import { useToast } from './Toast'
 import { PartyAvatar } from './Party'
 import { Picture } from './Picture'
 import { autoPicture } from '../lib/picture'
-import { itemLabel, itemsSum } from '../lib/parties'
+import { entryPeople, itemLabel, itemsSum } from '../lib/parties'
 import { Sheet, type SheetHandle } from './Sheet'
 
 const longDate = (s: string) => fromISODate(s).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
@@ -80,7 +80,7 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
   const debt = t.debt_id ? look.debt.get(t.debt_id) : undefined
   const person = debt ? look.person.get(debt.person_id) : undefined
   const place = t.place_id ? look.place.get(t.place_id) : undefined
-  const who = t.person_id ? look.person.get(t.person_id) : undefined
+  const people = entryPeople(t).map((id) => look.person.get(id)).filter((p): p is NonNullable<typeof p> => !!p)
   const items = t.items ?? []
   const itemized = itemsSum(items)
   const bill = t.recurring_id ? data.recurring.find((r) => r.id === t.recurring_id) : undefined
@@ -152,11 +152,16 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
                   </dd>
                 </div>
               )}
-              {who && (
+              {people.length > 0 && (
                 <div>
-                  <dt>{t.kind === 'income' ? 'Sent by' : t.kind === 'giving' ? 'Given to' : 'For'}</dt>
+                  <dt>{t.kind === 'income' ? 'Sent by' : t.kind === 'giving' ? 'Given to' : people.length > 1 ? 'With' : 'For'}</dt>
                   <dd>
-                    <PartyAvatar kind="person" name={who.name} picture={who.picture} path={who.photo_path} size={22} /> {who.name}
+                    {people.map((p, i) => (
+                      <span key={p.id}>
+                        {i > 0 && ', '}
+                        <PartyAvatar kind="person" name={p.name} picture={p.picture} path={p.photo_path} size={22} /> {p.name}
+                      </span>
+                    ))}
                   </dd>
                 </div>
               )}

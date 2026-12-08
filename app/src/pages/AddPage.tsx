@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useState, type CSSProperties, type FormEvent 
 import { useSwipe } from '../lib/swipe'
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom'
 import { useStore } from '../lib/store'
-import type { CategoryKind, Tx, TxKind } from '../lib/types'
+import type { CategoryKind, Person, Tx, TxKind } from '../lib/types'
 import { balances, monthTotals, parseAmount, peso } from '../lib/money'
 import { addDays, addMonths, monthOf, today } from '../lib/dates'
 import { DateField } from '../components/DateField'
@@ -88,7 +88,14 @@ export function AddPage() {
   /** who/where and a breakdown make sense for spending, money in and giving */
   const hasParties = kind === 'expense' || kind === 'income' || kind === 'giving'
   const placeOptions = useMemo(() => byUse(data.places, data.transactions, 'place'), [data.places, data.transactions])
-  const personOptions = useMemo(() => byUse(data.people, data.transactions, 'person'), [data.people, data.transactions])
+  // the other people it was with or for ("dinner with Mike and MJ"); the first one is `person`
+  const [others, setOthers] = useState<PartyDraft[]>(() =>
+    (editing?.with_people ?? [])
+      .map((id) => data.people.find((x) => x.id === id))
+      .filter((p): p is Person => !!p)
+      .map((p) => ({ id: p.id, name: p.name, photo: null })),
+  )
+  const personOptions =useMemo(() => byUse(data.people, data.transactions, 'person'), [data.people, data.transactions])
   const catKind = (kind === 'income' || kind === 'giving' ? kind : 'expense') as CategoryKind
   const cats = data.categories.filter((c) => c.kind === catKind && (!c.archived || c.id === categoryId)).sort((a, b) => a.sort - b.sort)
   const bal = useMemo(() => balances(data.accounts, data.transactions), [data.accounts, data.transactions])
@@ -223,10 +230,17 @@ export function AddPage() {
           const personId = await resolveParty(store, 'person', person)
           if (placeId || editing.place_id) row.place_id = placeId
           if (personId || editing.person_id) row.person_id = personId
+          const otherIds: string[] = []
+          for (const o of others) {
+            const id = await resolveParty(store, 'person', o)
+            if (id && id !== personId && !otherIds.includes(id)) otherIds.push(id)
+          }
+          if (otherIds.length || editing.with_people?.length) row.with_people = otherIds
           if (kept.length || editing.items?.length) row.items = kept.length ? kept : null
         } else if (kind === 'transfer') {
           if (editing.place_id) row.place_id = null
           if (editing.person_id) row.person_id = null
+          if (editing.with_people?.length) row.with_people = []
           if (editing.items?.length) row.items = null
         }
         // only sent when there's some, or some to clear, so an older database without the column still saves
@@ -254,7 +268,7 @@ export function AddPage() {
           },
           receipt ? [receipt] : [],
           [],
-          { place: hasParties ? place : undefined, person: hasParties ? person : undefined, affectsBalance: history ? false : undefined },
+          { place: hasParties ? place : undefined, person: hasParties ? person : undefined, others: hasParties ? others : undefined, affectsBalance: history ? false : undefined },
         )
         const feeValue = !isLoan ? parseAmount(fee) : null
         if (feeValue) await store.insert('transactions', feeRow({ kind, account_id: accountId, occurred_on: date, note: note.trim() || null, affects_balance: history ? false : undefined }, feeValue, data.categories, catName))
@@ -354,6 +368,28 @@ export function AddPage() {
     />
   )
 
+  const othersFields = (
+    <>
+      {others.map((o, i) => (
+        <PartyField
+          key={i}
+          kind="person"
+          id={`person-${i + 2}`}
+          label="And"
+          placeholder="Name"
+          value={o}
+          onChange={(d) => setOthers(others.map((x, j) => (j === i ? d : x)))}
+          options={personOptions}
+        />
+      ))}
+      {kind !== 'income' && person.name.trim() && others.length < 9 && (
+        <button type="button" className="btn soft sm" onClick={() => setOthers([...others, emptyParty])}>
+          <Glyph name="plus" size={16} /> Someone else too
+        </button>
+      )}
+    </>
+  )
+
   return (
     <form className={`page add-flow${rise ? ' rise' : ''}`} onSubmit={submit} {...swipe}>
       <div className="topbar">
@@ -447,12 +483,14 @@ export function AddPage() {
             {kind === 'income' ? (
               <>
                 {personField}
+                {othersFields}
                 {placeField}
               </>
             ) : (
               <>
                 {placeField}
                 {personField}
+                {othersFields}
               </>
             )}
             {noteField}

@@ -42,7 +42,9 @@ export function useEntryWords() {
       }
     }
     const title = e.kind === 'note' ? (e.note ?? 'Note') : e.note || e.place || cat || KIND_WORD[e.kind]
-    const who = e.person ? `${e.kind === 'income' ? 'from' : e.kind === 'giving' ? 'to' : e.kind === 'lend' ? 'to' : e.kind === 'borrow' ? 'from' : 'for'} ${e.person}` : undefined
+    const everyone = [e.person, ...(e.with_people ?? [])].filter((x): x is string => !!x?.trim())
+    const names = everyone.length > 1 ? `${everyone.slice(0, -1).join(', ')} and ${everyone.at(-1)}` : everyone[0]
+    const who = names ? `${e.kind === 'income' ? 'from' : e.kind === 'giving' ? 'to' : e.kind === 'lend' ? 'to' : e.kind === 'borrow' ? 'from' : everyone.length > 1 ? 'with' : 'for'} ${names}` : undefined
     const line = [
       e.kind === 'transfer' ? `${acc ?? '?'} → ${to ?? '?'}` : cat,
       e.kind !== 'transfer' && acc ? `${acc}${e.account_assumed ? ' (usual)' : ''}` : undefined,
