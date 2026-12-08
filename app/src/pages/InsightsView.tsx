@@ -183,6 +183,7 @@ function PartySheet({ kind, id, accountId, onOpenEntry, onClose }: { kind: Party
   const [name, setName] = useState(p?.name ?? '')
   const [busy, setBusy] = useState(false)
   const [choosing, setChoosing] = useState(false)
+  const [editing, setEditing] = useState(false)
   if (!p) return null
 
   // with one account picked in Activity, only that account's entries here too
@@ -210,37 +211,79 @@ function PartySheet({ kind, id, accountId, onOpenEntry, onClose }: { kind: Party
     }
   }
 
-  async function rename() {
+  /** Same rename as before. True when there is nothing left to save (so editing can end). */
+  async function rename(): Promise<boolean> {
     const n = name.trim()
-    if (!p || !n || n === p.name) return
-    if (partyList(data, kind).some((x) => x.id !== p.id && x.name.trim().toLowerCase() === n.toLowerCase())) return toast(`There’s already a ${kind} called ${n}.`, 'worry')
+    if (!p || !n || n === p.name) return true
+    if (partyList(data, kind).some((x) => x.id !== p.id && x.name.trim().toLowerCase() === n.toLowerCase())) {
+      toast(`There’s already a ${kind} called ${n}.`, 'worry')
+      return false
+    }
     setBusy(true)
     try {
       await store.update(table, p.id, { name: n })
       toast('Renamed', 'nod')
+      return true
     } catch (e) {
       toast((e as Error).message, 'worry')
+      return false
     } finally {
       setBusy(false)
     }
   }
 
-  return (
-    <Sheet ref={sheet} label={p.name} className="party-sheet" focus="sheet" onClose={onClose}>
-      <div className="party-hero">
-        <button type="button" className="party-hero-photo" aria-label={p.picture || p.photo_path ? 'Change the picture' : 'Add a picture'} onClick={() => setChoosing(true)} disabled={busy}>
-          <PartyAvatar kind={kind} name={p.name} picture={p.picture} path={p.photo_path} size={96} />
-          <span className="party-cam big">
-            <Glyph name="camera" size={16} stroke={2.2} />
-          </span>
+  async function save() {
+    if (await rename()) setEditing(false)
+  }
+
+  function cancel() {
+    setName(p?.name ?? '')
+    setChoosing(false)
+    setEditing(false)
+  }
+
+  const hasPic = !!(p.picture || p.photo_path)
+  const actions = (
+    <div className="entry-actions">
+      {editing ? (
+        <>
+          <button type="button" className="btn soft" onClick={cancel} disabled={busy}>Cancel</button>
+          <button type="button" className="btn grow-btn" onClick={() => void save()} disabled={busy}>Save</button>
+        </>
+      ) : (
+        <button type="button" className="btn grow-btn" onClick={() => setEditing(true)}>
+          <Glyph name="pen" size={18} /> Edit
         </button>
+      )}
+    </div>
+  )
+
+  return (
+    <Sheet ref={sheet} label={p.name} className="party-sheet" focus="sheet" onClose={onClose} foot={actions}>
+      <div className="party-hero">
+        {editing ? (
+          <button type="button" className="party-hero-photo" aria-label={hasPic ? 'Change the picture' : 'Add a picture'} onClick={() => setChoosing(true)} disabled={busy}>
+            <PartyAvatar kind={kind} name={p.name} picture={p.picture} path={p.photo_path} size={96} />
+            <span className="party-cam big">
+              <Glyph name="camera" size={16} stroke={2.2} />
+            </span>
+          </button>
+        ) : (
+          <span className="party-hero-photo">
+            <PartyAvatar kind={kind} name={p.name} picture={p.picture} path={p.photo_path} size={96} />
+          </span>
+        )}
         <div className="party-name-row">
-          <input className="input party-name" value={name} aria-label="Name" maxLength={kind === 'place' ? 80 : 60} onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} disabled={busy} />
+          {editing ? (
+            <input className="input party-name" value={name} aria-label="Name" maxLength={kind === 'place' ? 80 : 60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void save()} disabled={busy} />
+          ) : (
+            <h2 className="party-name">{p.name}</h2>
+          )}
         </div>
-        <p className="small muted">{kind === 'place' ? 'Place' : 'Person'} · tap the picture to {p.picture || p.photo_path ? 'change' : 'choose'} it</p>
+        <p className="small muted">{kind === 'place' ? 'Place' : 'Person'}{editing && <> · tap the picture to {hasPic ? 'change' : 'choose'} it</>}</p>
         {accountName && <p className="small muted">Showing {accountName} only</p>}
       </div>
-      {choosing && <PicturePicker kind={kind} name={p.name} value={p.picture ?? null} onPick={(v) => void pick(v)} onClose={() => setChoosing(false)} />}
+      {editing && choosing &&<PicturePicker kind={kind} name={p.name} value={p.picture ?? null} onPick={(v) => void pick(v)} onClose={() => setChoosing(false)} />}
 
       <dl className="party-stats">
         {outSum > 0 && (

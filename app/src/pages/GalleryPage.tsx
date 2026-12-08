@@ -10,6 +10,7 @@ import { PickPhoto } from '../components/Photo'
 import { Picture } from '../components/Picture'
 import { Sheet, type SheetHandle } from '../components/Sheet'
 import { useConfirm } from '../components/Confirm'
+import { DeleteButton } from '../components/Ticket'
 import { useToast } from '../components/Toast'
 
 /** My gallery: the person's own images, kept once and reused as the picture of places, people, entries and items. */
@@ -80,26 +81,43 @@ function ImageSheet({ image, onClose }: { image: GalleryImage; onClose: () => vo
   const sheet = useRef<SheetHandle>(null)
   const url = usePhotoUrl(image.path)
   const [label, setLabel] = useState(image.label ?? '')
+  const [editing, setEditing] = useState(false)
+  const used = usesLine(galleryUses(store.current(), image.id))
 
-  async function rename() {
-    if (label.trim() === (image.label ?? '')) return
+  /** Same save as before. True when it worked or there was nothing to save. */
+  async function rename(): Promise<boolean> {
+    if (label.trim() === (image.label ?? '')) return true
     try {
       await renameGallery(store, image.id, label)
       toast('Label saved', 'nod')
+      return true
     } catch (e) {
       toast((e as Error).message, 'worry')
+      return false
     }
   }
 
-  async function remove() {
-    const used = usesLine(galleryUses(store.current(), image.id))
+  async function save() {
+    if (await rename()) setEditing(false)
+  }
+
+  function cancel() {
+    setLabel(image.label ?? '')
+    setEditing(false)
+  }
+
+  // a picture in use keeps the warning dialog; an unused one is tap twice
+  async function askRemove() {
     const ok = await ask({
       title: 'Delete this photo?',
-      body: used ? `It’s the picture of ${used}. They’ll go back to their icon or initials.` : 'It isn’t used anywhere.',
+      body: `It’s the picture of ${used}. They’ll go back to their icon or initials.`,
       yes: 'Delete',
       tone: 'danger',
     })
-    if (!ok) return
+    if (ok) await remove()
+  }
+
+  async function remove() {
     // put the sheet away first so its own cleanup (scroll lock, focus) runs whatever happens next
     sheet.current?.close()
     try {
@@ -110,24 +128,51 @@ function ImageSheet({ image, onClose }: { image: GalleryImage; onClose: () => vo
     }
   }
 
+  const actions = (
+    <div className="entry-actions">
+      {editing ? (
+        <>
+          <button type="button" className="btn soft" onClick={cancel}>Cancel</button>
+          <button type="button" className="btn grow-btn" onClick={() => void save()}>Save</button>
+        </>
+      ) : (
+        <>
+          {used ? (
+            <button type="button" className="btn danger" aria-label="Delete" onClick={() => void askRemove()}>
+              <Glyph name="trash" size={18} />
+            </button>
+          ) : (
+            <DeleteButton onDelete={remove} />
+          )}
+          <button type="button" className="btn grow-btn" onClick={() => setEditing(true)}>
+            <Glyph name="pen" size={18} /> Edit label
+          </button>
+        </>
+      )}
+    </div>
+  )
+
   return (
-    <Sheet ref={sheet} title={image.label || 'Photo'} onClose={onClose}>
+    <Sheet ref={sheet} title={image.label || 'Photo'} onClose={onClose} foot={actions}>
       <div className="gallery-view">{url ? <img src={url} alt={image.label || 'Photo'} /> : <Glyph name="image" size={40} />}</div>
-      <div className="field">
-        <label htmlFor="gallery-label">Label</label>
-        <input
-          id="gallery-label"
-          value={label}
-          maxLength={80}
-          placeholder="e.g. Aling Nena’s store"
-          onChange={(e) => setLabel(e.target.value)}
-          onBlur={rename}
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-        />
-      </div>
-      <button type="button" className="btn danger block" onClick={remove}>
-        <Glyph name="trash" size={18} /> Delete
-      </button>
+      {editing ? (
+        <div className="field">
+          <label htmlFor="gallery-label">Label</label>
+          <input
+            id="gallery-label"
+            value={label}
+            maxLength={80}
+            placeholder="e.g. Aling Nena’s store"
+            onChange={(e) => setLabel(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && void save()}
+          />
+        </div>
+      ) : (
+        <div className="field">
+          <label>Label</label>
+          <p style={{ margin: 0 }} className={image.label ? undefined : 'faint'}>{image.label || 'No label'}</p>
+        </div>
+      )}
     </Sheet>
   )
 }
