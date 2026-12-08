@@ -6,7 +6,7 @@ import { debtLeft, parseAmount, peso } from '../lib/money'
 import { addDays, addMonths, dueLabel, shortDate, today } from '../lib/dates'
 import { DateField } from '../components/DateField'
 import { addDebt } from '../lib/actions'
-import { iouDaysOpen, iouOrigin, openLabel, staleIous } from '../lib/split'
+import { iouDaysOpen, iouOrigin, openLabel, staleIous, wasLetGo } from '../lib/split'
 import { Bar, initials } from '../components/Bits'
 import { Glyph } from '../components/Glyph'
 import { Mascot } from '../components/Mascot'
@@ -46,10 +46,10 @@ export function OwedPage() {
           <div className="grow">
             <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
               <p className="item-title ellipsis">{name}</p>
-              <span className={`amount ${d.closed_at ? 'move' : d.direction === 'owed_to_me' ? 'in' : 'bad'}`}>{d.closed_at ? 'Settled' : peso(left)}</span>
+              <span className={`amount ${d.closed_at ? 'move' : d.direction === 'owed_to_me' ? 'in' : 'bad'}`}>{d.closed_at ? (wasLetGo(d) ? 'Let go' : 'Settled') : peso(left)}</span>
             </div>
             <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
-              <p className="item-sub ellipsis">{d.title}</p>
+              <p className="item-sub ellipsis">{d.kind === 'split' ? iouOrigin(d, data.transactions) : d.title}</p>
               <p className={`tiny${late ? ' bad' : ' muted'}`} style={{ whiteSpace: 'nowrap' }}>{d.closed_at ? '' : d.due_on ? `${shortDate(d.due_on)} · ${dueLabel(d.due_on)}` : 'No due date'}</p>
             </div>
             <div style={{ marginTop: 7 }}>

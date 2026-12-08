@@ -310,9 +310,12 @@ export function splitSub(t: Tx, debts: Debt[], nameOf: (personId: string) => str
   return mine ? `${nameOf(mine.person_id)} paid · you owe ${peso(mine.principal)}` : null
 }
 
+/** True when a closed debt was closed by letting it go (letGo stamps the note). */
+export const wasLetGo = (d: Debt): boolean => !!d.closed_at && /let go/i.test(d.note ?? '')
+
 /** An IOU's state in words: open, settled, let go, or how much is back (paid, when I owe it). */
 export function iouState(d: Debt, txs: Tx[]): string {
-  if (d.closed_at) return /let go/i.test(d.note ?? '') ? 'let go' : 'settled'
+  if (d.closed_at) return wasLetGo(d) ? 'let go' : 'settled'
   const paid = repaid(d, txs)
   if (paid <= 0.004) return 'open'
   return `${peso(paid)} of ${peso(d.principal)} ${d.direction === 'owed_to_me' ? 'back' : 'paid'}`

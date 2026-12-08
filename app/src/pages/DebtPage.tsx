@@ -16,7 +16,7 @@ import { MoneyField } from '../components/Pickers'
 import { useToast } from '../components/Toast'
 import { EntrySheet } from '../components/EntrySheet'
 import { DeleteButton } from '../components/Ticket'
-import { iouOrigin, letGo, makeLoan } from '../lib/split'
+import { iouOrigin, letGo, makeLoan, wasLetGo } from '../lib/split'
 import { DebtSheet } from './OwedPage'
 
 export function DebtPage() {
@@ -54,7 +54,8 @@ export function DebtPage() {
   const history = data.transactions.filter((t) => t.debt_id === debt.id).sort((a, b) => b.occurred_on.localeCompare(a.occurred_on))
   const split = debt.kind === 'split'
   const entry = split && debt.entry_id ? data.transactions.find((t) => t.id === debt.entry_id) : undefined
-  const forgiven = debt.closed_at && left === 0 && paid < debt.principal
+  const letGone = wasLetGo(debt)
+  const forgiven = debt.closed_at && !letGone && left === 0 && paid < debt.principal
   const reminder = `Hi ${name}! Just a friendly reminder about the ${peso(left)} for the ${debt.title.toLowerCase()}. No rush, and thank you!`
 
   async function remind() {
@@ -70,8 +71,8 @@ export function DebtPage() {
   }
   async function letGoOf(as: 'expense' | 'giving') {
     try {
-      await letGo(store, debt!, as)
-      toast(toMe ? `Let go · counted as ${as === 'giving' ? 'giving' : 'spending'}` : 'Let go', 'nod')
+      const { entryId } = await letGo(store, debt!, as)
+      toast(entryId ? `Let go · counted as ${as === 'giving' ? 'giving' : 'spending'}` : 'Let go', 'nod')
       setLetting(false)
     } catch (err) {
       toast((err as Error).message, 'worry')
@@ -97,7 +98,7 @@ export function DebtPage() {
   async function remove(confirmed = false) {
     // an IOU whose entry still exists is part of that entry: removing only the IOU would put the share back in my account
     if (entry) {
-      toast(`This came from ${debt!.title}. Edit or delete that entry instead.`, 'think')
+      toast(`This came from ${entry.note?.trim() || debt!.title}. Edit or delete that entry instead.`, 'think')
       return
     }
     if (!confirmed) {
@@ -133,7 +134,7 @@ export function DebtPage() {
         {debt.closed_at ? (
           <div className="stack" style={{ alignItems: 'center' }}>
             <Mascot action={forgiven ? 'give' : 'happy'} size={88} />
-            <p className="mid-num">{forgiven ? 'Forgiven' : 'Settled'}</p>
+            <p className="mid-num">{letGone ? 'Let go' : forgiven ? 'Forgiven' : 'Settled'}</p>
             <p className="small muted">{peso(paid)} paid back of {peso(debt.principal)}</p>
           </div>
         ) : (
@@ -154,7 +155,7 @@ export function DebtPage() {
       {!debt.closed_at && split ? (
         <>
           <div className="entry-actions">
-            <DeleteButton onDelete={() => remove(true)} />
+            {!entry && <DeleteButton onDelete={() => remove(true)} />}
             <button className="btn soft" onClick={letGoClick}>Let it go</button>
             <button className="btn grow-btn" onClick={() => setPaying(true)}>
               <Glyph name={toMe ? 'down' : 'up'} size={18} />
@@ -184,7 +185,7 @@ export function DebtPage() {
             </Link>
           )}
         </div>
-      ) : (
+      ) : letGone ? null : (
         <button className="btn soft" onClick={() => reopenDebt(store, debt)}>Reopen</button>
       )}
 
@@ -231,7 +232,7 @@ export function DebtPage() {
           Forgive the rest
         </button>
       )}
-      {(!split || debt.closed_at) && (
+      {(!split || (debt.closed_at && !entry)) && (
         <button className="link" style={{ alignSelf: 'center', color: 'var(--bad)' }} onClick={() => remove()}>
           {split ? 'Delete IOU' : 'Delete loan'}
         </button>

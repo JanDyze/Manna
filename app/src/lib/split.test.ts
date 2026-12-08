@@ -3,7 +3,7 @@ import { ACC, CAT, baseData, fakeStore } from './testing'
 import { balances, monthTotals } from './money'
 import { addDays, today } from './dates'
 import type { Debt, Tx } from './types'
-import { iouOrigin, iouDaysOpen, openLabel, hideIouOpenings, iouState, splitSub, deleteSplit, equalShares, isIouOpening, iousOf, letGo, makeLoan, saveSplit, splitProblem, splitTotal, staleIous, updateSplit } from './split'
+import { iouOrigin, iouDaysOpen, openLabel, hideIouOpenings, iouState, splitSub, deleteSplit, equalShares, isIouOpening, iousOf, letGo, makeLoan, saveSplit, splitProblem, splitTotal, staleIous, updateSplit, wasLetGo } from './split'
 
 const MIKE = 'p-mike'
 const MJ = 'p-mj'
@@ -347,6 +347,17 @@ describe('split display helpers', () => {
     expect(iouState(d, [back])).toBe('₱100 of ₱250 back')
     expect(iouState({ ...d, closed_at: 'x' }, [back])).toBe('settled')
     expect(iouState({ ...d, closed_at: 'x', note: 'Let go' }, [])).toBe('let go')
+  })
+})
+
+describe('wasLetGo', () => {
+  const d = { id: 'd', closed_at: null, note: null } as Debt
+  it('is true only for a closed debt whose note carries Let go', () => {
+    expect(wasLetGo({ ...d, closed_at: 'x', note: 'Let go' })).toBe(true)
+    expect(wasLetGo({ ...d, closed_at: 'x', note: 'Dinner · Let go' })).toBe(true)
+    expect(wasLetGo({ ...d, closed_at: 'x', note: null })).toBe(false)
+    expect(wasLetGo({ ...d, closed_at: 'x', note: 'Forgiven on 2026-11-20' })).toBe(false)
+    expect(wasLetGo({ ...d, closed_at: null, note: 'Let go' })).toBe(false)
   })
 })
 
