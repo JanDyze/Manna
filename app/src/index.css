@@ -1534,6 +1534,7 @@ body:has(.sheet.is-full) .mock-badge { opacity: 0; pointer-events: none; }
 .item-amt { position: relative; width: 112px; flex: none; }
 .item-amt .cur { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--ink-2); pointer-events: none; }
 .item-amt .input { width: 100%; padding-left: 26px; text-align: right; font-variant-numeric: tabular-nums; }
+.item-qty { width: 4.5rem; flex: none; text-align: center; }
 .items-add { align-self: flex-start; }
 .ticket-items { flex-direction: column; align-items: stretch !important; padding: 8px 0; gap: 6px; }
 .ticket-items dd { display: block !important; text-align: left !important; }

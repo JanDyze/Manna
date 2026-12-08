@@ -14,6 +14,7 @@ import { useToast } from './Toast'
 import { PartyAvatar } from './Party'
 import { Picture } from './Picture'
 import { autoPicture } from '../lib/picture'
+import { itemLabel, itemsSum } from '../lib/parties'
 import { Sheet, type SheetHandle } from './Sheet'
 
 const longDate = (s: string) => fromISODate(s).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
@@ -81,7 +82,7 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
   const place = t.place_id ? look.place.get(t.place_id) : undefined
   const who = t.person_id ? look.person.get(t.person_id) : undefined
   const items = t.items ?? []
-  const itemized = Math.round(items.reduce((s, i) => s + (i.amount ?? 0), 0) * 100) / 100
+  const itemized = itemsSum(items)
   const bill = t.recurring_id ? data.recurring.find((r) => r.id === t.recurring_id) : undefined
   const history = t.affects_balance === false
   const note = insight(t, data, look)
@@ -207,10 +208,10 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
                         <li key={n}>
                           <Picture value={i.picture} auto={autoPicture('item', i.name)} name={i.name} size={22} fallbackIcon="tag" />
                           <span className="grow">
-                            {i.name}
+                            {itemLabel(i)}
                             {i.category_id && i.category_id !== t.category_id && <span className="faint"> · {look.category.get(i.category_id)?.name}</span>}
                           </span>
-                          <span className="num">{peso(i.amount ?? 0)}</span>
+                          <span className="num">{i.amount != null ? peso(i.amount) : ''}</span>
                         </li>
                       ))}
                       {t.amount - itemized > 0.004 && (

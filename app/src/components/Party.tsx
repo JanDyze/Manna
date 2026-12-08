@@ -146,10 +146,11 @@ export function ItemsEditor({
                 <input className="input" aria-label={`Item ${n + 1} name`} placeholder="Item, e.g. Rice" value={it.name} maxLength={80} onChange={(e) => set(it.key, { name: e.target.value })} />
                 <span className="item-amt">
                   <span className="cur">₱</span>
-                  <input className="input" aria-label={`Item ${n + 1} amount`} inputMode="decimal" placeholder="0" value={it.amount} onChange={(e) => set(it.key, { amount: e.target.value.replace(/[^\d.,]/g, '') })} />
+                  <input className="input" aria-label={`Item ${n + 1} amount`} inputMode="decimal" placeholder="No price" value={it.amount} onChange={(e) => set(it.key, { amount: e.target.value.replace(/[^\d.,]/g, '') })} />
                 </span>
               </div>
               <div className="item-line-bottom">
+                <input className="input item-qty" aria-label={`Item ${n + 1} quantity`} inputMode="numeric" placeholder="×1" value={it.qty} onChange={(e) => set(it.key, { qty: e.target.value.replace(/[^\d]/g, '').slice(0, 3) })} />
                 <select className="input" aria-label={`Item ${n + 1} category`} value={it.category_id ?? ''} onChange={(e) => set(it.key, { category_id: e.target.value || null })}>
                   <option value="">Same as the entry{catName ? ` (${catName})` : ''}</option>
                   {categories.map((c) => (
