@@ -31,6 +31,8 @@ export type KatyEntry = {
   account_assumed?: boolean
   place?: string
   person?: string
+  /** other people it was spent with or for, besides person */
+  with_people?: string[]
   items?: TxItem[]
   note?: string
   /** longer context they gave, kept with the entry (the note stays its title) */
@@ -140,6 +142,9 @@ export function normalize(raw: unknown): Omit<KatyReply, 'offline'> {
         ? (e.items as TxItem[])
             .filter((x) => x && typeof x.name === 'string' && x.name.trim() && (x.amount == null || (typeof x.amount === 'number' && x.amount > 0)))
             .map((x) => keepPicture({ ...x, amount: x.amount ?? null, ...(Number.isInteger(x.qty) && (x.qty as number) >= 1 ? { qty: x.qty } : { qty: undefined }) }))
+        : undefined,
+      with_people: Array.isArray(e.with_people)
+        ? [...new Set((e.with_people as unknown[]).filter((x): x is string => typeof x === 'string' && !!x.trim()).map((x) => x.trim().slice(0, 60)))].slice(0, 10)
         : undefined,
       picture: typeof e.picture === 'string' && parsePicture(e.picture) ? e.picture : undefined,
       choices: Array.isArray(e.choices) ? (e.choices as Choice[]).filter((c) => c && typeof c.label === 'string' && typeof c.value === 'string') : undefined,

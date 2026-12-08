@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanItems, itemLabel, itemsSum, keepOnRename, parseQty, toDrafts, topItems } from './parties'
+import { cleanItems, entryPeople, partyStats, itemLabel, itemsSum, keepOnRename, parseQty, toDrafts, topItems } from './parties'
 import type { Tx } from './types'
 
 const tx = (occurred_on: string, items: Tx['items']) => ({ kind: 'expense', amount: 100, occurred_on, items }) as Tx
@@ -80,5 +80,17 @@ describe('items without a price', () => {
   it('top items count an unpriced line without adding to the total', () => {
     const top = topItems([tx('2026-11-02', [{ name: 'Coke', amount: null, qty: 2, category_id: null }, { name: 'Coke', amount: 30, category_id: null }])])
     expect(top).toEqual([{ name: 'Coke', total: 30, count: 2, picture: null }])
+  })
+})
+
+describe('more than one person', () => {
+  const dinner = { kind: 'expense', amount: 1500, occurred_on: '2026-11-15', person_id: 'p-mike', with_people: ['p-mj', 'p-mike'] } as Tx
+  it('lists the people once, the first person first', () => {
+    expect(entryPeople(dinner)).toEqual(['p-mike', 'p-mj'])
+    expect(entryPeople({ person_id: null, with_people: null })).toEqual([])
+  })
+  it('divides the amount evenly between them in the stats', () => {
+    const stats = partyStats([dinner], 'person')
+    expect(stats.map((s) => [s.id, s.total, s.count])).toEqual([['p-mike', 750, 1], ['p-mj', 750, 1]])
   })
 })

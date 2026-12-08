@@ -104,6 +104,16 @@ describe('recordEntry and undoRecord', () => {
     expect(s.current().transactions).toHaveLength(0)
     expect(s.current().people).toHaveLength(0)
   })
+  it('saves more than one person, and undo removes the new ones', async () => {
+    const s = fakeStore(baseData())
+    const rec = await recordEntry(s, ready({ amount: 1500, person: 'Mike', with_people: ['MJ', 'Mike'] }))
+    const t = s.current().transactions[0]
+    const id = (name: string) => s.current().people.find((p) => p.name === name)!.id
+    expect(t.person_id).toBe(id('Mike'))
+    expect(t.with_people).toEqual([id('MJ')])
+    await undoRecord(s, rec)
+    expect(s.current().people).toHaveLength(0)
+  })
   it('pays a bill, and undo puts the bill back', async () => {
     const s = fakeStore(baseData())
     const rec = await recordEntry(s, ready({ kind: 'bill_paid', bill_id: BILL_ID, amount: 1850, category_id: undefined }))

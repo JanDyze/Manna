@@ -16,6 +16,14 @@ export const emptyParty: PartyDraft = { id: null, name: '', photo: null }
 export const partyTable = (k: PartyKind) => (k === 'place' ? 'places' : 'people') as 'places' | 'people'
 export const partyKey = (k: PartyKind) => (k === 'place' ? 'place_id' : 'person_id') as 'place_id' | 'person_id'
 
+/** Everyone an entry names: its person first, then the people it was with or for, each once. */
+export function entryPeople(t: Pick<Tx, 'person_id' | 'with_people'>): string[] {
+  return [...new Set([t.person_id, ...(t.with_people ?? [])].filter((x): x is string => !!x))]
+}
+
+/** Who or where an entry names, for a kind: its place, or its people. */
+export const partyIds = (t: Tx, k: PartyKind): string[] => (k === 'place' ? (t.place_id ? [t.place_id] : []) : entryPeople(t))
+
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 /** The list for a kind, as stored. */
@@ -97,27 +105,27 @@ export const isSpend = (t: Tx) => t.kind === 'expense' && !t.is_adjustment
 
 export type PartyStat = { id: string; total: number; count: number; last: string }
 
-/** For each person or place: how much, how many times, and when last, over the given entries. */
+/** For each person or place: how much, how many times, and when last. An entry with several people is divided evenly. */
 export function partyStats(txs: Tx[], k: PartyKind, test: (t: Tx) => boolean = isOut): PartyStat[] {
-  const key = partyKey(k)
   const by = new Map<string, PartyStat>()
   for (const t of txs) {
-    const id = t[key]
-    if (!id || !test(t)) continue
-    const s = by.get(id) ?? { id, total: 0, count: 0, last: t.occurred_on }
-    s.total = Math.round((s.total + t.amount) * 100) / 100
-    s.count++
-    if (t.occurred_on > s.last) s.last = t.occurred_on
-    by.set(id, s)
+    if (!test(t)) continue
+    const ids = partyIds(t, k)
+    for (const id of ids) {
+      const s = by.get(id) ?? { id, total: 0, count: 0, last: t.occurred_on }
+      s.total = Math.round((s.total + t.amount / ids.length) * 100) / 100
+      s.count++
+      if (t.occurred_on > s.last) s.last = t.occurred_on
+      by.set(id, s)
+    }
   }
   return [...by.values()].sort((a, b) => b.total - a.total || b.count - a.count)
 }
 
 /** People and places in the order they're most used (any kind of entry), then by name: for suggestions. */
 export function byUse(list: (Person | Place)[], txs: Tx[], k: PartyKind) {
-  const key = partyKey(k)
   const n = new Map<string, number>()
-  for (const t of txs) if (t[key]) n.set(t[key]!, (n.get(t[key]!) ?? 0) + 1)
+  for (const t of txs) for (const id of partyIds(t, k)) n.set(id, (n.get(id) ?? 0) + 1)
   return [...list].sort((a, b) => (n.get(b.id) ?? 0) - (n.get(a.id) ?? 0) || a.name.localeCompare(b.name))
 }
 

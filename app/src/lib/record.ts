@@ -8,7 +8,7 @@ import { addDebt, moveForGoal, payBill, recordPayment, savingsAccounts, skipBill
 import { keepPhoto } from './assistant'
 import { removePhoto, type Photo } from './photos'
 import { addToGallery, deleteGallery, galleryUses } from './gallery'
-import { ensureParty, findByName, type PartyDraft } from './parties'
+import { ensureParty, entryPeople, findByName, type PartyDraft } from './parties'
 import { usualAccounts, type Choice, type KatyEntry, type Missing, type PhotoUse } from './katy'
 
 type Store = ReturnType<typeof useStore>
@@ -21,6 +21,8 @@ export type UndoRecord = {
   billBefore?: { next_due: string; payments_left: number | null; active: boolean }
   createdPlace?: { id: string }
   createdPerson?: { id: string }
+  /** other people this save added (with_people) */
+  createdPeople?: { id: string }[]
   /** a savings goal, money set aside for one, or a bill this save added */
   goalId?: string
   goalEntryId?: string
@@ -40,6 +42,8 @@ export type RecordOptions = {
   /** the Add form's place and person, with any photo taken there (instead of the entry's names) */
   place?: PartyDraft
   person?: PartyDraft
+  /** the Add form's other people it was with or for */
+  others?: PartyDraft[]
   /** false: a past entry the balances already include */
   affectsBalance?: boolean
 }
@@ -364,6 +368,16 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
   const person = transfer ? none : await ensureParty(store, 'person', opts.person ?? { id: null, name: e.person ?? '', photo: partyPhoto('person', e.person) })
   if (person.created && person.id) rec.createdPerson = { id: person.id }
   if (person.galleryId) rec.createdGallery.push(person.galleryId)
+  // the other people it was with or for: each one added if new, never the first person twice
+  const othersDrafts = transfer ? [] : (opts.others ?? (e.with_people ?? []).map((name) => ({ id: null, name, photo: partyPhoto('person', name) })))
+  const others: string[] = []
+  for (const d of othersDrafts) {
+    const o = await ensureParty(store, 'person', d)
+    if (o.galleryId) rec.createdGallery.push(o.galleryId)
+    if (!o.id || o.id === person.id || others.includes(o.id)) continue
+    others.push(o.id)
+    if (o.created) (rec.createdPeople ??= []).push({ id: o.id })
+  }
   const receiptPath = receipt ? await keepPhoto(uid, receipt) : null
   // their photo of it, kept in the gallery (so it can be reused), unless a picture was already chosen
   let picture = e.picture ?? null
@@ -390,6 +404,7 @@ async function save(store: Store, e: KatyEntry, photos: Photo[], uses: PhotoUse[
     ...(picture && { picture }),
     ...(place.id && { place_id: place.id }),
     ...(person.id && { person_id: person.id }),
+    ...(others.length && { with_people: others }),
     ...(items && { items }),
     ...(opts.affectsBalance === false && { affects_balance: false }),
   } as Partial<Tx>)
@@ -416,9 +431,10 @@ export async function undoRecord(store: Store, rec: UndoRecord): Promise<void> {
   if (rec.createdPlace && !usedBy('place_id', rec.createdPlace.id)) {
     await store.remove('places', rec.createdPlace.id)
   }
-  const p = rec.createdPerson
-  if (p && !usedBy('person_id', p.id) && !store.current().debts.some((d) => d.id !== rec.debtId && d.person_id === p.id)) {
-    await store.remove('people', p.id)
+  const personUsed = (id: string) =>
+    store.current().transactions.some((t) => !gone.has(t.id) && entryPeople(t).includes(id)) || store.current().debts.some((d) => d.id !== rec.debtId && d.person_id === id)
+  for (const p of [rec.createdPerson, ...(rec.createdPeople ?? [])]) {
+    if (p && !personUsed(p.id)) await store.remove('people', p.id)
   }
   for (const id of rec.createdGallery) {
     const u = galleryUses(store.current(), id)

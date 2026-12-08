@@ -91,6 +91,8 @@ export type Tx = {
   receipt_path?: string | null
   /** who the money went to or came from (or who it was spent on) */
   person_id?: string | null
+  /** people besides person_id it was spent with or for ("dinner with Mike and MJ") */
+  with_people?: string[] | null
   /** where it was spent or came from */
   place_id?: string | null
   /** the total broken down into items */
