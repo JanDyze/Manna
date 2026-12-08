@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useStore } from '../../lib/store'
 import type { BillKind, Frequency, Recurring } from '../../lib/types'
 import { frequencyLabel, parseAmount, paymentsLeftLabel, peso, upcoming } from '../../lib/money'
@@ -117,7 +117,7 @@ export function BillsTab() {
           {paused.map((p, i) => (
             <span key={p.id}>
               {i > 0 && ', '}
-              <button type="button" className="link" style={{ background: 'none', border: 0, padding: 0, font: 'inherit' }} onClick={() => setOpen({ bill: p, mode: 'view' })}>{p.title}</button>
+              <button type="button" className="link" style={{ background: 'none', border: 0, padding: 0, margin: 0, font: 'inherit' }} onClick={() => setOpen({ bill: p, mode: 'view' })}>{p.title}</button>
             </span>
           ))}
         </p>
@@ -128,7 +128,7 @@ export function BillsTab() {
           {finished.map((p, i) => (
             <span key={p.id}>
               {i > 0 && ', '}
-              <button type="button" className="link" style={{ background: 'none', border: 0, padding: 0, font: 'inherit' }} onClick={() => setOpen({ bill: p, mode: 'view' })}>{p.title}</button>
+              <button type="button" className="link" style={{ background: 'none', border: 0, padding: 0, margin: 0, font: 'inherit' }} onClick={() => setOpen({ bill: p, mode: 'view' })}>{p.title}</button>
             </span>
           ))}
         </p>
@@ -140,15 +140,21 @@ export function BillsTab() {
       </button>
 
       {open === 'new' && <BillSheet bill={null} onClose={() => setOpen(null)} />}
-      {open && open !== 'new' && open.mode === 'edit' && (
-        <BillSheet bill={data.recurring.find((r) => r.id === open.bill.id) ?? open.bill} onClose={() => setOpen({ bill: open.bill, mode: 'view' })} />
-      )}
+      {open && open !== 'new' && open.mode === 'edit' && (() => {
+        const live = data.recurring.find((r) => r.id === open.bill.id)
+        return live ? <BillSheet bill={live} onClose={() => setOpen({ bill: live, mode: 'view' })} /> : <GoneClose onClose={() => setOpen(null)} />
+      })()}
       {open && open !== 'new' && open.mode === 'view' && (
         <BillView id={open.bill.id} busy={busy === open.bill.id} pay={pay} onEdit={() => setOpen({ bill: open.bill, mode: 'edit' })} onEntry={setEntry} onClose={() => setOpen(null)} />
       )}
       {entry && <EntrySheet id={entry} onClose={() => setEntry(null)} />}
     </>
   )
+}
+
+function GoneClose({ onClose }: { onClose: () => void }) {
+  useEffect(() => onClose(), [onClose])
+  return null
 }
 
 const KIND_PILL: Record<string, string> = { expense: 'Bill', income: 'Income', giving: 'Giving', transfer: 'Card payment' }
@@ -161,6 +167,10 @@ function BillView({ id, busy, pay, onEdit, onEntry, onClose }: { id: string; bus
   const sheet = useRef<SheetHandle>(null)
   const [working, setWorking] = useState(false)
   const bill = data.recurring.find((r) => r.id === id)
+  const gone = !bill
+  useEffect(() => {
+    if (gone) onClose()
+  }, [gone, onClose])
   if (!bill) return null
   const close = () => sheet.current?.close()
   const card = bill.kind === 'transfer'
@@ -189,6 +199,7 @@ function BillView({ id, busy, pay, onEdit, onEntry, onClose }: { id: string; bus
       await store.remove('recurring', bill.id)
       toast('Bill deleted · past payments stay in Activity', 'nod')
       close()
+      onClose()
     } catch (e) {
       toast((e as Error).message, 'worry')
       setWorking(false)
@@ -199,18 +210,13 @@ function BillView({ id, busy, pay, onEdit, onEntry, onClose }: { id: string; bus
   const actions = (
     <div className="entry-actions">
       <DeleteButton onDelete={del} busy={off} />
-      {bill.active && (
-        <button type="button" className="btn soft" onClick={skip} disabled={off}>
-          Skip this one
-        </button>
-      )}
       <button type="button" className={`btn ${bill.active ? 'soft' : 'grow-btn'}`} onClick={onEdit} disabled={off}>
         <Glyph name="pen" size={18} /> Edit
       </button>
       {bill.active && (
         <button type="button" className="btn grow-btn" onClick={() => void pay(bill)} disabled={off}>
           <Glyph name="check" size={18} />
-          {bill.kind === 'income' ? 'Received' : bill.payments_left === 1 ? 'Pay the last one' : 'Mark paid'}
+          {bill.kind === 'income' ? 'Received' : bill.payments_left === 1 ? 'Pay last one' : 'Mark paid'}
         </button>
       )}
     </div>
@@ -235,11 +241,21 @@ function BillView({ id, busy, pay, onEdit, onEntry, onClose }: { id: string; bus
       }
       title={bill.title}
       amount={peso(bill.amount)}
-      sub={bill.active ? `${shortDate(bill.next_due)} · ${dueLabel(bill.next_due)}` : undefined}
       actions={actions}
       onClose={onClose}
       after={<EntryList title="Payments" txs={billPayments(bill.id, data.transactions).slice(0, 12)} onOpen={onEntry} empty="No payments recorded yet" />}
     >
+      {bill.active && (
+        <div>
+          <dt>Next due</dt>
+          <dd>
+            {shortDate(bill.next_due)} <span className={`pill${daysBetween(today(), bill.next_due) < 0 ? ' bad' : daysBetween(today(), bill.next_due) <= 3 ? ' gold' : ''}`}>{dueLabel(bill.next_due)}</span>{' '}
+            <button type="button" className="ticket-link" style={{ background: 'none', border: 0, padding: '8px 4px', font: 'inherit', fontWeight: 600 }} onClick={skip} disabled={off}>
+              Skip this one
+            </button>
+          </dd>
+        </div>
+      )}
       <div>
         <dt>How often</dt>
         <dd>{frequencyLabel(bill)}</dd>
