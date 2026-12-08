@@ -18,6 +18,21 @@ export type Release = {
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.9.0',
+    date: '2026-12-08',
+    title: 'Paid for the group? I’ll keep track of who owes what',
+    notes: [
+      { icon: 'owed', text: 'Paying for everyone? Turn on Split when you add it. Your share counts as spending, and each friend’s share waits under Owed → To settle until they pay you back. Shares start equal; tap one to change it.' },
+      { icon: 'hands', text: 'Someone paid for you? Pick them under Paid by. It counts as spending that day, and nothing leaves your accounts until you pay them back.' },
+      { icon: 'spark', text: 'If one stays open for a week, I’ll mention it on Today. From there you can settle it, make it a loan with a pay-back date, or let it go.' },
+      { icon: 'chat', text: 'Or just tell me: “dinner 1500 with Mike and MJ, hati”, “Mike paid my lunch 300”, “Mike paid me back”, “let Mike’s 250 go”.' },
+      { icon: 'eye', text: 'Tapping a bill, goal, budget, account, person or picture now shows it first, with its history: past payments, money put in, this month’s entries. Edit is one tap away.' },
+      { icon: 'people', text: 'An entry can be with more than one person: “Someone else too” on the form. Insights shares the amount between them.' },
+      { icon: 'receipt', text: 'Breakdown items can go without a price, with a count instead: Utensils, Coke ×2.' },
+      { icon: 'repeat', text: 'A new Loan payments category for installments, and you can tell me “skip Netflix this month”.' },
+    ],
+  },
+  {
     version: '0.8.0',
     date: '2026-12-03',
     title: 'I can do more, and Today asks less of you',
