@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLookups, useStore } from '../lib/store'
 import type { Tx } from '../lib/types'
@@ -15,7 +15,8 @@ import { PartyAvatar } from './Party'
 import { Picture } from './Picture'
 import { autoPicture } from '../lib/picture'
 import { entryPeople, itemLabel, itemsSum } from '../lib/parties'
-import { Sheet, type SheetHandle } from './Sheet'
+import type { SheetHandle } from './Sheet'
+import { DeleteButton, TicketSheet } from './Ticket'
 
 const longDate = (s: string) => fromISODate(s).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 
@@ -30,19 +31,11 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
   const nav = useNavigate()
   const toast = useToast()
   const t = data.transactions.find((x) => x.id === id)
-  const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const sheet = useRef<SheetHandle>(null)
 
   /** slide away, then let the page forget it */
   const close = () => sheet.current?.close()
-
-  // "tap again to delete" quietly takes itself back
-  useEffect(() => {
-    if (!confirm) return
-    const tm = window.setTimeout(() => setConfirm(false), 3200)
-    return () => window.clearTimeout(tm)
-  }, [confirm])
 
   if (!t) return null
 
@@ -61,7 +54,6 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
 
   async function del() {
     if (!t) return
-    if (!confirm) return setConfirm(true)
     setBusy(true)
     try {
       await store.remove('transactions', t.id)
@@ -89,10 +81,7 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
 
   const actions = (
     <div className="entry-actions">
-      <button type="button" className={`btn danger${confirm ? ' is-armed' : ''}`} onClick={del} disabled={busy} aria-label={confirm ? 'Tap again to delete' : 'Delete'}>
-        <Glyph name="trash" size={18} />
-        {confirm && <span>Tap again</span>}
-      </button>
+      <DeleteButton onDelete={del} busy={busy} />
       {canCopy(t) && (
         <button type="button" className="btn soft" onClick={again} disabled={busy}>
           <Glyph name="repeat" size={18} /> Again today
@@ -105,156 +94,150 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
   )
 
   return (
-    <Sheet ref={sheet} label={`${entryTitle(t, look)} details`} className="entry-sheet" focus="sheet" onClose={onClose} foot={actions}>
-        <div className="ticket-wrap">
-          <article className={`ticket ticket-${t.kind}`}>
-            <div className="ticket-top">
-              {t.picture ? (
-                <Picture value={t.picture} auto={`icon:${txIcon(t, cat)}`} size={54} />
-              ) : (
-                <span className={`${txTile(t)} ticket-tile`}>
-                  <Glyph name={txIcon(t, cat)} size={26} />
+    <TicketSheet
+      sheetRef={sheet}
+      label={`${entryTitle(t, look)} details`}
+      ticketClass={`ticket-${t.kind}`}
+      mark={
+        t.picture ? (
+          <Picture value={t.picture} auto={`icon:${txIcon(t, cat)}`} size={54} />
+        ) : (
+          <span className={`${txTile(t)} ticket-tile`}>
+            <Glyph name={txIcon(t, cat)} size={26} />
+          </span>
+        )
+      }
+      pills={
+        <>
+          <span className={`pill ${t.kind === 'income' || t.kind === 'debt_in' ? 'good' : t.kind === 'giving' ? 'gold' : ''}`}>{kindLabel(t, look)}</span>
+          {history && <span className="pill">History only</span>}
+          {t.is_adjustment && <span className="pill">Balance fix</span>}
+        </>
+      }
+      title={entryTitle(t, look)}
+      amount={<TxAmount tx={t} />}
+      sub={longDate(t.occurred_on)}
+      details={t.details || undefined}
+      after={
+        note && (
+          <div className="ticket-katy">
+            <Mascot action={note.mood} size={40} label="" />
+            <p className="hand">{note.text}</p>
+          </div>
+        )
+      }
+      actions={actions}
+      onClose={onClose}
+    >
+        {cat && (
+          <div>
+            <dt>Category</dt>
+            <dd>
+              <Glyph name={cat.icon} size={16} /> {cat.name}
+            </dd>
+          </div>
+        )}
+        {place && (
+          <div>
+            <dt>{t.kind === 'income' ? 'From' : 'Where'}</dt>
+            <dd>
+              <PartyAvatar kind="place" name={place.name} picture={place.picture} path={place.photo_path} size={22} /> {place.name}
+            </dd>
+          </div>
+        )}
+        {people.length > 0 && (
+          <div>
+            <dt>{t.kind === 'income' ? 'Sent by' : t.kind === 'giving' ? 'Given to' : people.length > 1 ? 'With' : 'For'}</dt>
+            <dd>
+              {people.map((p, i) => (
+                <span key={p.id}>
+                  {i > 0 && ', '}
+                  <PartyAvatar kind="person" name={p.name} picture={p.picture} path={p.photo_path} size={22} /> {p.name}
                 </span>
-              )}
-              <span className="ticket-pills">
-                <span className={`pill ${t.kind === 'income' || t.kind === 'debt_in' ? 'good' : t.kind === 'giving' ? 'gold' : ''}`}>{kindLabel(t, look)}</span>
-                {history && <span className="pill">History only</span>}
-                {t.is_adjustment && <span className="pill">Balance fix</span>}
-              </span>
-              <button type="button" className="icon-btn ticket-x" aria-label="Close" onClick={close}>
-                <Glyph name="close" size={20} />
-              </button>
-            </div>
-
-            <h2 className="ticket-title">{entryTitle(t, look)}</h2>
-            <p className="ticket-amt num">
-              <TxAmount tx={t} />
-            </p>
-            <p className="ticket-date">{longDate(t.occurred_on)}</p>
-            {t.details && <p className="ticket-details selectable">{t.details}</p>}
-
-            <div className="ticket-tear" aria-hidden="true" />
-
-            <dl className="ticket-rows">
-              {cat && (
-                <div>
-                  <dt>Category</dt>
-                  <dd>
-                    <Glyph name={cat.icon} size={16} /> {cat.name}
-                  </dd>
-                </div>
-              )}
-              {place && (
-                <div>
-                  <dt>{t.kind === 'income' ? 'From' : 'Where'}</dt>
-                  <dd>
-                    <PartyAvatar kind="place" name={place.name} picture={place.picture} path={place.photo_path} size={22} /> {place.name}
-                  </dd>
-                </div>
-              )}
-              {people.length > 0 && (
-                <div>
-                  <dt>{t.kind === 'income' ? 'Sent by' : t.kind === 'giving' ? 'Given to' : people.length > 1 ? 'With' : 'For'}</dt>
-                  <dd>
-                    {people.map((p, i) => (
-                      <span key={p.id}>
-                        {i > 0 && ', '}
-                        <PartyAvatar kind="person" name={p.name} picture={p.picture} path={p.photo_path} size={22} /> {p.name}
-                      </span>
-                    ))}
-                  </dd>
-                </div>
-              )}
-              {acc && (
-                <div>
-                  <dt>{accountVerb(t)}</dt>
-                  <dd>
-                    <AccountMark name={acc.name} kind={acc.kind} size={18} /> {acc.name}
-                  </dd>
-                </div>
-              )}
-              {to && (
-                <div>
-                  <dt>To</dt>
-                  <dd>
-                    <AccountMark name={to.name} kind={to.kind} size={18} /> {to.name}
-                  </dd>
-                </div>
-              )}
-              {debt && (
-                <div>
-                  <dt>Loan</dt>
-                  <dd>
-                    <Link to={`/owed/${debt.id}`} className="ticket-link">
-                      {debt.title}
-                      {person && <span className="faint"> · {person.name}</span>}
-                      <Glyph name="fwd" size={14} />
-                    </Link>
-                  </dd>
-                </div>
-              )}
-              {bill && (
-                <div>
-                  <dt>Bill</dt>
-                  <dd>
-                    <Link to="/plan/bills" className="ticket-link">
-                      <Glyph name="repeat" size={14} /> {bill.title}
-                      <Glyph name="fwd" size={14} />
-                    </Link>
-                  </dd>
-                </div>
-              )}
-              {items.length > 0 && (
-                <div className="ticket-items">
-                  <dt>Breakdown</dt>
-                  <dd>
-                    <ul>
-                      {items.map((i, n) => (
-                        <li key={n}>
-                          <Picture value={i.picture} auto={autoPicture('item', i.name)} name={i.name} size={22} fallbackIcon="tag" />
-                          <span className="grow">
-                            {itemLabel(i)}
-                            {i.category_id && i.category_id !== t.category_id && <span className="faint"> · {look.category.get(i.category_id)?.name}</span>}
-                          </span>
-                          <span className="num">{i.amount != null ? peso(i.amount) : ''}</span>
-                        </li>
-                      ))}
-                      {t.amount - itemized > 0.004 && (
-                        <li className="faint">
-                          <span className="ticket-item-gap" aria-hidden="true" />
-                          <span className="grow">Not itemized</span>
-                          <span className="num">{peso(t.amount - itemized)}</span>
-                        </li>
-                      )}
-                    </ul>
-                  </dd>
-                </div>
-              )}
-              {history && (
-                <div>
-                  <dt>Balances</dt>
-                  <dd className="muted">Counted in totals, not in balances</dd>
-                </div>
-              )}
-              {t.receipt_path && (
-                <div className="ticket-receipt">
-                  <dt>Receipt</dt>
-                  <dd>
-                    <Thumb path={t.receipt_path} size={64} />
-                  </dd>
-                </div>
-              )}
-            </dl>
-
-            {note && (
-              <div className="ticket-katy">
-                <Mascot action={note.mood} size={40} label="" />
-                <p className="hand">{note.text}</p>
-              </div>
-            )}
-          </article>
-        </div>
-    </Sheet>
+              ))}
+            </dd>
+          </div>
+        )}
+        {acc && (
+          <div>
+            <dt>{accountVerb(t)}</dt>
+            <dd>
+              <AccountMark name={acc.name} kind={acc.kind} size={18} /> {acc.name}
+            </dd>
+          </div>
+        )}
+        {to && (
+          <div>
+            <dt>To</dt>
+            <dd>
+              <AccountMark name={to.name} kind={to.kind} size={18} /> {to.name}
+            </dd>
+          </div>
+        )}
+        {debt && (
+          <div>
+            <dt>Loan</dt>
+            <dd>
+              <Link to={`/owed/${debt.id}`} className="ticket-link">
+                {debt.title}
+                {person && <span className="faint"> · {person.name}</span>}
+                <Glyph name="fwd" size={14} />
+              </Link>
+            </dd>
+          </div>
+        )}
+        {bill && (
+          <div>
+            <dt>Bill</dt>
+            <dd>
+              <Link to="/plan/bills" className="ticket-link">
+                <Glyph name="repeat" size={14} /> {bill.title}
+                <Glyph name="fwd" size={14} />
+              </Link>
+            </dd>
+          </div>
+        )}
+        {items.length > 0 && (
+          <div className="ticket-items">
+            <dt>Breakdown</dt>
+            <dd>
+              <ul>
+                {items.map((i, n) => (
+                  <li key={n}>
+                    <Picture value={i.picture} auto={autoPicture('item', i.name)} name={i.name} size={22} fallbackIcon="tag" />
+                    <span className="grow">
+                      {itemLabel(i)}
+                      {i.category_id && i.category_id !== t.category_id && <span className="faint"> · {look.category.get(i.category_id)?.name}</span>}
+                    </span>
+                    <span className="num">{i.amount != null ? peso(i.amount) : ''}</span>
+                  </li>
+                ))}
+                {t.amount - itemized > 0.004 && (
+                  <li className="faint">
+                    <span className="ticket-item-gap" aria-hidden="true" />
+                    <span className="grow">Not itemized</span>
+                    <span className="num">{peso(t.amount - itemized)}</span>
+                  </li>
+                )}
+              </ul>
+            </dd>
+          </div>
+        )}
+        {history && (
+          <div>
+            <dt>Balances</dt>
+            <dd className="muted">Counted in totals, not in balances</dd>
+          </div>
+        )}
+        {t.receipt_path && (
+          <div className="ticket-receipt">
+            <dt>Receipt</dt>
+            <dd>
+              <Thumb path={t.receipt_path} size={64} />
+            </dd>
+          </div>
+        )}
+    </TicketSheet>
   )
 }
 
