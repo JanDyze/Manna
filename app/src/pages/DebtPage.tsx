@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLookups, useStore } from '../lib/store'
 import type { Debt } from '../lib/types'
 import { debtLeft, debtPaid, parseAmount, peso } from '../lib/money'
-import { addDays, dayLabel, dueLabel, shortDate, today } from '../lib/dates'
+import { addDays, addMonths, dayLabel, dueLabel, shortDate, today } from '../lib/dates'
 import { DateField } from '../components/DateField'
 import { forgiveDebt, recordPayment, reopenDebt } from '../lib/actions'
 import { goBack } from '../lib/back'
@@ -15,6 +15,8 @@ import { Sheet } from '../components/Sheet'
 import { MoneyField } from '../components/Pickers'
 import { useToast } from '../components/Toast'
 import { EntrySheet } from '../components/EntrySheet'
+import { DeleteButton } from '../components/Ticket'
+import { iouOrigin, letGo, makeLoan } from '../lib/split'
 import { DebtSheet } from './OwedPage'
 
 export function DebtPage() {
@@ -27,6 +29,8 @@ export function DebtPage() {
   const ask = useConfirm()
   const [paying, setPaying] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [loaning, setLoaning] = useState(false)
+  const [letting, setLetting] = useState(false)
   // a payment opens its details first, like everywhere else; editing is a choice from there
   const [viewing, setViewing] = useState<string | null>(null)
   const debt = data.debts.find((d) => d.id === id)
@@ -48,6 +52,8 @@ export function DebtPage() {
   const left = debtLeft(debt, data.transactions)
   const paid = debtPaid(debt, data.transactions)
   const history = data.transactions.filter((t) => t.debt_id === debt.id).sort((a, b) => b.occurred_on.localeCompare(a.occurred_on))
+  const split = debt.kind === 'split'
+  const entry = split && debt.entry_id ? data.transactions.find((t) => t.id === debt.entry_id) : undefined
   const forgiven = debt.closed_at && left === 0 && paid < debt.principal
   const reminder = `Hi ${name}! Just a friendly reminder about the ${peso(left)} for the ${debt.title.toLowerCase()}. No rush, and thank you!`
 
@@ -62,6 +68,21 @@ export function DebtPage() {
       // share sheet closed: nothing to do
     }
   }
+  async function letGoOf(as: 'expense' | 'giving') {
+    try {
+      await letGo(store, debt!, as)
+      toast(toMe ? `Let go · counted as ${as === 'giving' ? 'giving' : 'spending'}` : 'Let go', 'nod')
+      setLetting(false)
+    } catch (err) {
+      toast((err as Error).message, 'worry')
+      setLetting(false)
+    }
+  }
+  async function letGoClick() {
+    if (toMe) return setLetting(true)
+    const ok = await ask({ title: 'Mark it as let go?', body: 'Nothing is paid.', yes: 'Let it go' })
+    if (ok) await letGoOf('expense')
+  }
   async function forgive() {
     const ok = await ask({
       title: `Forgive the ${peso(left)} ${name} still owes?`,
@@ -73,12 +94,19 @@ export function DebtPage() {
     await forgiveDebt(store, debt!)
     toast('Forgiven. That’s grace.', 'give')
   }
-  async function remove() {
-    const ok = await ask({ title: 'Delete this loan?', body: 'Its payments are deleted too. This can’t be undone.' })
-    if (!ok) return
+  async function remove(confirmed = false) {
+    // an IOU whose entry still exists is part of that entry: removing only the IOU would put the share back in my account
+    if (entry) {
+      toast(`This came from ${debt!.title}. Edit or delete that entry instead.`, 'think')
+      return
+    }
+    if (!confirmed) {
+      const ok = await ask({ title: split ? 'Delete this IOU?' : 'Delete this loan?', body: 'Its payments are deleted too. This can’t be undone.' })
+      if (!ok) return
+    }
     for (const t of history) await store.remove('transactions', t.id)
     await store.remove('debts', debt!.id)
-    toast('Loan deleted', 'nod')
+    toast(split ? 'IOU deleted' : 'Loan deleted', 'nod')
     goBack(nav, '/owed')
   }
 
@@ -88,12 +116,15 @@ export function DebtPage() {
         <button className="icon-btn" aria-label="Back" onClick={() => goBack(nav, '/owed')}>
           <Glyph name="back" size={24} />
         </button>
-        <button className="icon-btn" aria-label="Edit" onClick={() => setEditing(true)}>
-          <Glyph name="pen" size={20} />
-        </button>
+        {!split && (
+          <button className="icon-btn" aria-label="Edit" onClick={() => setEditing(true)}>
+            <Glyph name="pen" size={20} />
+          </button>
+        )}
       </div>
 
       <section style={{ textAlign: 'center' }}>
+        {split && <p className="eyebrow">To settle</p>}
         <h1 style={{ fontSize: 26, fontWeight: 600 }}>{name}</h1>
         <p className="muted">{debt.title} · {toMe ? 'owes you' : 'you owe'}</p>
       </section>
@@ -120,7 +151,22 @@ export function DebtPage() {
         )}
       </section>
 
-      {!debt.closed_at ? (
+      {!debt.closed_at && split ? (
+        <>
+          <div className="entry-actions">
+            <DeleteButton onDelete={() => remove(true)} />
+            <button className="btn soft" onClick={letGoClick}>Let it go</button>
+            <button className="btn grow-btn" onClick={() => setPaying(true)}>
+              <Glyph name={toMe ? 'down' : 'up'} size={18} />
+              Settle
+            </button>
+          </div>
+          <div className="row" style={{ justifyContent: 'center', flexWrap: 'wrap', gap: 4 }}>
+            <button type="button" className="ticket-link" onClick={() => setLoaning(true)}>Make it a loan</button>
+            {toMe && <button type="button" className="ticket-link" onClick={remind}>Remind</button>}
+          </div>
+        </>
+      ) : !debt.closed_at ? (
         <div className="grid-2">
           <button className="btn" onClick={() => setPaying(true)}>
             <Glyph name={toMe ? 'down' : 'up'} size={18} />
@@ -149,6 +195,16 @@ export function DebtPage() {
         </section>
       )}
 
+      {split && (
+        <p className="small muted" style={{ textAlign: 'center' }}>
+          {entry ? (
+            <>From: <button type="button" className="ticket-link" onClick={() => setViewing(entry.id)}>{iouOrigin(debt, data.transactions)}</button></>
+          ) : (
+            <>From: {debt.title}</>
+          )}
+        </p>
+      )}
+
       <section className="card flush">
         <p className="eyebrow" style={{ paddingTop: 12 }}>History</p>
         <ul className="list">
@@ -170,17 +226,29 @@ export function DebtPage() {
         </ul>
       </section>
 
-      {!debt.closed_at && toMe && (
+      {!debt.closed_at && toMe && !split && (
         <button className="link" style={{ alignSelf: 'center' }} onClick={forgive}>
           Forgive the rest
         </button>
       )}
-      <button className="link" style={{ alignSelf: 'center', color: 'var(--bad)' }} onClick={remove}>
-        Delete loan
-      </button>
+      {(!split || debt.closed_at) && (
+        <button className="link" style={{ alignSelf: 'center', color: 'var(--bad)' }} onClick={() => remove()}>
+          {split ? 'Delete IOU' : 'Delete loan'}
+        </button>
+      )}
 
       {paying && <PaymentSheet debt={debt} left={left} onClose={() => setPaying(false)} />}
       {viewing && <EntrySheet key={viewing} id={viewing} onClose={() => setViewing(null)} />}
+      {loaning && <LoanSheet debt={debt} onClose={() => setLoaning(false)} />}
+      {letting && (
+        <Sheet title="Let it go" onClose={() => setLetting(false)}>
+          <p style={{ marginBottom: 12 }}>Count it as spending or as a gift?</p>
+          <div className="grid-2">
+            <button className="btn soft" onClick={() => letGoOf('expense')}>Spending</button>
+            <button className="btn soft" onClick={() => letGoOf('giving')}>Giving</button>
+          </div>
+        </Sheet>
+      )}
       {editing && <DebtSheet debt={debt} onClose={() => setEditing(false)} />}
     </div>
   )
@@ -214,7 +282,7 @@ function PaymentSheet({ debt, left, onClose }: { debt: Debt; left: number; onClo
   }
 
   return (
-    <Sheet title={toMe ? 'Got paid back' : 'Pay back'} onClose={onClose}>
+    <Sheet title={debt.kind === 'split' ? 'Settle' : toMe ? 'Got paid back' : 'Pay back'} onClose={onClose}>
       <form onSubmit={save}>
         <MoneyField id="p-amt" label="Amount" value={amount} onChange={setAmount} required hint={`${peso(left)} left`} />
         <div className="field">
@@ -225,6 +293,46 @@ function PaymentSheet({ debt, left, onClose }: { debt: Debt; left: number; onClo
         </div>
         <DateField label="On" value={on} onChange={(v) => setOn(v || today())} max={today()} presets={[{ label: 'Today', value: today() }, { label: 'Yesterday', value: addDays(today(), -1) }]} />
         {error && <p className="error" role="alert">{error}</p>}
+        <button className="btn block" disabled={busy}>Save</button>
+      </form>
+    </Sheet>
+  )
+}
+
+function LoanSheet({ debt, onClose }: { debt: Debt; onClose: () => void }) {
+  const store = useStore()
+  const toast = useToast()
+  const [dueOn, setDueOn] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      await makeLoan(store, debt, dueOn || null)
+      toast('Now a loan', 'nod')
+      onClose()
+    } catch (err) {
+      toast((err as Error).message, 'worry')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet title="Make it a loan" onClose={onClose}>
+      <form onSubmit={save}>
+        <DateField
+          label="Pay back by"
+          optional
+          value={dueOn}
+          onChange={setDueOn}
+          min={debt.started_on}
+          presets={[
+            { label: 'In a week', value: addDays(today(), 7) },
+            { label: 'In 2 weeks', value: addDays(today(), 14) },
+            { label: 'In a month', value: addMonths(today(), 1) },
+          ]}
+        />
         <button className="btn block" disabled={busy}>Save</button>
       </form>
     </Sheet>

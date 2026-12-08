@@ -2,7 +2,7 @@
 import type { useStore } from './store'
 import type { Debt, Tx } from './types'
 import { debtLeft, debtPaid, peso } from './money'
-import { addDays, today } from './dates'
+import { addDays, daysBetween, fromISODate, today } from './dates'
 
 type Store = ReturnType<typeof useStore>
 
@@ -69,6 +69,17 @@ export function staleIous(debts: Debt[], txs: Tx[], on: string): Debt[] {
     .filter((d) => isSplit(d) && !d.closed_at && d.started_on <= cutoff && debtLeft(d, txs) > 0.005)
     .sort((a, b) => a.started_on.localeCompare(b.started_on))
 }
+
+/** Where an IOU came from, for a row: "Dinner · Nov 15" from its entry, else just its title. */
+export function iouOrigin(d: Debt, txs: Tx[]): string {
+  const e = d.entry_id ? txs.find((t) => t.id === d.entry_id) : undefined
+  return e ? `${(e.note ?? '').trim() || d.title} · ${fromISODate(e.occurred_on).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : d.title
+}
+
+/** Whole days an IOU has been open (from the day it started). */
+export const iouDaysOpen = (d: Debt, on: string): number => Math.max(0, daysBetween(d.started_on, on))
+
+export const openLabel = (days: number): string => (days === 0 ? 'open today' : `open ${days} ${days === 1 ? 'day' : 'days'}`)
 
 /** What a repayment already covered, per IOU, for refusals ("Mike already paid back ₱250"). */
 export const repaid = (debt: Debt, txs: Tx[]): number => debtPaid(debt, txs)

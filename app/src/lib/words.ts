@@ -1,6 +1,7 @@
 // Verses (KJV, public domain; checked word for word against the KJV text, with "LORD" as printed where the
 // Hebrew has God's name) and the little things the mascot says.
 import type { MascotAction } from '../components/Mascot'
+import { peso } from './money'
 
 export const VERSES: { text: string; ref: string }[] = [
   { text: 'Give us this day our daily bread.', ref: 'Matthew 6:11' },
@@ -38,6 +39,8 @@ export type MoodInput = {
   overBudget: boolean
   hasBudget: boolean
   billSoon: { title: string; days: number } | null
+  /** the oldest open split IOU that is a week old or more */
+  staleIou?: { person: string; amount: number; title: string; toMe: boolean } | null
   titheDone: boolean
   titheDue: number
   incomeToday: boolean
@@ -59,6 +62,10 @@ export function mood(m: MoodInput): Mood {
   if (m.overBudget) return { action: 'worry', line: 'We went over this month. Let’s go gently until it turns.' }
   if (m.incomeToday) return { action: 'cheer', line: 'Provision came in today. Praise God!' }
   if (m.billSoon && m.billSoon.days <= 3) return { action: 'alert', line: `${m.billSoon.title} is due in ${m.billSoon.days === 1 ? 'a day' : `${m.billSoon.days} days`}.` }
+  if (m.staleIou) {
+    const i = m.staleIou
+    return { action: 'think', line: i.toMe ? `${i.person} still owes you ${peso(i.amount)} from ${i.title}.` : `You still owe ${i.person} ${peso(i.amount)} from ${i.title}.` }
+  }
   if (m.titheDone) return { action: 'give', line: 'Firstfruits set apart this month. Cheerful giving!' }
   if (m.titheDue > 0) return { action: 'think', line: 'Your tithe for this month is still to give.' }
   if (!m.hasBudget) return { action: 'think', line: 'Set a budget in Plan, and I’ll show you a daily portion.' }

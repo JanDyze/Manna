@@ -6,6 +6,7 @@ import { balances, cardStatus, debtLeft, goalSaved, moneyPicture, monthPlan, mon
 import { daysBetween, dueLabel, endOfMonth, fmtDate, fromISODate, greeting, monthLabel, monthOf, shortDate, thisMonth, today } from '../lib/dates'
 import { demoHour, mock } from '../lib/mock'
 import { mood } from '../lib/words'
+import { staleIous } from '../lib/split'
 import { paidMessage, payBill } from '../lib/actions'
 import { Scene } from '../components/Scene'
 import { Mascot } from '../components/Mascot'
@@ -60,12 +61,16 @@ export function TodayPage() {
   const recentIncome = data.transactions.some((x) => x.kind === 'income' && !x.is_adjustment && daysBetween(x.occurred_on, t) <= 3 && daysBetween(x.occurred_on, t) >= 0)
   const incomeToday = data.transactions.some((x) => x.kind === 'income' && !x.is_adjustment && x.occurred_on === t)
 
+  const stale = staleIous(data.debts, data.transactions, t)[0]
   const m = mood({
     hour,
     name,
     overBudget: over,
     hasBudget: plan.total > 0,
     billSoon: soon,
+    staleIou: stale
+      ? { person: data.people.find((p) => p.id === stale.person_id)?.name ?? 'Someone', amount: debtLeft(stale, data.transactions), title: stale.title, toMe: stale.direction === 'owed_to_me' }
+      : null,
     titheDone: ti.done,
     titheDue: Math.max(0, ti.due - ti.given),
     incomeToday,

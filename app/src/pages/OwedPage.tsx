@@ -6,6 +6,7 @@ import { debtLeft, parseAmount, peso } from '../lib/money'
 import { addDays, addMonths, dueLabel, shortDate, today } from '../lib/dates'
 import { DateField } from '../components/DateField'
 import { addDebt } from '../lib/actions'
+import { iouDaysOpen, iouOrigin, openLabel, staleIous } from '../lib/split'
 import { Bar, initials } from '../components/Bits'
 import { Glyph } from '../components/Glyph'
 import { Mascot } from '../components/Mascot'
@@ -21,8 +22,13 @@ export function OwedPage() {
 
   const open = data.debts.filter((d) => !d.closed_at)
   const settled = data.debts.filter((d) => d.closed_at)
+  const loans = open.filter((d) => d.kind !== 'split')
+  const toSettle = open.filter((d) => d.kind === 'split').sort((a, b) => a.started_on.localeCompare(b.started_on))
+  const staleIds = new Set(staleIous(data.debts, data.transactions, today()).map((d) => d.id))
   const toMe = open.filter((d) => d.direction === 'owed_to_me')
   const byMe = open.filter((d) => d.direction === 'i_owe')
+  const loansToMe = loans.filter((d) => d.direction === 'owed_to_me')
+  const loansByMe = loans.filter((d) => d.direction === 'i_owe')
   const sum = (ds: Debt[]) => ds.reduce((s, d) => s + debtLeft(d, data.transactions), 0)
   const people = (ds: Debt[]) => new Set(ds.map((d) => d.person_id)).size
   const inSum = sum(toMe)
@@ -48,6 +54,29 @@ export function OwedPage() {
             </div>
             <div style={{ marginTop: 7 }}>
               <Bar pct={paidPct} tone={d.direction === 'owed_to_me' ? 'good' : undefined} label={`${Math.round(paidPct)}% paid back`} />
+            </div>
+          </div>
+        </Link>
+      </li>
+    )
+  }
+
+  const settleRow = (d: Debt) => {
+    const left = debtLeft(d, data.transactions)
+    const name = look.person.get(d.person_id)?.name ?? '—'
+    return (
+      <li key={d.id}>
+        <Link to={`/owed/${d.id}`} className="item">
+          <span className="tile round">{initials(name)}</span>
+          <div className="grow">
+            <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
+              <p className="item-title ellipsis">{name}</p>
+              <span className={`amount ${d.direction === 'owed_to_me' ? 'in' : 'bad'}`}>{peso(left)}</span>
+            </div>
+            <p className="item-sub ellipsis">{iouOrigin(d, data.transactions)}</p>
+            <div className="row" style={{ justifyContent: 'space-between', gap: 8, marginTop: 2 }}>
+              <p className="tiny muted">{openLabel(iouDaysOpen(d, today()))}</p>
+              {staleIds.has(d.id) && <span className="pill gold">A week+</span>}
             </div>
           </div>
         </Link>
@@ -97,16 +126,22 @@ export function OwedPage() {
         </div>
       )}
 
-      {toMe.length > 0 && (
+      {toSettle.length > 0 && (
         <section className="card flush">
-          <p className="eyebrow" style={{ paddingTop: 12 }}>They owe you</p>
-          <ul className="list">{toMe.map(row)}</ul>
+          <p className="eyebrow" style={{ paddingTop: 12 }}>To settle</p>
+          <ul className="list">{toSettle.map(settleRow)}</ul>
         </section>
       )}
-      {byMe.length > 0 && (
+      {loansToMe.length > 0 && (
+        <section className="card flush">
+          <p className="eyebrow" style={{ paddingTop: 12 }}>They owe you</p>
+          <ul className="list">{loansToMe.map(row)}</ul>
+        </section>
+      )}
+      {loansByMe.length > 0 && (
         <section className="card flush">
           <p className="eyebrow" style={{ paddingTop: 12 }}>You owe</p>
-          <ul className="list">{byMe.map(row)}</ul>
+          <ul className="list">{loansByMe.map(row)}</ul>
         </section>
       )}
 

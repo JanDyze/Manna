@@ -3,7 +3,7 @@ import { ACC, CAT, baseData, fakeStore } from './testing'
 import { balances, monthTotals } from './money'
 import { addDays, today } from './dates'
 import type { Debt, Tx } from './types'
-import { hideIouOpenings, iouState, splitSub, deleteSplit, equalShares, isIouOpening, iousOf, letGo, makeLoan, saveSplit, splitProblem, splitTotal, staleIous, updateSplit } from './split'
+import { iouOrigin, iouDaysOpen, openLabel, hideIouOpenings, iouState, splitSub, deleteSplit, equalShares, isIouOpening, iousOf, letGo, makeLoan, saveSplit, splitProblem, splitTotal, staleIous, updateSplit } from './split'
 
 const MIKE = 'p-mike'
 const MJ = 'p-mj'
@@ -347,5 +347,26 @@ describe('split display helpers', () => {
     expect(iouState(d, [back])).toBe('₱100 of ₱250 back')
     expect(iouState({ ...d, closed_at: 'x' }, [back])).toBe('settled')
     expect(iouState({ ...d, closed_at: 'x', note: 'Let go' }, [])).toBe('let go')
+  })
+})
+
+describe('To settle row helpers', () => {
+  it('names the origin entry with its date, or falls back to the title', async () => {
+    const { store } = setup()
+    const d = { id: 'd1', person_id: MIKE, direction: 'owed_to_me', title: 'Dinner', principal: 250, started_on: '2026-11-15', due_on: null, note: null, closed_at: null, kind: 'split', entry_id: 'e1' } as Debt
+    const e = { id: 'e1', note: 'Dinner out', occurred_on: '2026-11-15' } as Tx
+    expect(iouOrigin(d, [e])).toBe('Dinner out · Nov 15')
+    expect(iouOrigin(d, [])).toBe('Dinner')
+    expect(iouOrigin({ ...d, entry_id: null }, [e])).toBe('Dinner')
+    expect(store).toBeTruthy()
+  })
+  it('counts open days from started_on', () => {
+    expect(iouDaysOpen({ started_on: '2026-12-01' } as Debt, '2026-12-10')).toBe(9)
+    expect(iouDaysOpen({ started_on: '2026-12-10' } as Debt, '2026-12-10')).toBe(0)
+  })
+  it('words the days', () => {
+    expect(openLabel(9)).toBe('open 9 days')
+    expect(openLabel(1)).toBe('open 1 day')
+    expect(openLabel(0)).toBe('open today')
   })
 })
