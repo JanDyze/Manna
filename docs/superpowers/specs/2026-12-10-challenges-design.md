@@ -170,3 +170,35 @@ The app loads `challenges` as an optional table (as the gallery and KATY's chats
   swatches, and a row per slot (None + each accessory). Locked ones are faint with "Win 3 challenges". Save applies
   everywhere at once. Opened from Settings (a "KATY's look" row), the Challenges page and the Camp view.
 - A win that unlocks something says so on the win card: "And KATY can wear a salakot now."
+
+## Added 2026-12-11: match the reference art
+
+The user's target: `docs/superpowers/specs/assets/camp-reference.png` (three phones: the Camp by day, the Camp by
+night, Today). "Keep on working til you meet this." Where the reference and earlier sections disagree, the reference
+wins for looks; data and behaviour stay as built.
+
+### The Camp (screens 1 and 2)
+- One portrait screen, no sideways panning: the whole camp fits.
+- Header: round cream × (left) and shirt (right) buttons; centred "Manna" wordmark and "Tap anything to see what earned it."
+- Sky in the top ~30%: by day a warm pale sky, a friendly cartoon sun with rays, soft clouds; at night deep navy, many
+  stars and sparkles, a crescent moon. Dawn and dusk blend between, as the Scene's palette does.
+- Horizon: soft layered pink-sand mountains, many palms along the horizon and both sides.
+- Mid: big dark goat-hair tents left and right (doors glow warm at night).
+- Ground (lower ~60%): warm sand with manna flakes scattered everywhere, grass tufts and small stones; the earned items,
+  large and detailed with soft dark outlines like KATY's, each in its own spot: oil lamp, water jar, goat, omer basket of
+  manna, cooking fire (logs, flame, warm glow on the sand), tribe's banner with a wheat emblem, two fluffy sheep,
+  tambourine, donkey with a red saddle cloth, patterned red rug, spring pool ringed with stones, two lambs. Palms past 12
+  wins join the horizon and sides.
+- Foreground: KATY large (about 40% of the width) bottom left, in her saved look; the golden pot, big and full of
+  manna, bottom right.
+- Bottom centre: a cream pill "Challenges" with an open-book icon.
+- At night the same camp in cool tones; the fire, lamp and tent doors glow.
+
+### Today (screen 3)
+- The header banner shows the camp at sunrise (palms, tents, dunes) with KATY and her speech bubble beside her.
+- "Available now" (the free-to-use card): the amount large and centred, with laurel sprigs either side; the accounts
+  row stays below it.
+- The month's spending card: a donut of the month's spending by category (top 3 categories + Others, with a legend of
+  amounts) and the budget % in its middle, beside the cumulative line chart with light axis labels.
+- The "This week" win card: title, a green "Won" pill, "You kept ₱420", the earned item's drawing on the right with a
+  sparkle, and "Put it in a goal" (gold) and "See the camp" (cream) side by side.
