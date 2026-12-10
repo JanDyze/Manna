@@ -7,6 +7,8 @@ import { today } from '../lib/dates'
 import { peso } from '../lib/money'
 import type { Challenge } from '../lib/types'
 import { Bar } from './Bits'
+import { CampItemIcon } from './CampItems'
+import { Glyph } from './Glyph'
 import { useToast } from './Toast'
 
 const SKIP_KEY = 'manna.challenge.skip'
@@ -74,6 +76,37 @@ type CardProps = {
   /** a spot under a win for one more line, about that win */
   extra?: (won: Challenge) => ReactNode
   hideAll?: boolean
+}
+
+/** The prize a win added to the camp, drawn on the win card, with a small sparkle beside it. */
+function Prize({ k }: { k: string }) {
+  return (
+    <span className="win-art" aria-hidden="true">
+      {k === 'palm' ? <PalmIcon /> : <CampItemIcon k={k} size={92} />}
+      <svg className="win-spark" viewBox="0 0 24 24">
+        <path d="M12 1Q13.3 10.7 23 12Q13.3 13.3 12 23Q10.7 13.3 1 12Q10.7 10.7 12 1Z" />
+        <path className="win-spark-sm" d="M21 -3Q21.5 .5 25 1Q21.5 1.5 21 5Q20.5 1.5 17 1Q20.5 .5 21 -3Z" />
+      </svg>
+    </span>
+  )
+}
+
+/** A palm (the wins past the twelve camp items), in the camp items' box and colours. */
+function PalmIcon() {
+  return (
+    <svg viewBox="-13 -20 26 24" width={92} height={92 * (24 / 26)}>
+      <ellipse cx="0" cy="0" rx="5" ry=".9" fill="#000" opacity=".15" />
+      <path d="M0 0 C .4 -5 -.4 -10 1.4 -15" fill="none" stroke="#8a6a45" strokeWidth="1.2" strokeLinecap="round" />
+      <g fill="#6f8a4a" transform="translate(1.4 -15)">
+        <path d="M0 0 C -2.6 -2.6 -6 -2.6 -8.6 -.4 C -5.6 -1.3 -3 -.9 0 0 Z" />
+        <path d="M0 0 C 2.6 -3 6 -3 8.6 -.9 C 5.6 -1.7 3 -1.3 0 0 Z" />
+        <path d="M0 0 C -1.7 -3.9 -3.9 -5.6 -6 -5.2 C -3.4 -4.3 -1.7 -2.6 0 0 Z" />
+        <path d="M0 0 C 1.7 -3.9 3.9 -5.6 6 -5.2 C 3.4 -4.3 1.7 -2.6 0 0 Z" />
+        <path d="M0 0 C -3.4 .4 -6 2.6 -6.9 4.7 C -4.7 2.6 -2.6 1.3 0 0 Z" />
+        <path d="M0 0 C 3.4 .4 6 2.6 6.9 4.7 C 4.7 2.6 2.6 1.3 0 0 Z" />
+      </g>
+    </svg>
+  )
 }
 
 /**
@@ -189,23 +222,34 @@ export function ChallengeCard({ skipped, onSkip, seen, onSeen, extra, hideAll }:
     const toGoal = (id: string) => nav(`/plan/goals?add=${id}&amount=${kept}`)
     // a goal push's "kept" is money already put into a goal: don't offer to put it in again
     const offerGoal = kept > 0 && mine.kind !== 'goal_push' && goals.length > 0
+    const prize = r ? `${itemPhrase(r.kind === 'palm' ? 'palm' : r.name)} for the camp` : ''
     return (
-      <section className="card challenge-card">
+      <section className="card challenge-card is-won">
         {head}
-        <p style={{ fontWeight: 600 }}>{mine.title}</p>
-        <p className="small good" style={{ marginTop: 2 }}>Won{r ? ` · ${itemPhrase(r.kind === 'palm' ? 'palm' : r.name)} for the camp` : ''}</p>
-        {kept > 0 && <p className="num" style={{ marginTop: 8 }}>You kept <strong>{peso(kept)}</strong></p>}
-        {extra?.(mine)}
-        {(offerGoal || done) && (
-          <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-            {offerGoal && (
-              <button className="btn soft" onClick={() => (goals.length === 1 ? toGoal(goals[0].id) : setChoosing((v) => !v))} aria-expanded={goals.length > 1 ? choosing : undefined}>
-                Put it in a goal
-              </button>
-            )}
-            {done}
+        {/* what was won, with the thing it added to the camp drawn on the right */}
+        <div className="win-body">
+          <div className="win-text">
+            <p className="win-title">
+              {mine.title}
+              <span className="pill good win-pill"><Glyph name="check" size={13} stroke={3} />Won</span>
+            </p>
+            {kept > 0 && <p className="win-kept num">You kept {peso(kept)}</p>}
+            {prize && <p className="win-prize">{prize[0].toUpperCase() + prize.slice(1)}</p>}
           </div>
-        )}
+          {r && <Prize k={r.kind === 'palm' ? 'palm' : r.key} />}
+        </div>
+        {extra?.(mine)}
+        <div className="win-actions">
+          {offerGoal && (
+            <button className="btn gold" onClick={() => (goals.length === 1 ? toGoal(goals[0].id) : setChoosing((v) => !v))} aria-expanded={goals.length > 1 ? choosing : undefined}>
+              Put it in a goal
+            </button>
+          )}
+          <Link to="/camp" className="btn soft">See the camp</Link>
+          {state === 'result' && (
+            <button className="win-nice" onClick={() => onSeen(mine.id)}>Nice</button>
+          )}
+        </div>
         {choosing && offerGoal && goals.length > 1 && (
           <ul className="stack" style={{ gap: 2, listStyle: 'none', padding: 0, margin: '8px 0 0' }}>
             {goals.map((g) => (
@@ -215,7 +259,6 @@ export function ChallengeCard({ skipped, onSkip, seen, onSeen, extra, hideAll }:
             ))}
           </ul>
         )}
-        <div style={{ marginTop: 10 }}>{camp}</div>
       </section>
     )
   }

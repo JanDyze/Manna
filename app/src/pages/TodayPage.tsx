@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { useAuth, firstName } from '../lib/auth'
-import { balances, cardStatus, debtLeft, goalSaved, moneyPicture, monthPlan, monthTotals, peso, tithe, upcoming } from '../lib/money'
+import { balances, cardStatus, debtLeft, goalSaved, moneyPicture, monthPlan, monthTotals, peso, pesoShort, tithe, upcoming } from '../lib/money'
 import { daysBetween, dueLabel, endOfMonth, fmtDate, fromISODate, greeting, monthLabel, monthOf, shortDate, thisMonth, today } from '../lib/dates'
 import { demoHour, mock } from '../lib/mock'
+import { amountTicks, dayTicks, spendShares, tickLabel, type SpendSlice } from '../lib/spendShares'
 import { mood } from '../lib/words'
 import { staleIous } from '../lib/split'
 import { campCount, offers, weekOf } from '../lib/challenges'
@@ -51,6 +52,7 @@ export function TodayPage() {
   const picture = moneyPicture(accounts, bal)
   const available = picture.free
   const totals = useMemo(() => monthTotals(data.transactions, month), [data.transactions, month])
+  const shares = useMemo(() => spendShares(data.transactions, data.categories, month), [data.transactions, data.categories, month])
   const plan = monthPlan(data.budgets, totals, t)
   const over = plan.total > 0 && plan.left < 0
   const ti = tithe(data.transactions, data.categories, month, data.settings)
@@ -151,45 +153,57 @@ export function TodayPage() {
       <div className="page" style={{ paddingTop: 0 }}>
         <Wallet available={available} have={picture.have} owed={picture.owed} accounts={accounts} bal={bal} />
 
-        {/* the month's budget: what's left to spend (and what that makes each day), and the spending so far */}
+        {/* the month's budget: what's left (or how far over), where the money went, and how it added up */}
         <Link to="/plan/budgets" className="card card-link spend-card">
-          {plan.total > 0 ? (
-            <div className="spend-top">
-              <Ring pct={plan.pct} tone={tone} />
-              <div className="grow" style={{ minWidth: 0 }}>
-                {over ? (
+          <div className="spend-head">
+            <div className="grow" style={{ minWidth: 0 }}>
+              <p className="spend-title">{fromISODate(t).toLocaleDateString('en-US', { month: 'long' })} spending</p>
+              {plan.total > 0 ? (
+                over ? (
                   <>
-                    <p className="eyebrow">{fromISODate(t).toLocaleDateString('en-US', { month: 'long' })} spending</p>
-                    <p className="num" style={{ marginTop: 2 }}>
-                      <span className="mid-num">{peso(plan.spent)}</span> <span className="muted small">of {peso(plan.total)}</span>
+                    <p className="spend-line num">
+                      <span className="spend-num">{peso(plan.spent)}</span> <span className="muted small">of {peso(plan.total)}</span>
                     </p>
                     <p className="small bad">The ground is bare: {peso(-plan.left)} over budget</p>
                   </>
                 ) : (
                   <>
-                    <p className="eyebrow">Left to spend this month</p>
-                    <p className="num" style={{ marginTop: 2 }}>
-                      <span className="mid-num">{peso(plan.left)}</span> <span className="muted small">{peso(Math.floor(plan.perDay))} a day</span>
+                    <p className="spend-line num">
+                      <span className="spend-num">{peso(plan.left)}</span> <span className="muted small">left · {peso(Math.floor(plan.perDay))} a day</span>
                     </p>
                     <p className={`small ${plan.spent > expected ? 'bad' : 'muted'}`}>
                       {peso(plan.spent)} of {peso(plan.total)} spent · {plan.spent > expected ? `${peso(Math.round(plan.spent - expected))} ahead of an even pace` : 'on pace'}
                     </p>
                   </>
-                )}
-              </div>
-              <Glyph name="fwd" size={18} className="faint" />
+                )
+              ) : (
+                <>
+                  <p className="spend-line num"><span className="spend-num">{peso(totals.spent)}</span> <span className="muted small">so far</span></p>
+                  <p className="small muted">Set a budget in Plan to see what’s left.</p>
+                </>
+              )}
             </div>
-          ) : (
-            <div className="spend-top">
-              <div className="grow">
-                <p className="eyebrow">{fromISODate(t).toLocaleDateString('en-US', { month: 'long' })} spending</p>
-                <p className="num" style={{ marginTop: 2 }}><span className="mid-num">{peso(totals.spent)}</span></p>
-                <p className="small muted">Set a budget in Plan to see what’s left.</p>
+            <Glyph name="fwd" size={18} className="faint" />
+          </div>
+          {totals.spent > 0 && (
+            <div className="spend-viz">
+              <div className="spend-viz-row">
+              <div className="spend-split">
+                <Donut slices={shares.slices} total={shares.total} pct={plan.total > 0 ? plan.pct : null} tone={tone} />
+                <ul className="spend-legend">
+                  {shares.slices.map((sl, i) => (
+                    <li key={sl.id}>
+                      <i className={`sl-${sliceColour(sl, i)}`} />
+                      <span className="ellipsis">{sl.name}</span>
+                      <span className="num">{peso(Math.round(sl.amount))}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <Glyph name="fwd" size={18} className="faint" />
+              <SpendChart daily={daily} today={dayOfMonth} budget={plan.total} tone={plan.total > 0 ? tone : 'good'} />
+              </div>
             </div>
           )}
-          {totals.spent > 0 && <SpendChart daily={daily} today={dayOfMonth} budget={plan.total} tone={plan.total > 0 ? tone : 'good'} month={t} />}
         </Link>
 
         <ChallengeCard skipped={skipped} onSkip={skipChallenge} seen={seen} onSeen={see} extra={(won) => <UnlockLine won={won} onDress={() => setDress(true)} />} />
@@ -371,24 +385,27 @@ function Wallet({ available, have, owed, accounts, bal }: { available: number; h
   )
   return (
     <section className="wallet" aria-label="Available now">
-      <svg className="wallet-flakes" viewBox="200 0 160 150" aria-hidden="true" preserveAspectRatio="xMaxYMin meet">
-        {[[300, 22, 1.8], [344, 60, 1.5], [296, 56, 1.1], [350, 14, 1.2]].map(([x, y, r], i) => (
-          <ellipse key={i} cx={x} cy={y} rx={r * 1.5} ry={r} />
-        ))}
-        <path className="wallet-star" d="M323 16 Q325.2 28.8 338 31 Q325.2 33.2 323 46 Q320.8 33.2 308 31 Q320.8 28.8 323 16Z" />
-      </svg>
-      <div className="wallet-head">
-        <p className="eyebrow">{owed > 0 ? 'Free to use' : 'Available now'}</p>
-        <EyeToggle className="wallet-eye" hidden={hidden} onToggle={toggle} />
+      <div className="wallet-hero">
+        {/* the amount between two laurel sprigs, like a prize; a hidden copy of the final amount holds the width
+            while it counts up, so the sprigs stay put */}
+        <div className="wallet-crown">
+          <Laurel className="wallet-laurel" />
+          <div className="wallet-crown-mid">
+            <p className="wallet-label">{owed > 0 ? 'Free to use' : 'Available now'}</p>
+            <p className={`wallet-total num${peso(available).length > 9 ? ' is-long' : ''}`}>
+              <span className="wallet-ghost" aria-hidden="true">{peso(available)}</span>
+              <Secret hidden={hidden} text={peso(Math.round(shown * 100) / 100)} centsClass="wallet-cents" flakes={6} />
+            </p>
+          </div>
+          <Laurel className="wallet-laurel is-right" />
+        </div>
+        {owed > 0 && (
+          <p className="wallet-sub num">
+            <Secret hidden={hidden} text={peso(have)} flakes={3} /> in your accounts · <Secret hidden={hidden} text={peso(owed)} flakes={3} /> owed on cards
+          </p>
+        )}
       </div>
-      <p className="wallet-total num">
-        <Secret hidden={hidden} text={peso(Math.round(shown * 100) / 100)} centsClass="wallet-cents" flakes={6} />
-      </p>
-      {owed > 0 && (
-        <p className="wallet-sub num">
-          <Secret hidden={hidden} text={peso(have)} flakes={3} /> in your accounts · <Secret hidden={hidden} text={peso(owed)} flakes={3} /> owed on cards
-        </p>
-      )}
+      <EyeToggle className="wallet-eye" hidden={hidden} onToggle={toggle} />
       <div className="wallet-accounts">{accounts.slice(0, 3).map(acc)}</div>
       {accounts.length > 3 && (
         <>
@@ -409,73 +426,133 @@ function Wallet({ available, have, owed, accounts, bal }: { available: number; h
   )
 }
 
+/**
+ * A laurel sprig, drawn by hand: a stem bowing out and up, leaves alternating along it and getting smaller toward the
+ * tip, the outer ones gold and the inner ones olive. The right one is the left one mirrored.
+ */
+function Laurel({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="2 0 24 88" aria-hidden="true">
+      <path className="laurel-stem" d="M27 86C9 74 4 40 20 9" />
+      <path
+        className="laurel-out"
+        d="M22.9 82.7C20.6 78 13.7 77.2 9.3 79.3C12.4 84.3 19.2 85.9 22.9 82.7ZM15.4 72C14.9 67.1 9 63.9 4.4 64.1C5.4 69.7 10.9 73.5 15.4 72ZM11.1 57.1C11.9 52.8 7.6 48.2 3.6 47.1C2.9 52.2 6.7 57.2 11.1 57.1ZM10.6 40.7C12.7 37 10 32.2 6.4 30.5C4.6 34.8 6.7 39.9 10.6 40.7ZM13.9 24C16.1 21.4 14.9 17.1 12.3 15.1C10.1 18.2 10.9 22.7 13.9 24Z"
+      />
+      <path
+        className="laurel-in"
+        d="M19.8 79.2C22.8 76 21.7 69.9 17.3 66.9C15.5 70.7 16 76.9 19.8 79.2ZM13.2 66.4C17.3 64.5 18.1 58.5 14.8 54.5C11.9 57.3 10.5 63.2 13.2 66.4ZM10.4 50.4C14.3 49.6 16.4 44.5 14.6 40.2C11.4 42.1 8.7 46.9 10.4 50.4ZM11.6 33.3C15.1 33.4 17.8 29.4 17 25.5C13.8 26.4 10.7 30 11.6 33.3ZM16.2 17.4C19.1 18.1 21.7 15.4 21.5 12.1C18.7 12.2 15.8 14.6 16.2 17.4ZM20 9C23 8.7 24.5 5.2 23.7 2.5C20.6 3.2 18.6 6.4 20 9Z"
+      />
+    </svg>
+  )
+}
+
 type Tone = 'good' | 'gold' | 'bad'
 
+/** A slice's colour: terracotta, olive, gold for the biggest three; slate for the rest together. */
+const sliceColour = (sl: SpendSlice, i: number) => (sl.id === 'others' ? 3 : Math.min(i, 3))
+
 /**
- * The month so far as a line: spending adding up day by day, against the budget (dashed across the top)
- * and an even pace toward it (the faint diagonal). Above the diagonal means ahead of pace.
+ * Where the month's money went, as a ring of slices (biggest first, from the top, clockwise) with how much of the
+ * budget is used in its middle, in the month's tone; with no budget, the month's total.
  */
-function SpendChart({ daily, today: day, budget, tone, month }: { daily: number[]; today: number; budget: number; tone: Tone; month: string }) {
-  const W = 300
-  const H = 76
+function Donut({ slices, total, pct, tone }: { slices: SpendSlice[]; total: number; pct: number | null; tone: Tone }) {
+  const r = 34
+  const c = 2 * Math.PI * r
+  // a hairline of the card between slices, unless there's only one
+  const gap = slices.length > 1 ? 1.6 : 0
+  let at = 0
+  return (
+    <span className="donut" role="img" aria-label={`Spending by category: ${slices.map((s) => `${s.name} ${peso(Math.round(s.amount))}`).join(', ')}${pct != null ? `. ${Math.round(pct)}% of the budget used` : ''}`}>
+      <svg viewBox="0 0 88 88" aria-hidden="true">
+        <g transform="rotate(-90 44 44)">
+          {slices.map((sl, i) => {
+            const len = total > 0 ? (sl.amount / total) * c : 0
+            const seg = (
+              <circle
+                key={sl.id}
+                className={`donut-slice sl-${sliceColour(sl, i)}`}
+                cx="44"
+                cy="44"
+                r={r}
+                strokeDasharray={`${Math.max(0.01, len - gap)} ${c}`}
+                strokeDashoffset={-at}
+              />
+            )
+            at += len
+            return seg
+          })}
+        </g>
+      </svg>
+      {pct != null ? (
+        <span className={`donut-mid ${tone}`}>
+          <strong className="num">{Math.round(pct)}%</strong>
+          <span>of budget</span>
+        </span>
+      ) : (
+        <span className="donut-mid">
+          <strong className="num">{pesoShort(total)}</strong>
+        </span>
+      )}
+    </span>
+  )
+}
+
+/**
+ * The month so far as a line: spending adding up day by day, on light axes (round amounts up the side, each week's
+ * start along the bottom), with the budget dashed across. A dot marks each week's start and today.
+ */
+function SpendChart({ daily, today: day, budget, tone }: { daily: number[]; today: number; budget: number; tone: Tone }) {
+  const W = 200
+  const H = 100
   const n = daily.length
-  const cum: number[] = [0]
-  for (let d = 0; d < day; d++) cum.push(cum[d] + daily[d])
-  const spent = cum[day]
-  const top = Math.max(budget, spent) * 1.12 || 1
-  const x = (d: number) => (d / n) * W
-  const y = (v: number) => H - (v / top) * (H - 4)
-  const line = cum.map((v, d) => `${d ? 'L' : 'M'}${x(d).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')
+  const cum: number[] = []
+  for (let d = 0; d < day; d++) cum.push((cum[d - 1] ?? 0) + daily[d])
+  const spent = cum[day - 1] ?? 0
+  const ticks = amountTicks(Math.max(budget, spent))
+  const top = ticks[ticks.length - 1] || 1
+  // day d (1..n), at the end of that day
+  const px = (d: number) => ((d - 1) / Math.max(1, n - 1)) * 100
+  const py = (v: number) => 100 - (v / top) * 100
+  const x = (d: number) => (px(d) / 100) * W
+  const y = (v: number) => (py(v) / 100) * H
+  const line = cum.map((v, i) => `${i ? 'L' : 'M'}${x(i + 1).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')
   const area = `${line} L${x(day).toFixed(1)} ${H} L0 ${H}Z`
-  const mon = fromISODate(month).toLocaleDateString('en-US', { month: 'short' })
+  const marks = dayTicks(n)
   return (
     <div className={`spend-chart ${tone}`} role="img" aria-label={`Spent ${peso(spent)} so far this month${budget > 0 ? ` of a ${peso(budget)} budget` : ''}`}>
+      <div className="spend-chart-y tiny num" aria-hidden="true">
+        {ticks.map((v) => (
+          <span key={v} style={{ top: `${py(v)}%` }}>{tickLabel(v)}</span>
+        ))}
+      </div>
       <div className="spend-chart-plot">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <linearGradient id="spend-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="currentColor" stopOpacity=".28" />
+              <stop offset="0" stopColor="currentColor" stopOpacity=".22" />
               <stop offset="1" stopColor="currentColor" stopOpacity="0" />
             </linearGradient>
           </defs>
-          {budget > 0 && (
-            <>
-              <line className="spend-chart-pace" x1="0" y1={H} x2={W} y2={y(budget)} vectorEffect="non-scaling-stroke" />
-              <line className="spend-chart-budget" x1="0" y1={y(budget)} x2={W} y2={y(budget)} vectorEffect="non-scaling-stroke" />
-            </>
-          )}
-          <path d={area} fill="url(#spend-fill)" />
-          <path className="spend-chart-line" d={line} vectorEffect="non-scaling-stroke" />
+          {ticks.map((v) => (
+            <line key={v} className={v ? 'spend-chart-grid' : 'spend-chart-base'} x1="0" x2={W} y1={y(v)} y2={y(v)} vectorEffect="non-scaling-stroke" />
+          ))}
+          {budget > 0 && <line className="spend-chart-budget" x1="0" y1={y(budget)} x2={W} y2={y(budget)} vectorEffect="non-scaling-stroke" />}
+          {cum.length > 1 && <path d={area} fill="url(#spend-fill)" />}
+          {cum.length > 1 && <path className="spend-chart-line" d={line} vectorEffect="non-scaling-stroke" />}
         </svg>
-        {/* the dot is HTML so the stretched SVG doesn't squash it */}
-        <span className="spend-chart-dot" style={{ left: `${(x(day) / W) * 100}%`, top: `${(y(spent) / H) * 100}%` }} />
-        {budget > 0 && (
-          <span className="spend-chart-tag num" style={{ top: `${(y(budget) / H) * 100}%` }}>
-            Budget {peso(budget)}
-          </span>
-        )}
+        {/* the dots are HTML so the stretched SVG doesn't squash them */}
+        {marks
+          .filter((d) => d < day)
+          .map((d) => (
+            <span key={d} className="spend-chart-pt" style={{ left: `${px(d)}%`, top: `${py(cum[d - 1])}%` }} />
+          ))}
+        <span className="spend-chart-dot" style={{ left: `${px(day)}%`, top: `${py(spent)}%` }} />
       </div>
-      <div className="spend-chart-axis tiny">
-        <span>{mon} 1</span>
-        {day / n > 0.16 && day / n < 0.84 && <span style={{ left: `${(day / n) * 100}%` }} className="spend-chart-today">Today</span>}
-        <span>{mon} {n}</span>
+      <div className="spend-chart-x tiny num" aria-hidden="true">
+        {marks.map((d) => (
+          <span key={d} className={d === day ? 'is-today' : undefined} style={{ left: `${px(d)}%` }}>{d}</span>
+        ))}
       </div>
     </div>
-  )
-}
-
-/** A small ring showing how much of the month's budget is used. */
-function Ring({ pct, tone }: { pct: number; tone: Tone }) {
-  const r = 21
-  const c = 2 * Math.PI * r
-  const v = Math.min(100, Math.max(0, pct))
-  return (
-    <span className={`ring ${tone}`} role="img" aria-label={`${Math.round(pct)}% of the budget used`}>
-      <svg viewBox="0 0 52 52" width="52" height="52">
-        <circle cx="26" cy="26" r={r} className="ring-track" />
-        <circle cx="26" cy="26" r={r} className="ring-fill" strokeDasharray={`${(v / 100) * c} ${c}`} transform="rotate(-90 26 26)" />
-      </svg>
-      <span className="ring-pct num">{Math.round(pct)}%</span>
-    </span>
   )
 }
