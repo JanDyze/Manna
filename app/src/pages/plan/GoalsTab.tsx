@@ -1,5 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import type { Goal } from '../../lib/types'
 import { balances, goalSaved, parseAmount, peso } from '../../lib/money'
@@ -24,6 +24,19 @@ export function GoalsTab() {
   const [open, setOpen] = useState<{ goal: Goal; mode: 'view' | 'edit' } | 'new' | null>(null)
   const [adding, setAdding] = useState<Goal | null>(null)
   const goals = data.goals.filter((g) => !g.closed_at)
+  // /plan/goals?add=<goalId>&amount=420 opens Add money for that goal with the amount filled (from a won challenge)
+  const [params, setParams] = useSearchParams()
+  const [startAmount, setStartAmount] = useState('')
+  const addId = params.get('add')
+  useEffect(() => {
+    if (!addId) return
+    const g = data.goals.find((x) => x.id === addId && !x.closed_at)
+    if (g) {
+      setStartAmount(params.get('amount') ?? '')
+      setAdding(g)
+    }
+    setParams({}, { replace: true })
+  }, [addId])
   const done = data.goals.filter((g) => g.closed_at)
   const total = goals.reduce((s, g) => s + goalSaved(g, data.goal_entries), 0)
 
@@ -105,7 +118,7 @@ export function GoalsTab() {
       {open && open !== 'new' && open.mode === 'view' && (
         <GoalView id={open.goal.id} onEdit={() => setOpen({ goal: open.goal, mode: 'edit' })} onAdd={setAdding} onClose={() => setOpen(null)} />
       )}
-      {adding && <AddMoneySheet goal={adding} onClose={() => setAdding(null)} />}
+      {adding && <AddMoneySheet goal={adding} initial={startAmount} onClose={() => (setAdding(null), setStartAmount(''))} />}
     </>
   )
 }
@@ -292,12 +305,12 @@ function GoalSheet({ goal, onClose }: { goal: Goal | null; onClose: () => void }
  * Putting money into a goal (or taking it out). With a savings account, it also moves the money there, e.g. GCash →
  * Maribank, so what's kept for the goal stops looking like money to spend; taking out can move it back.
  */
-function AddMoneySheet({ goal, onClose }: { goal: Goal; onClose: () => void }) {
+function AddMoneySheet({ goal, initial = '', onClose }: { goal: Goal; initial?: string; onClose: () => void }) {
   const store = useStore()
   const { data } = store
   const toast = useToast()
   const nav = useNavigate()
-  const [amount, setAmount] = useState('')
+  const [amount, setAmount] = useState(initial)
   const [takeOut, setTakeOut] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const saved = goalSaved(goal, data.goal_entries)

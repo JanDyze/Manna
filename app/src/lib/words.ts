@@ -49,6 +49,14 @@ export type MoodInput = {
   noteToday?: { person: string | null; body: string } | null
   /** month's end, and the balances haven't been checked yet */
   checkDue?: boolean
+  /** this week's challenge: offers waiting, a win to cheer, or one that is nearly done */
+  challenge?: { state: 'offers' | 'won' | 'close'; line?: string; item?: string }
+}
+
+/** "A goat", "An omer basket", "Two sheep": the item as it reads at the start of a sentence. */
+function withArticle(item: string): string {
+  if (/^two /i.test(item)) return item[0].toUpperCase() + item.slice(1)
+  return `${/^[aeiou]/i.test(item) ? 'An' : 'A'} ${item}`
 }
 
 /** What the mascot does and says on Today. The first matching situation wins. */
@@ -66,6 +74,9 @@ export function mood(m: MoodInput): Mood {
     const i = m.staleIou
     return { action: 'think', line: i.toMe ? `${i.person} still owes you ${peso(i.amount)} from ${i.title}.` : `You still owe ${i.person} ${peso(i.amount)} from ${i.title}.` }
   }
+  if (m.challenge?.state === 'offers') return { action: 'nod', line: 'New challenges are in. Want one?' }
+  if (m.challenge?.state === 'won') return { action: 'cheer', line: `We did it! ${withArticle(m.challenge.item ?? 'camp item')} for the camp.` }
+  if (m.challenge?.state === 'close' && m.challenge.line) return { action: 'nod', line: `Almost there: ${m.challenge.line.replace(/\.$/, '')}.` }
   if (m.titheDone) return { action: 'give', line: 'Firstfruits set apart this month. Cheerful giving!' }
   if (m.titheDue > 0) return { action: 'think', line: 'Your tithe for this month is still to give.' }
   if (!m.hasBudget) return { action: 'think', line: 'Set a budget in Plan, and I’ll show you a daily portion.' }

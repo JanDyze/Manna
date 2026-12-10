@@ -25,3 +25,26 @@ describe('mood: a week-old IOU', () => {
     expect(mood({ ...base, overBudget: true, staleIou: { person: 'Mike', amount: 1, title: 'x', toMe: true } }).line).toContain('over')
   })
 })
+
+describe('mood: weekly challenge', () => {
+  it('invites when offers are waiting', () => {
+    const m = mood({ ...base, challenge: { state: 'offers' } })
+    expect(m).toEqual({ action: 'nod', line: 'New challenges are in. Want one?' })
+  })
+  it('cheers a win with the item', () => {
+    expect(mood({ ...base, challenge: { state: 'won', item: 'goat' } })).toEqual({ action: 'cheer', line: 'We did it! A goat for the camp.' })
+    expect(mood({ ...base, challenge: { state: 'won', item: 'omer basket of manna' } }).line).toBe('We did it! An omer basket of manna for the camp.')
+    expect(mood({ ...base, challenge: { state: 'won', item: 'two sheep' } }).line).toBe('We did it! Two sheep for the camp.')
+  })
+  it('says how close it is', () => {
+    expect(mood({ ...base, challenge: { state: 'close', line: '₱1,100 of ₱1,200 left. 1 day left.' } })).toEqual({ action: 'nod', line: 'Almost there: ₱1,100 of ₱1,200 left. 1 day left.' })
+    expect(mood({ ...base, challenge: { state: 'close', line: 'Logged 6 of 7 days' } }).line).toBe('Almost there: Logged 6 of 7 days.')
+  })
+  it('comes after bills and stale IOUs, before the tithe', () => {
+    const challenge = { state: 'offers' as const }
+    expect(mood({ ...base, challenge, billSoon: { title: 'Rent', days: 2 } }).line).toBe('Rent is due in 2 days.')
+    expect(mood({ ...base, challenge, staleIou: { person: 'Mike', amount: 250, title: 'Dinner', toMe: true } }).line).toContain('Mike still owes')
+    expect(mood({ ...base, challenge, titheDone: true, titheDue: 500 }).line).toBe('New challenges are in. Want one?')
+    expect(mood({ ...base, challenge, titheDue: 500 }).line).toBe('New challenges are in. Want one?')
+  })
+})

@@ -7,7 +7,9 @@ import { daysBetween, dueLabel, endOfMonth, fmtDate, fromISODate, greeting, mont
 import { demoHour, mock } from '../lib/mock'
 import { mood } from '../lib/words'
 import { staleIous } from '../lib/split'
-import { campCount } from '../lib/challenges'
+import { campCount, offers, weekOf } from '../lib/challenges'
+import { cardState, lastKindBefore, moodChallenge } from '../lib/challengeCard'
+import { ChallengeCard, useChallengeSettle, useChallengeSkip } from '../components/ChallengeCard'
 import { paidMessage, payBill } from '../lib/actions'
 import { Scene } from '../components/Scene'
 import { Mascot } from '../components/Mascot'
@@ -62,6 +64,10 @@ export function TodayPage() {
   const recentIncome = data.transactions.some((x) => x.kind === 'income' && !x.is_adjustment && daysBetween(x.occurred_on, t) <= 3 && daysBetween(x.occurred_on, t) >= 0)
   const incomeToday = data.transactions.some((x) => x.kind === 'income' && !x.is_adjustment && x.occurred_on === t)
 
+  useChallengeSettle()
+  const [skipped, skipChallenge] = useChallengeSkip()
+  const offersWaiting = cardState(data, t, skipped) === 'offers' && offers(data, weekOf(t), lastKindBefore(data.challenges, weekOf(t))).length > 0
+
   const stale = staleIous(data.debts, data.transactions, t)[0]
   const m = mood({
     hour,
@@ -78,6 +84,7 @@ export function TodayPage() {
     firstRun: data.transactions.length === 0 && data.budgets.length === 0,
     noteToday: data.notes.find((n) => !n.done_at && n.remind_on && n.remind_on <= t) ?? null,
     checkDue: checkDue(data, t),
+    challenge: moodChallenge(data, t, skipped, offersWaiting),
   })
   const openNotes = sortNotes(data.notes.filter((n) => !n.done_at))
   const [noteOpen, setNoteOpen] = useState<Note | null>(null)
@@ -170,6 +177,8 @@ export function TodayPage() {
           )}
           {totals.spent > 0 && <SpendChart daily={daily} today={dayOfMonth} budget={plan.total} tone={plan.total > 0 ? tone : 'good'} month={t} />}
         </Link>
+
+        <ChallengeCard skipped={skipped} onSkip={skipChallenge} />
 
         {checkDue(data, t) && (
           <Link to="/check" className="card card-link check-card row">
