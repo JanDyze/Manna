@@ -23,15 +23,19 @@ const Jar = ({ night }: Look) => (
   </g>
 )
 
-const Goat = ({ night, fur }: Look) => (
-  <g fill={fur}>
-    <ellipse cx="0" cy="0" rx="6" ry=".9" fill="#000" opacity=".15" />
-    <path d="M-5 -4 Q-5 -7.4 -1 -7.4 L3 -7.4 Q5 -7.4 5.4 -6 L7.6 -8 L7.4 -5.4 Q6.4 -3.8 5 -4 L5 0 H3.8 L3.8 -3 H-3 L-3 0 H-4.2 L-4.2 -3.4 Z" />
-    <path d="M6.8 -7.8 L6.2 -10.4 M7.8 -7.6 L8.4 -10" stroke={fur} strokeWidth=".7" strokeLinecap="round" fill="none" />
-    <path d="M-5 -6 Q-7 -6.4 -7.2 -4.6" stroke={fur} strokeWidth=".9" strokeLinecap="round" fill="none" />
-    <circle cx="6.5" cy="-6.6" r=".4" fill={night ? '#e8dcc0' : '#f6ead0'} />
-  </g>
-)
+// by night the goat would be as dark as the tents it is coloured after, and vanish on the sand: a shade lighter
+const Goat = ({ night, fur: tent }: Look) => {
+  const fur = night ? '#4d4a5c' : tent
+  return (
+    <g fill={fur}>
+      <ellipse cx="0" cy="0" rx="6" ry=".9" fill="#000" opacity=".15" />
+      <path d="M-5 -4 Q-5 -7.4 -1 -7.4 L3 -7.4 Q5 -7.4 5.4 -6 L7.6 -8 L7.4 -5.4 Q6.4 -3.8 5 -4 L5 0 H3.8 L3.8 -3 H-3 L-3 0 H-4.2 L-4.2 -3.4 Z" />
+      <path d="M6.8 -7.8 L6.2 -10.4 M7.8 -7.6 L8.4 -10" stroke={fur} strokeWidth=".7" strokeLinecap="round" fill="none" />
+      <path d="M-5 -6 Q-7 -6.4 -7.2 -4.6" stroke={fur} strokeWidth=".9" strokeLinecap="round" fill="none" />
+      <circle cx="6.5" cy="-6.6" r=".4" fill={night ? '#e8dcc0' : '#f6ead0'} />
+    </g>
+  )
+}
 
 const Omer = ({ night }: Look) => (
   <g>
@@ -218,6 +222,8 @@ export function CampItems({ camp, night, wood, cloth, fur, onItem }: { camp: num
             transform={`translate(${p.x} ${p.y}) scale(${p.k})`}
             {...(onItem ? { className: 'sc-item', style: { cursor: 'pointer', pointerEvents: 'auto' as const }, onClick: () => onItem(it.n) } : {})}
           >
+            {/* the drawings are only a few units across: a wider, invisible patch to tap */}
+            {onItem && <rect x="-8" y="-16" width="16" height="19" fill="transparent" />}
             {Item(look)}
           </g>
         )
@@ -226,30 +232,59 @@ export function CampItems({ camp, night, wood, cloth, fur, onItem }: { camp: num
   )
 }
 
-// the palm path of Elim, as drawn in the scene, shared so the grove matches
-const PALM_ROWS = [
-  { y: 197, k: 0.3 },
-  { y: 201, k: 0.4 },
-  { y: 205, k: 0.5 },
-]
-const GROVE = Array.from({ length: PALMS }, (_, i) => {
-  const row = PALM_ROWS[i % 3]
-  // spread evenly, each row offset so the trunks don't line up
-  const x = ((Math.floor(i / 3) * 17.3 + (i % 3) * 5.7 + 6) % 392) + 4
-  return { x, y: row.y, k: row.k }
-})
+/** Where to point at reward n (an item, or a palm past the twelfth) from above: the top-middle of its drawing. */
+export function campSpot(n: number): { x: number; y: number } | null {
+  if (n <= CAMP_ITEMS.length) {
+    const key = CAMP_ITEMS[n - 1]?.key
+    const p = key ? CAMP_SPOTS[key] : undefined
+    return p ? { x: p.x, y: p.y - (key === 'banner' ? 18 : 13) * p.k } : null
+  }
+  const palm = GROVE[n - CAMP_ITEMS.length - 1]
+  if (!palm) return null
+  // the top of the crown, (3, -46) in the palm's own drawing, scaled and leaned as it is drawn
+  const a = (palm.lean * Math.PI) / 180
+  const [dx, dy] = [3 * palm.k, -46 * palm.k]
+  return { x: palm.x + dx * Math.cos(a) - dy * Math.sin(a), y: palm.y + dx * Math.sin(a) + dy * Math.cos(a) }
+}
 
-/** Wins beyond the twelve items: a palm each (up to seventy), small and in rows along the far edge of the mid layer. */
-export function Grove({ camp, colour }: { camp: number; colour: string }) {
+// Elim's seventy palms (Exodus 15:27), scattered over the far slopes and the ridge behind the tents, from a seeded
+// list so each stands in the same place every time. Lower down is nearer, so bigger; each leans a little its own way.
+// The first ones come up near the middle of the camp, the later ones further out, until the whole width is used.
+const GROVE = (() => {
+  let seed = 31
+  const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const own = [34, 372, 392] // the scene's own three palms
+  const out: { x: number; y: number; k: number; lean: number }[] = []
+  for (let tries = 0; out.length < PALMS; tries++) {
+    const half = Math.min(192, 60 + out.length * 6)
+    const x = 200 + (r() * 2 - 1) * half
+    // rooted below the far hills' ridge everywhere (it dips lowest at the left edge)
+    const y = (x < 24 ? 199 : 189) + r() * 22
+    const k = 0.24 + ((y - 189) / 22) * 0.26 + r() * 0.08
+    const lean = (r() * 2 - 1) * 9
+    const crowded = out.some((p) => Math.abs(p.x - x) < 7 && Math.abs(p.y - y) < 6) || own.some((o) => Math.abs(o - x) < 9)
+    if (crowded && tries < 4000) continue
+    out.push({ x, y, k, lean })
+  }
+  return out
+})()
+
+/** Wins beyond the twelve items: a palm each (up to seventy), scattered behind the tents (GROVE). */
+export function Grove({ camp, colour, onItem }: { camp: number; colour: string; onItem?: (n: number) => void }) {
   const n = Math.max(0, Math.min(PALMS, camp - CAMP_ITEMS.length))
   if (!n) return null
   return (
     <g className="sc-grove">
       {GROVE.slice(0, n)
-        .slice()
+        .map((p, i) => ({ ...p, n: CAMP_ITEMS.length + i + 1 }))
         .sort((a, b) => a.y - b.y)
-        .map((p, i) => (
-          <g key={`${p.x}-${p.y}-${i}`} transform={`translate(${p.x.toFixed(1)} ${p.y}) scale(${p.k})`}>
+        .map((p) => (
+          <g
+            key={p.n}
+            transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.lean.toFixed(1)}) scale(${p.k.toFixed(2)})`}
+            {...(onItem ? { className: 'sc-item', style: { cursor: 'pointer', pointerEvents: 'auto' as const }, onClick: () => onItem(p.n) } : {})}
+          >
+            {onItem && <rect x="-12" y="-50" width="30" height="52" fill="transparent" />}
             <path d="M0 0 C 1 -12 -1 -24 3 -36" fill="none" stroke={colour} strokeWidth="2.6" strokeLinecap="round" />
             <g fill={colour} transform="translate(3 -36)">
               <path d="M0 0 C -6 -6 -14 -6 -20 -1 C -13 -3 -7 -2 0 0 Z" />

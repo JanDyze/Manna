@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Challenge } from './types'
-import { campList, palmCount, pastWeeks } from './challengePage'
+import { campLabel, campList, palmCount, pastWeeks } from './challengePage'
 
 let i = 0
 function ch(p: Partial<Challenge>): Challenge {
@@ -45,5 +45,28 @@ describe('pastWeeks', () => {
     expect(out.map((w) => w.id)).toEqual(['c', 'a'])
     expect(out[0]).toMatchObject({ won: false, saved: 0 })
     expect(out[1]).toMatchObject({ won: true, saved: 100 })
+  })
+})
+
+describe('campLabel', () => {
+  it('names the item, the day it was won, the challenge and what was kept', () => {
+    const all = [ch({ reward: 1, title: 'A' }), ch({ reward: 2, title: 'B' }), ch({ reward: 3, title: 'No Jollibee', saved: 420, finished_at: '2026-12-14' })]
+    expect(campLabel(3, all)).toBe('Goat · Dec 14 · No Jollibee · kept ₱420')
+    expect(campLabel(1, all)).toBe('Clay lamp · Dec 14 · A · kept ₱100')
+  })
+  it('leaves out "kept" when nothing was saved', () => {
+    expect(campLabel(1, [ch({ reward: 1, title: 'Log every day', saved: 0, finished_at: '2026-12-06T12:00:00Z' })])).toMatch(/^Clay lamp · Dec [67] · Log every day$/)
+  })
+  it('counts palms out of seventy', () => {
+    const wins = Array.from({ length: 15 }, (_, k) => ch({ reward: k + 1, title: `W${k + 1}`, saved: k === 14 ? 1250.5 : 0 }))
+    expect(campLabel(15, wins)).toBe('Palm 3 of 70 · Dec 14 · W15 · kept ₱1,250.50')
+    expect(campLabel(13, wins)).toBe('Palm 1 of 70 · Dec 14 · W13')
+  })
+  it('matches by order when wins have no reward number', () => {
+    expect(campLabel(2, [ch({ reward: null, title: 'first' }), ch({ reward: null, week_start: '2026-12-14', title: 'second', saved: 0 })])).toBe('Water jar · Dec 14 · second')
+  })
+  it('is just the name when no win matches', () => {
+    expect(campLabel(4, [ch({ reward: 1 })])).toBe('Omer basket of manna')
+    expect(campLabel(20, [])).toBe('Palm 8 of 70')
   })
 })

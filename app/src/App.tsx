@@ -17,6 +17,7 @@ import { ActivityPage } from './pages/ActivityPage'
 import { PlanPage } from './pages/PlanPage'
 import { OwedPage } from './pages/OwedPage'
 import { ChallengesPage } from './pages/ChallengesPage'
+import { CampPage } from './pages/CampPage'
 import { DebtPage } from './pages/DebtPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { OnboardingPage } from './pages/OnboardingPage'
@@ -111,6 +112,7 @@ function Ready() {
       <Route path="/notes" element={<NotesPage />} />
       <Route path="/check" element={<CheckPage />} />
       <Route path="/gallery" element={<GalleryPage />} />
+      <Route path="/camp" element={<CampPage />} />
       <Route element={<Layout />}>
         <Route path="/" element={<TodayPage />} />
         <Route path="/activity" element={<ActivityPage />} />

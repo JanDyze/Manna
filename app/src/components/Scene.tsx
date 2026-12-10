@@ -76,6 +76,12 @@ const STARS = (() => {
   return Array.from({ length: 34 }, () => ({ x: r() * 400, y: r() * 150, s: 0.5 + r() * 1.1, d: r() * 5 }))
 })()
 
+// the camp view is zoomed in on a slice of the sky: more, fainter stars, so it isn't nearly empty there
+const MORE_STARS = (() => {
+  const r = rng(23)
+  return Array.from({ length: 110 }, () => ({ x: r() * 400, y: r() * 175, s: 0.3 + r() * 0.5, d: r() * 5 }))
+})()
+
 const STAR = 'M0 -13 Q2 -2 11 0 Q2 2 0 13 Q-2 2 -11 0 Q-2 -2 0 -13 Z'
 
 const TENT = 'M-17 0 L-15 -10 Q-8 -14 -1 -11 Q7 -15 15 -10 L17 0 Z'
@@ -215,7 +221,10 @@ export type SceneProps = {
   camp?: number
   /** when given, each camp item can be tapped */
   onItem?: (n: number) => void
-  /** the full-screen camp view (class only, no behaviour yet) */
+  /**
+   * the full-screen camp view: the page sizes the scene wider than the screen to pan across (CampPage), and the
+   * drawing fills that width, its foot on the bottom edge and the top of the sky cut
+   */
   full?: boolean
   children?: ReactNode
 }
@@ -277,7 +286,7 @@ export function Scene({ hour, manna, dry, pace = 0, jar, quail, festive, onJar, 
       ref={ref}
       className={`scene scene-${phase}${darkSky ? ' scene-darksky' : ''}${dry ? ' is-dry' : ''}${collapsed ? ' is-collapsed' : ''}${campfire ? ' is-campfire' : ''}${collapsed && !campfire ? ' has-cover' : ''}${full ? ' is-full' : ''}`}
     >
-      <svg className="scene-art" viewBox="0 0 400 300" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+      <svg className="scene-art" viewBox="0 0 400 300" preserveAspectRatio={full ? 'xMidYMax slice' : 'xMaxYMax slice'} aria-hidden="true">
         <defs>
           <linearGradient id="sc-sky" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor={s0} />
@@ -317,6 +326,9 @@ export function Scene({ hour, manna, dry, pace = 0, jar, quail, festive, onJar, 
           {STARS.map((s, i) => (
             <circle key={i} cx={s.x} cy={s.y} r={s.s} fill="#f4ead2" style={{ animationDelay: `${s.d}s` }} />
           ))}
+          {full && MORE_STARS.map((s, i) => (
+            <circle key={`m${i}`} cx={s.x} cy={s.y} r={s.s} fill="#f4ead2" opacity=".75" style={{ animationDelay: `${s.d}s` }} />
+          ))}
         </g>
 
         {/* the morning star: the logo's star, low in the dawn sky */}
@@ -336,8 +348,12 @@ export function Scene({ hour, manna, dry, pace = 0, jar, quail, festive, onJar, 
         {moon && night && (
           <g className="sc-moon" transform={`translate(${moon.x.toFixed(1)} ${moon.y.toFixed(1)})`}>
             <circle r="22" fill="url(#sc-glow)" opacity=".35" />
-            <circle r="11" fill="#f4ead2" />
-            <circle cx="5" cy="-4" r="9.5" fill={s0} />
+            {/* a crescent: the disc with a bite taken out (masked, so the sky behind shows through it) */}
+            <mask id="sc-moon-cut">
+              <circle r="11" fill="#fff" />
+              <circle cx="5" cy="-4" r="9.5" fill="#000" />
+            </mask>
+            <circle r="11" fill="#f4ead2" mask="url(#sc-moon-cut)" />
           </g>
         )}
 
@@ -410,7 +426,7 @@ export function Scene({ hour, manna, dry, pace = 0, jar, quail, festive, onJar, 
               </g>
             </g>
           ))}
-          <Grove camp={camp} colour={palmColour} />
+          <Grove camp={camp} colour={palmColour} onItem={onItem} />
           {/* goat-hair tents, low and wide; their doors glow at night */}
           {[
             [70, 210, 1],
