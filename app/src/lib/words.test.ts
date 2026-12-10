@@ -35,10 +35,12 @@ describe('mood: weekly challenge', () => {
     expect(mood({ ...base, challenge: { state: 'won', item: 'goat' } })).toEqual({ action: 'cheer', line: 'We did it! A goat for the camp.' })
     expect(mood({ ...base, challenge: { state: 'won', item: 'omer basket of manna' } }).line).toBe('We did it! An omer basket of manna for the camp.')
     expect(mood({ ...base, challenge: { state: 'won', item: 'two sheep' } }).line).toBe('We did it! Two sheep for the camp.')
+    expect(mood({ ...base, challenge: { state: 'won', item: 'lambs' } }).line).toBe('We did it! Lambs for the camp.')
+    expect(mood({ ...base, challenge: { state: 'won', item: "Miriam's tambourine" } }).line).toBe("We did it! Miriam's tambourine for the camp.")
   })
   it('says how close it is', () => {
-    expect(mood({ ...base, challenge: { state: 'close', line: '₱1,100 of ₱1,200 left. 1 day left.' } })).toEqual({ action: 'nod', line: 'Almost there: ₱1,100 of ₱1,200 left. 1 day left.' })
-    expect(mood({ ...base, challenge: { state: 'close', line: 'Logged 6 of 7 days' } }).line).toBe('Almost there: Logged 6 of 7 days.')
+    expect(mood({ ...base, challenge: { state: 'close', line: 'Almost there: 6 of 7 days logged.' } })).toEqual({ action: 'nod', line: 'Almost there: 6 of 7 days logged.' })
+    expect(mood({ ...base, challenge: { state: 'close', line: 'One more day and it’s yours: No Starbucks so far.' } }).line).toBe('One more day and it’s yours: No Starbucks so far.')
   })
   it('comes after bills and stale IOUs, before the tithe', () => {
     const challenge = { state: 'offers' as const }

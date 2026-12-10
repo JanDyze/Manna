@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
-import { canTake, offers, progress, rewardFor, settle, thisWeek, weekOf } from '../lib/challenges'
-import { cardState, lastKindBefore, winsExcluding } from '../lib/challengeCard'
+import { canTake, offers, progress, rewardFor, thisWeek, weekOf } from '../lib/challenges'
+import { cardState, itemPhrase, lastKindBefore, planSettles } from '../lib/challengeCard'
 import { today } from '../lib/dates'
 import { peso } from '../lib/money'
 import { Bar } from './Bits'
@@ -37,14 +37,23 @@ export function useChallengeSettle() {
   const settling = useRef(new Set<string>())
   useEffect(() => {
     if (store.loading) return
-    const on = today()
-    for (const c of data.challenges) {
-      if (c.status !== 'active' || settling.current.has(c.id)) continue
-      const patch = settle(c, data, on, winsExcluding(data.challenges, c.id))
-      if (!patch) continue
-      settling.current.add(c.id)
-      store.update('challenges', c.id, patch).catch(() => settling.current.delete(c.id))
-    }
+    // oldest week first, one write at a time, so the rewards count up (3, then 4) and never repeat
+    const plan = planSettles(data, today()).filter((p) => !settling.current.has(p.id))
+    if (!plan.length) return
+    for (const p of plan) settling.current.add(p.id)
+    void (async () => {
+      for (const p of plan) {
+        // another tab or device may have settled it since: only write if it is still active here
+        if (store.current().challenges.find((c) => c.id === p.id)?.status !== 'active') continue
+        try {
+          await store.update('challenges', p.id, p.patch)
+        } catch {
+          // try again on the next change, from this one on (later rewards depend on this one)
+          for (const q of plan.slice(plan.indexOf(p))) settling.current.delete(q.id)
+          return
+        }
+      }
+    })()
   }, [data, store])
 }
 
@@ -73,13 +82,12 @@ export function ChallengeCard({ skipped, onSkip, extra, hideAll }: { skipped: st
       await store.insert('challenges', { week_start: week, kind: o.kind, params: o.params, title: o.title, target: o.target, usual: o.usual, status: 'active' })
       toast('Taken. I’ll keep count.', 'cheer')
     } catch (e) {
-      const msg = (e as Error).message
-      if (/duplicate|unique/i.test(msg)) {
+      if (/duplicate|unique/i.test((e as Error).message)) {
         // already taken (on another device): load again to show that one
         window.location.reload()
         return
       }
-      toast(msg, 'worry')
+      toast('Couldn’t save that. Check your connection and try again.', 'worry')
     } finally {
       setTaking(false)
     }
@@ -150,7 +158,7 @@ export function ChallengeCard({ skipped, onSkip, extra, hideAll }: { skipped: st
       <section className="card challenge-card">
         {head}
         <p style={{ fontWeight: 600 }}>{mine.title}</p>
-        <p className="small good" style={{ marginTop: 2 }}>Won{r ? ` · ${r.kind === 'palm' ? 'a palm' : r.name} for the camp` : ''}</p>
+        <p className="small good" style={{ marginTop: 2 }}>Won{r ? ` · ${itemPhrase(r.kind === 'palm' ? 'palm' : r.name)} for the camp` : ''}</p>
         {kept > 0 && <p className="num" style={{ marginTop: 8 }}>You kept <strong>{peso(kept)}</strong></p>}
         {extra}
         <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
@@ -161,11 +169,13 @@ export function ChallengeCard({ skipped, onSkip, extra, hideAll }: { skipped: st
           )}
         </div>
         {choosing && goals.length > 1 && (
-          <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+          <ul className="stack" style={{ gap: 2, listStyle: 'none', padding: 0, margin: '8px 0 0' }}>
             {goals.map((g) => (
-              <button key={g.id} className="chip" onClick={() => toGoal(g.id)}>{g.name}</button>
+              <li key={g.id}>
+                <button type="button" className="link" style={{ textAlign: 'left', overflowWrap: 'anywhere' }} onClick={() => toGoal(g.id)}>{g.name}</button>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
         <div style={{ marginTop: 10 }}>{camp}</div>
       </section>

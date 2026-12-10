@@ -29,15 +29,19 @@ export function GoalsTab() {
   const [startAmount, setStartAmount] = useState('')
   const addId = params.get('add')
   useEffect(() => {
-    if (!addId) return
+    if (!addId || store.loading) return // a deep link can arrive before the goals have loaded
     const g = data.goals.find((x) => x.id === addId && !x.closed_at)
     if (g) {
       setStartAmount(params.get('amount') ?? '')
       setAdding(g)
     }
     setParams({}, { replace: true })
-  }, [addId])
+  }, [addId, store.loading])
   const done = data.goals.filter((g) => g.closed_at)
+  function closeAdding() {
+    setAdding(null)
+    setStartAmount('')
+  }
   const total = goals.reduce((s, g) => s + goalSaved(g, data.goal_entries), 0)
 
   return (
@@ -118,7 +122,7 @@ export function GoalsTab() {
       {open && open !== 'new' && open.mode === 'view' && (
         <GoalView id={open.goal.id} onEdit={() => setOpen({ goal: open.goal, mode: 'edit' })} onAdd={setAdding} onClose={() => setOpen(null)} />
       )}
-      {adding && <AddMoneySheet goal={adding} initial={startAmount} onClose={() => (setAdding(null), setStartAmount(''))} />}
+      {adding && <AddMoneySheet goal={adding} initial={startAmount} onClose={closeAdding} />}
     </>
   )
 }
