@@ -65,6 +65,61 @@ describe('usual', () => {
   })
 })
 
+describe('boundaries', () => {
+  /** the trim offer's usual for food, given extra entries on top of a seasoned person */
+  const usualOf = (txs: Tx[]) => {
+    const d = seasoned()
+    d.transactions.push(...txs)
+    return offers(d, W).find((x) => x.kind === 'trim_category')?.usual
+  }
+  const f = (day: string, amount: number) => tx(day, amount, { category_id: CAT.food })
+  it('counts an entry 56 days before the Monday, not 57 or on the Monday', () => {
+    // three recent weeks of 1000: median of 8 is 0 (not offered); a fourth non-zero week makes it 500
+    const recent = [5, 6, 7].map((i) => f(wed(i), 1000))
+    expect(usualOf(recent)).toBeUndefined()
+    expect(usualOf([...recent, f(addDays(W, -56), 1000)])).toBe(500)
+    expect(usualOf([...recent, f(addDays(W, -57), 1000)])).toBeUndefined()
+    expect(usualOf([...recent, f(W, 1000)])).toBeUndefined()
+  })
+  it('puts a Sunday in its own week and the Monday outside history', () => {
+    const c = ch({ kind: 'trim_category', params: { category_id: CAT.food }, target: 1200 })
+    const d = seasoned()
+    d.transactions.push(f(addDays(W, 6), 700), f(addDays(W, 7), 900), f(addDays(W, -1), 300))
+    expect(progress(c, d, addDays(W, 6)).value).toBe(700)
+  })
+  it('wins a trim exactly at the target', () => {
+    const c = ch({ kind: 'trim_category', params: { category_id: CAT.food }, target: 1200, usual: 1500 })
+    const d = seasoned()
+    d.transactions.push(f('2026-12-08', 1200))
+    expect(progress(c, d, '2026-12-14')).toMatchObject({ state: 'won', done: true })
+  })
+  it('takes the median over fewer than 8 history weeks', () => {
+    const d = baseData()
+    d.transactions.push(f(addDays(W, -21), 600), f(addDays(W, -14), 900), f(addDays(W, -7), 300))
+    expect(offers(d, W).find((x) => x.kind === 'trim_category')?.usual).toBe(600)
+  })
+  it('counts history-only expenses as spending', () => {
+    const hist = Array.from({ length: 8 }, (_, i) => tx(wed(i), 500, { category_id: CAT.food, affects_balance: false }))
+    expect(usualOf(hist)).toBe(500)
+  })
+})
+
+describe('titles', () => {
+  it('never pass 80 characters', () => {
+    const long = 'J'.repeat(100)
+    const d = seasoned()
+    d.places.push({ id: 'pl-long', name: long, note: null })
+    spendWeekly(d, Array(8).fill(300), { category_id: CAT.food, place_id: 'pl-long' })
+    const o = offers(d, W).find((x) => x.kind === 'skip_place')!
+    expect(o.title.length).toBeLessThanOrEqual(80)
+    expect(o.title.startsWith('No JJJ')).toBe(true)
+    expect(o.title.endsWith('… this week')).toBe(true)
+    const g = seasoned()
+    g.goals.push({ id: 'g1', name: long, target: 5000, target_on: null, icon: 'star', closed_at: null })
+    expect(offers(g, W).find((x) => x.kind === 'goal_push')!.title.length).toBeLessThanOrEqual(80)
+  })
+})
+
 describe('trim_category', () => {
   it('is offered for a top-3 category with usual of at least 300', () => {
     const d = seasoned()
@@ -415,6 +470,19 @@ describe('finished challenges and the camp', () => {
     expect(rewardFor(13)).toMatchObject({ kind: 'palm', name: 'Palm 1' })
     expect(rewardFor(82)).toMatchObject({ kind: 'palm', name: 'Palm 70' })
     expect(rewardFor(90)).toMatchObject({ kind: 'palm', name: 'Palm 70' })
+  })
+  it('rewardFor clamps n of 0 or less to the first item', () => {
+    expect(rewardFor(0)).toMatchObject({ n: 1, kind: 'item', key: 'lamp' })
+    expect(rewardFor(-5)).toMatchObject({ n: 1, kind: 'item', key: 'lamp' })
+  })
+  it("keeps a finished challenge's result when entries change later", () => {
+    const d = seasoned()
+    d.transactions.push(tx('2026-12-08', 1300, { category_id: CAT.food }))
+    const won = ch({ status: 'won', saved: 420, reward: 1, target: 1200, params: { category_id: CAT.food } })
+    expect(progress(won, d, '2026-12-20')).toMatchObject({ state: 'won', done: true, value: 1200, line: 'Won · kept ₱420' })
+    expect(progress({ ...won, saved: 0 }, d, '2026-12-20').line).toBe('Won')
+    const missed = ch({ status: 'missed', params: { place_id: 'pl-gone' } })
+    expect(progress(missed, d, '2026-12-20')).toMatchObject({ state: 'lost', done: true, line: 'Not this time' })
   })
   it('counts wins, kept money and this week\'s challenge', () => {
     const list = [ch({ id: 'a', week_start: '2026-11-30', status: 'won', saved: 400 }), ch({ id: 'b', week_start: '2026-11-23', status: 'missed' }), ch({ id: 'c', status: 'active' })]

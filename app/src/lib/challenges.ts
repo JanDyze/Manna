@@ -30,6 +30,7 @@ export const PALMS = 70
 
 /** The nth win's reward: the nth camp item, then palms (up to seventy). */
 export function rewardFor(n: number): { n: number; kind: 'item' | 'palm'; key: string; name: string } {
+  n = Math.max(1, n)
   const item = CAMP_ITEMS[n - 1]
   if (item) return { n, kind: 'item', key: item.key, name: item.name }
   const palm = clamp(n - CAMP_ITEMS.length, 1, PALMS)
@@ -114,6 +115,15 @@ const dayOfStamp = (s: string) => (s.length === 10 ? s : toISODate(new Date(s)))
 
 // ---- offers ----
 
+const TITLE_MAX = 80
+
+/** A title around a name, with the name cut short ("…") so the whole thing fits the column. */
+function fitTitle(before: string, name: string, after = ''): string {
+  const room = TITLE_MAX - before.length - after.length
+  const shown = name.length <= room ? name : `${name.slice(0, Math.max(0, room - 1)).trimEnd()}…`
+  return `${before}${shown}${after}`
+}
+
 export type Offer = {
   kind: ChallengeKind
   params: Challenge['params']
@@ -149,7 +159,7 @@ function trimCandidates(data: Data, weekStart: string): Candidate[] {
       return {
         kind: 'trim_category',
         params: { category_id: c.id },
-        title: `${c.name} under ${peso(target)} this week`,
+        title: fitTitle('', c.name, ` under ${peso(target)} this week`),
         why: `You usually spend ${peso(usual)} a week on ${c.name.toLowerCase()}.`,
         target,
         usual,
@@ -172,7 +182,7 @@ function skipCandidates(data: Data, weekStart: string): Candidate[] {
     if (!per || per.filter((x) => x > 0).length < 4) return []
     const usual = median(per)
     if (usual < 150) return []
-    return [{ kind: 'skip_place', params: { place_id: p.id }, title: `No ${p.name} this week`, why: `You usually spend ${peso(usual)} a week at ${p.name}.`, target: null, usual, score: usual }]
+    return [{ kind: 'skip_place', params: { place_id: p.id }, title: fitTitle('No ', p.name, ' this week'), why: `You usually spend ${peso(usual)} a week at ${p.name}.`, target: null, usual, score: usual }]
   })
 }
 
@@ -200,7 +210,7 @@ function goalCandidates(data: Data, weekStart: string): Candidate[] {
     const weeks = g.target_on ? Math.max(1, Math.ceil(daysBetween(weekStart, g.target_on) / 7)) : 0
     const raw = weeks ? left / weeks : left * 0.05
     const target = Math.min(left, Math.max(100, round50(raw)))
-    return [{ kind: 'goal_push', params: { goal_id: g.id }, title: `${peso(target)} into ${g.name} by Sunday`, why: `${g.name} has ${peso(left)} to go.`, target, usual: null, score: 100 }]
+    return [{ kind: 'goal_push', params: { goal_id: g.id }, title: fitTitle(`${peso(target)} into `, g.name, ' by Sunday'), why: `${g.name} has ${peso(left)} to go.`, target, usual: null, score: 100 }]
   })
 }
 
@@ -209,7 +219,7 @@ function settleCandidates(data: Data): Candidate[] {
     const left = debtLeft(d, data.transactions)
     if (d.kind !== 'split' || d.direction !== 'owed_to_me' || d.closed_at || left <= 0.005) return []
     const name = data.people.find((p) => p.id === d.person_id)?.name ?? 'Someone'
-    return [{ kind: 'settle_up', params: { debt_id: d.id }, title: `Get ${name}'s ${peso(left)} back`, why: `${name} still owes you ${peso(left)} for ${d.title}.`, target: left, usual: null, score: left }]
+    return [{ kind: 'settle_up', params: { debt_id: d.id }, title: fitTitle('Get ', name, `'s ${peso(left)} back`), why: `${name} still owes you ${peso(left)} for ${d.title}.`, target: left, usual: null, score: left }]
   })
 }
 
@@ -371,11 +381,21 @@ function live(c: Challenge, data: Data, f: Frame, on: string): Live {
 export function progress(c: Challenge, data: Data, on: string): Progress {
   const over = on > weekEnd(c.week_start)
   const f: Frame = { start: c.week_start, over, daysLeft: over ? 0 : Math.max(0, daysBetween(on, weekEnd(c.week_start))) }
+  if (c.status !== 'active') {
+    // A finished challenge shows what was stored, whatever the entries say now.
+    const won = c.status === 'won'
+    const kept = c.saved ?? 0
+    return {
+      state: won ? 'won' : 'lost',
+      value: won ? c.target ?? kept : 0,
+      target: c.target,
+      line: won ? (kept > 0 ? `Won · kept ${peso(kept)}` : 'Won') : 'Not this time',
+      daysLeft: 0,
+      done: true,
+    }
+  }
   const p = live(c, data, f, on)
-  const out: Progress = { ...p, target: c.target, daysLeft: f.daysLeft }
-  if (c.status === 'active') return out
-  const state = c.status === 'won' ? 'won' : 'lost'
-  return { ...out, state, done: true, line: p.state === 'gone' ? GONE : out.line }
+  return { ...p, target: c.target, daysLeft: f.daysLeft }
 }
 
 // ---- settling ----
