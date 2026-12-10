@@ -195,3 +195,31 @@ export function thisWeek(challenges: Challenge[], on: string): Challenge | undef
 - [ ] DB: from MigraineTracker, `npx supabase db push --remote --dry-run`, then `--yes`.
 - [ ] App: `app/.env.production.local` present; `npm run build`; `grep -o 'https://[a-z]*\.supabase\.co\|127.0.0.1:54321' dist/assets/*.js` shows only the cloud URL; `npx wrangler deploy`; check the live bundle the same way.
 - [ ] `npx supabase functions deploy manna-mascot --yes`.
+
+---
+
+## Added tasks (the user asked for a full-screen camp and for dressing KATY)
+
+Read the spec's "Added 2026-12-10" section. Task 6 (KATY knows, What's new) moves to the end and its notes cover these too.
+
+### Task 7: The Camp view
+
+**Files:** Create `Manna/app/src/pages/CampPage.tsx`; modify `Scene.tsx` (a `full` framing mode), the router, `TodayPage.tsx` ("See the camp" button), `ChallengesPage.tsx` (a link), `index.css`.
+
+**Interfaces:** Consumes `CAMP_SPOTS`, `onItem` (Task 3), `rewardFor`, `campCount`, `CAMP_ITEMS` (Task 2), `Mascot` with the current look (Task 8 adds the look; until then the default).
+
+- [ ] Route `/camp`: full viewport, the Scene with `full` framing (whole ground width visible in portrait, sky extends above; adjust `preserveAspectRatio`/layout as needed without changing the normal Today framing), KATY standing in the camp, a close button (back), a "Challenges" link at the bottom.
+- [ ] Tapping an item (`onItem(n)`) shows a label anchored above its `CAMP_SPOTS` position: item name · date won · challenge title · "kept ₱…" (when saved > 0). Tap elsewhere hides it. Pure helper `campLabel(n, challenges)` in `challenges.ts`, tested.
+- [ ] "See the camp" button on the Today scene (small, unobtrusive, not over KATY's speech) and a link in the Challenges page's camp section.
+- [ ] `npx tsc -b && npm test`; commit "The camp, full screen: tap an item to see what earned it".
+
+### Task 8: Dress KATY
+
+**Files:** Migration (append to `MigraineTracker/supabase/migrations/20261210000000_manna_challenges.sql`, not yet applied): `alter table manna.settings add column katy_look jsonb not null default '{}' check (jsonb_typeof(katy_look) = 'object');`. Create `Manna/app/src/lib/katyLook.ts` (+ test), `Manna/app/src/components/DressKaty.tsx`; modify `Mascot.tsx`, `types.ts` (`Settings.katy_look`), `store.tsx` defaults, `SettingsPage.tsx`, `ChallengesPage.tsx`, `CampPage.tsx`, the win card (`ChallengeCard.tsx`).
+
+**Interfaces:**
+- `katyLook.ts`: `CAPES: {key, name, colour, free?: true, wins?: number}[]`, `ACCESSORIES: {key, name, slot: 'head' | 'face' | 'neck', wins: number}[]`, `type KatyLook = {cape?: string; head?: string; face?: string; neck?: string}`, `unlocked(wins): {capes: string[]; accessories: string[]}`, `effectiveLook(look, wins): KatyLook` (drops locked/unknown keys), `newUnlock(winsBefore, winsAfter): string | null` (the name of what a win just unlocked).
+- `Mascot` gains an optional `look?: KatyLook` prop; with none it reads the saved look from the store (if a store is mounted) through a small hook, so every existing `<Mascot>` shows the chosen look without edits. Cape colour: replace the cape fill (`#2A457E` in `assets/manna-mascot.svg`; check which shapes use it and that nothing else does) with the cape's colour; accessories: SVG groups inserted inside the right `mm-upper` group so they move with her, positioned on her head (tuft at about 150,47), face (eyes) and neck (clasp). Night-sky cape adds small stars.
+- [ ] Tests for `unlocked`, `effectiveLook`, `newUnlock`.
+- [ ] The Dress KATY sheet as the spec describes; Settings gets a "KATY's look" row.
+- [ ] `npx tsc -b && npm test`; commit both repos ("Dress KATY: capes and accessories you unlock with challenges").

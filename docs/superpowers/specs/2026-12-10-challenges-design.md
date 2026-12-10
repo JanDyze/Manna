@@ -133,3 +133,40 @@ The app loads `challenges` as an optional table (as the gallery and KATY's chats
 - `mood()` lines and their priority.
 - The migration checked by reading and, if Docker is on, run locally.
 - `tsc` and the full suite; a look at Today and /challenges with `?mock` if a browser is available.
+
+## Added 2026-12-10: the Camp view and dressing KATY (the user asked for both)
+
+### The Camp view (`/camp`)
+- A full-screen page that is only the scene: the whole camp at the current time of day, with every item won and
+  palms, no cards over it. A close button (top left) goes back; a small "Challenges" link at the bottom opens
+  /challenges; KATY stands in the camp (the Mascot, in her current look).
+- On a phone in portrait the scene is framed so the whole ground (all 400 viewBox units wide) shows, the sky fills
+  the space above it, and nothing is cropped at the sides.
+- Tapping an item shows a small label above it: "Goat · Dec 14 · No Jollibee · kept ₱420" (the challenge that earned
+  it). Tapping elsewhere hides it. Palms show "Palm 3 of 70" with the same details.
+- Opened from a small "See the camp" button on the Today scene and from the Challenges page's camp section.
+
+### Dressing KATY
+- KATY's look = a cape colour plus up to three accessories (one for the head, one for the face, one at the neck),
+  drawn into her SVG so they move with her in every action.
+- Capes: Navy (her own), Olive and Clay are free. Accessories and more capes unlock with challenge wins:
+
+| Wins | Unlocks |
+|---|---|
+| 1 | a sampaguita flower (head) |
+| 2 | Teal cape |
+| 3 | a salakot (head) |
+| 4 | Rose cape |
+| 6 | round glasses (face) |
+| 8 | Gold cape |
+| 10 | a woven headband (head) |
+| 12 | a star pin (neck), the logo's morning star |
+| 15 | Night-sky cape (deep blue with little stars) |
+| 20 | a crown of olive leaves (head) |
+
+- Stored on `manna.settings.katy_look jsonb not null default '{}'` as `{cape?: string, head?: string, face?: string,
+  neck?: string}`; missing keys mean her own look. Unknown or still-locked keys are ignored when drawing.
+- **Dress KATY** sheet: KATY large in the middle with the chosen look (she does `happy` on each change), cape
+  swatches, and a row per slot (None + each accessory). Locked ones are faint with "Win 3 challenges". Save applies
+  everywhere at once. Opened from Settings (a "KATY's look" row), the Challenges page and the Camp view.
+- A win that unlocks something says so on the win card: "And KATY can wear a salakot now."
