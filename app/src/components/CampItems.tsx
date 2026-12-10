@@ -176,6 +176,17 @@ const ITEMS: Record<string, (l: Look) => ReactNode> = {
   lambs: Lambs,
 }
 
+/** One item alone in a tiny drawing, for lists. Day colours; every item fits the same box. */
+export function CampItemIcon({ k, size = 40, faint = false }: { k: string; size?: number; faint?: boolean }) {
+  const Item = ITEMS[k]
+  if (!Item) return null
+  return (
+    <svg viewBox="-13 -20 26 24" width={size} height={size * (24 / 26)} aria-hidden="true" style={{ opacity: faint ? 0.25 : 1, filter: faint ? 'grayscale(1)' : undefined }}>
+      {Item({ night: false, wood: '#8a6a45', cloth: '#fbf0cf', fur: '#8f7f6a' })}
+    </svg>
+  )
+}
+
 // fixed spots on the sand: between the tents and the manna, off KATY (x 40-170) and the jar (x 300-344)
 export const CAMP_SPOTS: Record<string, { x: number; y: number; k: number }> = {
   lamp: { x: 180, y: 236, k: 1 },

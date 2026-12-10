@@ -49,7 +49,7 @@ export function useChallengeSettle() {
 }
 
 /** Today's "This week" card: the three offers, the one taken, or how it ended. `extra` is a spot under a win for one more line. */
-export function ChallengeCard({ skipped, onSkip, extra }: { skipped: string | null; onSkip: (week: string) => void; extra?: ReactNode }) {
+export function ChallengeCard({ skipped, onSkip, extra, hideAll }: { skipped: string | null; onSkip: (week: string) => void; extra?: ReactNode; hideAll?: boolean }) {
   const store = useStore()
   const { data } = store
   const toast = useToast()
@@ -88,7 +88,7 @@ export function ChallengeCard({ skipped, onSkip, extra }: { skipped: string | nu
   const head = (
     <div className="card-head" style={{ margin: '0 0 8px' }}>
       <p className="eyebrow">{state === 'offers' ? 'This week’s challenge' : 'This week'}</p>
-      <Link to="/challenges" className="link">All</Link>
+      {!hideAll && <Link to="/challenges" className="link">All</Link>}
     </div>
   )
   const camp = <Link to="/camp" className="link small" style={{ alignSelf: 'flex-start' }}>See the camp</Link>

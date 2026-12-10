@@ -16,6 +16,7 @@ import { AddPage } from './pages/AddPage'
 import { ActivityPage } from './pages/ActivityPage'
 import { PlanPage } from './pages/PlanPage'
 import { OwedPage } from './pages/OwedPage'
+import { ChallengesPage } from './pages/ChallengesPage'
 import { DebtPage } from './pages/DebtPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { OnboardingPage } from './pages/OnboardingPage'
@@ -115,6 +116,7 @@ function Ready() {
         <Route path="/activity" element={<ActivityPage />} />
         <Route path="/plan" element={<Navigate to="/plan/budgets" replace />} />
         <Route path="/plan/:tab" element={<PlanPage />} />
+        <Route path="/challenges" element={<ChallengesPage />} />
         <Route path="/owed" element={<OwedPage />} />
         <Route path="/owed/:id" element={<DebtPage />} />
       </Route>
