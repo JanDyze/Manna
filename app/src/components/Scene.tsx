@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { CampItems, Grove } from './CampItems'
 
 export type Phase = 'dawn' | 'day' | 'dusk' | 'night'
 
@@ -210,6 +211,12 @@ export type SceneProps = {
   onJar?: () => void
   /** folded down to a slim strip: just the sky and the greeting */
   collapsed?: boolean
+  /** challenges won: an item in the camp for each of the first twelve, then a palm each */
+  camp?: number
+  /** when given, each camp item can be tapped */
+  onItem?: (n: number) => void
+  /** the full-screen camp view (class only, no behaviour yet) */
+  full?: boolean
   children?: ReactNode
 }
 
@@ -221,7 +228,7 @@ export type SceneProps = {
  * savings: provision laid up wisely (Proverbs 21:20). Quail come in at evening after payday (Exodus 16:13).
  * The palms are Elim's (Exodus 15:27). Layers drift apart a little as the page scrolls.
  */
-export function Scene({ hour, manna, dry, pace = 0, jar, quail, festive, onJar, collapsed = false, children }: SceneProps) {
+export function Scene({ hour, manna, dry, pace = 0, jar, quail, festive, onJar, collapsed = false, camp = 0, onItem, full = false, children }: SceneProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [s0, s1, s2, far, near, sand, shade] = useMemo(() => palette(hour), [hour])
   const light = daylight(hour)
@@ -268,7 +275,7 @@ export function Scene({ hour, manna, dry, pace = 0, jar, quail, festive, onJar, 
   return (
     <div
       ref={ref}
-      className={`scene scene-${phase}${darkSky ? ' scene-darksky' : ''}${dry ? ' is-dry' : ''}${collapsed ? ' is-collapsed' : ''}${campfire ? ' is-campfire' : ''}${collapsed && !campfire ? ' has-cover' : ''}`}
+      className={`scene scene-${phase}${darkSky ? ' scene-darksky' : ''}${dry ? ' is-dry' : ''}${collapsed ? ' is-collapsed' : ''}${campfire ? ' is-campfire' : ''}${collapsed && !campfire ? ' has-cover' : ''}${full ? ' is-full' : ''}`}
     >
       <svg className="scene-art" viewBox="0 0 400 300" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
         <defs>
@@ -403,6 +410,7 @@ export function Scene({ hour, manna, dry, pace = 0, jar, quail, festive, onJar, 
               </g>
             </g>
           ))}
+          <Grove camp={camp} colour={palmColour} />
           {/* goat-hair tents, low and wide; their doors glow at night */}
           {[
             [70, 210, 1],
@@ -436,6 +444,8 @@ export function Scene({ hour, manna, dry, pace = 0, jar, quail, festive, onJar, 
               <path d="M58 290 l10 -6 l15 2" />
             </g>
           )}
+
+          <CampItems camp={camp} night={night} wood={night ? '#4a4f63' : '#6b4630'} cloth={night ? '#cdbf9b' : '#fbf0cf'} fur={tentColour} onItem={onItem} />
 
           {/* manna on the ground: what's left of the month's budget */}
           <g className={`sc-manna${hour >= 5 && hour < 9 ? ' is-dew' : ''}`}>

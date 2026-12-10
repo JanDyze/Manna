@@ -7,6 +7,7 @@ import { daysBetween, dueLabel, endOfMonth, fmtDate, fromISODate, greeting, mont
 import { demoHour, mock } from '../lib/mock'
 import { mood } from '../lib/words'
 import { staleIous } from '../lib/split'
+import { campCount } from '../lib/challenges'
 import { paidMessage, payBill } from '../lib/actions'
 import { Scene } from '../components/Scene'
 import { Mascot } from '../components/Mascot'
@@ -106,7 +107,7 @@ export function TodayPage() {
 
   return (
     <>
-      <Scene hour={hourExact} manna={mannaShare} dry={over} pace={pace} festive={t.slice(5, 7) === '12'} jar={goals.length ? goalSavedSum / Math.max(goalTarget, 1) : null} quail={recentIncome} onJar={() => nav('/plan/goals')} collapsed>
+      <Scene hour={hourExact} manna={mannaShare} dry={over} pace={pace} festive={t.slice(5, 7) === '12'} jar={goals.length ? goalSavedSum / Math.max(goalTarget, 1) : null} quail={recentIncome} camp={campCount(data.challenges)} onJar={() => nav('/plan/goals')} collapsed>
         <div className="scene-top">
           <div className="scene-greet">
             <Brand size={24} />
