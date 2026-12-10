@@ -10,6 +10,7 @@ import { staleIous } from '../lib/split'
 import { campCount, offers, weekOf } from '../lib/challenges'
 import { cardState, lastKindBefore, moodChallenge } from '../lib/challengeCard'
 import { ChallengeCard, useChallengeSettle, useChallengeSkip } from '../components/ChallengeCard'
+import { DressKatySheet, UnlockLine } from '../components/DressKaty'
 import { paidMessage, payBill } from '../lib/actions'
 import { Scene } from '../components/Scene'
 import { Mascot } from '../components/Mascot'
@@ -66,6 +67,7 @@ export function TodayPage() {
 
   useChallengeSettle()
   const [skipped, skipChallenge] = useChallengeSkip()
+  const [dress, setDress] = useState(false)
   const offersWaiting = cardState(data, t, skipped) === 'offers' && offers(data, weekOf(t), lastKindBefore(data.challenges, weekOf(t))).length > 0
 
   const stale = staleIous(data.debts, data.transactions, t)[0]
@@ -178,7 +180,7 @@ export function TodayPage() {
           {totals.spent > 0 && <SpendChart daily={daily} today={dayOfMonth} budget={plan.total} tone={plan.total > 0 ? tone : 'good'} month={t} />}
         </Link>
 
-        <ChallengeCard skipped={skipped} onSkip={skipChallenge} />
+        <ChallengeCard skipped={skipped} onSkip={skipChallenge} extra={<UnlockLine onDress={() => setDress(true)} />} />
 
         {checkDue(data, t) && (
           <Link to="/check" className="card card-link check-card row">
@@ -284,6 +286,7 @@ export function TodayPage() {
         </div>
       </div>
       {noteOpen && <NoteSheet note={noteOpen} onClose={() => setNoteOpen(null)} />}
+      {dress && <DressKatySheet onClose={() => setDress(false)} />}
     </>
   )
 }

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { campCount, keptTotal, PALMS, weekEnd } from '../lib/challenges'
@@ -8,6 +9,7 @@ import { goBack } from '../lib/back'
 import { Glyph } from '../components/Glyph'
 import { ChallengeCard, useChallengeSettle, useChallengeSkip } from '../components/ChallengeCard'
 import { CampItemIcon } from '../components/CampItems'
+import { DressKatySheet, UnlockLine } from '../components/DressKaty'
 
 const day = (s: string) => fromISODate(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
@@ -16,6 +18,7 @@ export function ChallengesPage() {
   const nav = useNavigate()
   useChallengeSettle()
   const [skipped, skip] = useChallengeSkip()
+  const [dress, setDress] = useState(false)
 
   const wins = campCount(data.challenges)
   const kept = keptTotal(data.challenges)
@@ -33,7 +36,7 @@ export function ChallengesPage() {
         <span className="icon-btn" aria-hidden="true" />
       </header>
 
-      <ChallengeCard skipped={skipped} onSkip={skip} hideAll />
+      <ChallengeCard skipped={skipped} onSkip={skip} hideAll extra={<UnlockLine onDress={() => setDress(true)} />} />
 
       <section className="card">
         <p className="eyebrow">Kept so far</p>
@@ -75,7 +78,7 @@ export function ChallengesPage() {
         </ul>
         {wins > camp.length && <p className="small" style={{ marginTop: 12 }}>Palms: {palms} of {PALMS}</p>}
         <div className="row" style={{ gap: 8, marginTop: 12 }}>
-          {/* Dress KATY goes here */}
+          <button className="btn soft sm" onClick={() => setDress(true)}>Dress KATY</button>
         </div>
       </section>
 
@@ -96,6 +99,8 @@ export function ChallengesPage() {
           </ul>
         )}
       </section>
+
+      {dress && <DressKatySheet onClose={() => setDress(false)} />}
     </div>
   )
 }

@@ -1,5 +1,8 @@
 import { useEffect, useId, useMemo, useRef } from 'react'
 import raw from '../assets/manna-mascot.svg?raw'
+import { useMaybeStore } from '../lib/store'
+import { campCount } from '../lib/challenges'
+import { dressSvg, effectiveLook, type KatyLook } from '../lib/katyLook'
 
 export type MascotAction = 'idle' | 'wave' | 'happy' | 'cheer' | 'give' | 'alert' | 'think' | 'worry' | 'nod' | 'sleep'
 
@@ -23,24 +26,36 @@ type Props = {
   className?: string
   /** replay a gesture now and then, roughly every this many ms (with some randomness); off by default */
   repeatEvery?: number
+  /** what she wears; without it, the look saved in settings (her own look where no store is mounted) */
+  look?: KatyLook
+}
+
+/** The saved look, as far as the wins allow; her own look outside the app's store (the sign-in page). */
+export function useSavedLook(): KatyLook {
+  const store = useMaybeStore()
+  const saved = store?.data.settings.katy_look
+  const challenges = store?.data.challenges
+  return useMemo(() => (challenges ? effectiveLook(saved, campCount(challenges)) : {}), [saved, challenges])
 }
 
 /**
  * The mascot, inlined so `action` can switch what it does (the SVG's own CSS does the animating).
- * Each instance gets its own clip-path ids so several can share a page.
+ * Each instance gets its own clip-path ids so several can share a page. She wears the saved look unless given one.
  */
-export function Mascot({ action = 'idle', size = 120, label = 'KATY', className, repeatEvery }: Props) {
+export function Mascot({ action = 'idle', size = 120, label = 'KATY', className, repeatEvery, look }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const ref = useRef<HTMLSpanElement>(null)
+  const saved = useSavedLook()
+  const worn = JSON.stringify(look ?? saved)
   const html = useMemo(
     () =>
-      raw
+      dressSvg(raw, JSON.parse(worn) as KatyLook)
         .replace(/<!--[\s\S]*?-->/g, '')
         .replace(/id="mm-/g, `id="m${uid}-`)
         .replace(/url\(#mm-/g, `url(#m${uid}-`)
         .replace(/width="230" height="230"/, `width="${size}" height="${size}"`)
         .replace(/aria-label="Manna mascot"/, `aria-label="${label}"`),
-    [uid, size, label],
+    [uid, size, label, worn],
   )
 
   useEffect(() => {

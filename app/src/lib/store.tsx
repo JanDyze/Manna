@@ -6,7 +6,7 @@ import { mock, mockData } from './mock'
 export type Data = { settings: Settings } & { [T in TableName]: Tables[T][] }
 
 const EMPTY: Data = {
-  settings: { user_id: '', currency: 'PHP', tithe_percent: 10, tithe_amount: null, onboarded_at: null },
+  settings: { user_id: '', currency: 'PHP', tithe_percent: 10, tithe_amount: null, onboarded_at: null, katy_look: {} },
   accounts: [],
   categories: [],
   budgets: [],
@@ -199,6 +199,11 @@ export function useStore() {
   const s = useContext(StoreContext)
   if (!s) throw new Error('useStore must be used inside StoreProvider')
   return s
+}
+
+/** The store if one is mounted (null outside StoreProvider, e.g. on the sign-in page). */
+export function useMaybeStore(): Store | null {
+  return useContext(StoreContext)
 }
 
 /** Lookup helpers that most screens need. */

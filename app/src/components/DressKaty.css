@@ -1,0 +1,24 @@
+/* The Dress KATY sheet: KATY large, then the cape swatches and a row for each slot. */
+.dress-stage { display: flex; justify-content: center; padding: 4px 0 0; }
+.dress-wins { text-align: center; margin: 0 0 6px; }
+.dress-group { margin-top: 14px; }
+.dress-group > .eyebrow { margin: 0 0 8px 2px; }
+.dress-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.dress-opt {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0;
+  padding: 10px 6px 8px; border-radius: 14px; border: 1.5px solid var(--line); background: transparent;
+  color: inherit; font: inherit; text-align: center;
+}
+.dress-opt[aria-pressed='true'] { border-color: var(--gold); background: var(--gold-soft); }
+.dress-opt:active:not(:disabled) { transform: scale(.97); }
+.dress-opt.is-locked { opacity: .45; }
+.dress-opt:disabled { cursor: default; }
+.dress-name { font-size: 13px; font-weight: 600; line-height: 1.2; }
+.dress-lock { font-size: 11px; line-height: 1.2; color: var(--ink-2); }
+.dress-pic { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; }
+.dress-none { border: 2px dashed var(--line); border-radius: 50%; width: 30px; height: 30px; margin: 5px; }
+.dress-swatch { display: block; width: 34px; height: 34px; margin: 3px; border-radius: 50%; border: 3px solid; position: relative; }
+.dress-swatch.is-night::after {
+  content: '✦'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: #fce9a8; font-size: 13px;
+}

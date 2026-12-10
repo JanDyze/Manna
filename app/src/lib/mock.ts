@@ -307,5 +307,7 @@ export function mockData(): Data {
     win(2, 'tithe_early', 'Set aside the tithe early', null, null, 0, {}),
     win(1, 'trim_category', 'Keep Transport under ₱500 this week', 650, 500, 150, { category_id: c('Transport') }),
   ]
-  return { ...empty, challenges, budgets, people, places, debts, goals, goal_entries, recurring, transactions, notes, balance_checks, gallery, katy_chats }
+  // five wins: the demo KATY wears the sampaguita and the olive cape
+  const settings = { ...empty.settings, katy_look: { cape: 'olive', head: 'flower' } }
+  return { ...empty, settings, challenges, budgets, people, places, debts, goals, goal_entries, recurring, transactions, notes, balance_checks, gallery, katy_chats }
 }

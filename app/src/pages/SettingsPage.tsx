@@ -21,6 +21,9 @@ import { useToast } from '../components/Toast'
 import { ConnectClaudeSheet } from '../components/ConnectClaude'
 import { WhatsNewSheet } from '../components/WhatsNew'
 import { RemindersSheet, useReminderStatus } from '../components/Reminders'
+import { DressKatySheet } from '../components/DressKaty'
+import { useSavedLook } from '../components/Mascot'
+import { lookLine } from '../lib/katyLook'
 import { ChatHistory } from '../components/capture/ChatHistory'
 import { useCapture } from '../components/capture/CaptureProvider'
 import { turnOffPush } from '../lib/push'
@@ -82,6 +85,8 @@ export function SettingsPage() {
   const [news, setNews] = useState(false)
   const [reminders, setReminders] = useState(false)
   const [chats, setChats] = useState(false)
+  const [dress, setDress] = useState(false)
+  const katyLook = useSavedLook()
   const capture = useCapture()
   const [showHidden, setShowHidden] = useState(false)
   const reminderLine = useReminderStatus()
@@ -341,6 +346,7 @@ export function SettingsPage() {
 
       <Group title="KATY and Claude">
         <ul className="card flush list">
+          <NavRow icon="shirt" title="KATY’s look" sub={lookLine(katyLook)} onClick={() => setDress(true)} />
           <NavRow icon="bell" title="Reminders" sub={reminderLine} onClick={() => setReminders(true)} />
           <NavRow
             icon="clock"
@@ -395,6 +401,7 @@ export function SettingsPage() {
       {claude && <ConnectClaudeSheet onClose={() => setClaude(false)} />}
       {news && <WhatsNewSheet releases={RELEASES} onClose={() => setNews(false)} />}
       {reminders && <RemindersSheet onClose={() => setReminders(false)} />}
+      {dress && <DressKatySheet onClose={() => setDress(false)} />}
       {chats && (
         <ChatHistory
           onContinue={(chat) => {

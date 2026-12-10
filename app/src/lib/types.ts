@@ -1,4 +1,5 @@
 // Row shapes of the `manna` schema (supabase/migrations). Money is a plain number of pesos.
+import type { KatyLook } from './katyLook'
 
 export type AccountKind = 'cash' | 'bank' | 'ewallet' | 'card' | 'savings'
 export type CategoryKind = 'expense' | 'income' | 'giving'
@@ -15,6 +16,8 @@ export type Settings = {
   /** a set tithe each month in pesos; null (or missing on an older database) = tithe_percent of the month's income */
   tithe_amount?: number | null
   onboarded_at: string | null
+  /** KATY's look: a cape and accessories won with challenges; missing (an older database) or {} = her own look */
+  katy_look?: KatyLook
 }
 
 export type Account = {
