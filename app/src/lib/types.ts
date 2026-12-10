@@ -157,6 +157,24 @@ export type ChatLine = { role: 'user' | 'katy'; text: string; at: string; photos
 /** A conversation with KATY, kept so it can be read again or carried on. */
 export type KatyChat = { id: string; title: string; lines: ChatLine[]; created_at?: string; updated_at?: string }
 
+export type ChallengeKind = 'trim_category' | 'skip_place' | 'no_spend_days' | 'goal_push' | 'settle_up' | 'log_daily' | 'tithe_early'
+
+/** A weekly challenge the person took (one per week, week_start is a Monday). */
+export type Challenge = {
+  id: string
+  week_start: string
+  kind: ChallengeKind
+  params: { category_id?: string; place_id?: string; goal_id?: string; debt_id?: string; days?: number }
+  title: string
+  target: number | null
+  usual: number | null
+  status: 'active' | 'won' | 'missed'
+  saved: number | null
+  reward: number | null
+  finished_at: string | null
+  created_at?: string
+}
+
 /** Every table the app reads and writes, with its row type. */
 export type Tables = {
   accounts: Account
@@ -173,6 +191,7 @@ export type Tables = {
   balance_checks: BalanceCheck
   gallery: GalleryImage
   katy_chats: KatyChat
+  challenges: Challenge
 }
 
 export type TableName = keyof Tables

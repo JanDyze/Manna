@@ -21,13 +21,14 @@ const EMPTY: Data = {
   balance_checks: [],
   gallery: [],
   katy_chats: [],
+  challenges: [],
 }
 
 /** Tables that come with newer migrations: on a database without them yet the app still opens, with them empty. */
-const OPTIONAL: TableName[] = ['gallery', 'katy_chats']
+const OPTIONAL: TableName[] = ['gallery', 'katy_chats', 'challenges']
 
 // Postgres numeric arrives as a string from some clients; keep money as numbers everywhere.
-const MONEY = ['opening_balance', 'amount', 'principal', 'target', 'tithe_percent', 'tithe_amount', 'recorded', 'actual', 'credit_limit'] as const
+const MONEY = ['opening_balance', 'amount', 'principal', 'target', 'usual', 'saved', 'tithe_percent', 'tithe_amount', 'recorded', 'actual', 'credit_limit'] as const
 function clean<T>(row: T): T {
   const r = { ...(row as Record<string, unknown>) }
   for (const k of MONEY) if (k in r && r[k] != null) r[k] = Number(r[k])
@@ -45,6 +46,7 @@ const ORDER: Partial<Record<TableName, [string, boolean]>> = {
   notes: ['created_at', false],
   gallery: ['created_at', false],
   katy_chats: ['updated_at', false],
+  challenges: ['week_start', false],
   balance_checks: ['checked_on', false],
 }
 

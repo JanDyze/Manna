@@ -38,6 +38,7 @@ export function baseData(): Data {
     balance_checks: [],
     gallery: [],
     katy_chats: [],
+    challenges: [],
   }
 }
 

@@ -1,6 +1,6 @@
 // Demo mode: open the app with ?mock (or ?mock=over, ?mock=new) to use made-up data that never
 // touches the database. ?hour=21 pretends it's that hour, to see the scene at dawn, day, dusk or night.
-import type { Account, BalanceCheck, Budget, Category, Debt, GalleryImage, Goal, GoalEntry, KatyChat, Note, Person, Place, Recurring, Tx } from './types'
+import type { Account, BalanceCheck, Budget, Category, Debt, Challenge, GalleryImage, Goal, GoalEntry, KatyChat, Note, Person, Place, Recurring, Tx } from './types'
 import type { Data } from './store'
 import { addDays, addMonths, endOfMonth, monthOf, shiftMonth, today } from './dates'
 
@@ -114,6 +114,7 @@ export function mockData(): Data {
     balance_checks: [],
     gallery: [],
     katy_chats: [],
+    challenges: [],
   }
   if (s === 'new') return empty
 
@@ -283,5 +284,28 @@ export function mockData(): Data {
       ],
     },
   ]
-  return { ...empty, budgets, people, places, debts, goals, goal_entries, recurring, transactions, notes, balance_checks, gallery, katy_chats }
+  // five wins in the five weeks before this one, so the camp shows five items
+  const monday = addDays(t, -((new Date(`${t}T00:00:00`).getDay() + 6) % 7))
+  const win = (weeksAgo: number, kind: Challenge['kind'], title: string, usual: number | null, target: number | null, saved: number, params: Challenge['params']): Challenge => ({
+    id: id('chal'),
+    week_start: addDays(monday, -7 * weeksAgo),
+    kind,
+    params,
+    title,
+    target,
+    usual,
+    status: 'won',
+    saved,
+    reward: 6 - weeksAgo,
+    finished_at: `${addDays(monday, -7 * weeksAgo + 6)}T12:00:00Z`,
+    created_at: `${addDays(monday, -7 * weeksAgo)}T01:00:00Z`,
+  })
+  const challenges: Challenge[] = [
+    win(5, 'log_daily', 'Log every day for a week', null, null, 0, { days: 7 }),
+    win(4, 'trim_category', 'Keep Food under ₱1,200 this week', 1500, 1200, 300, { category_id: c('Food') }),
+    win(3, 'no_spend_days', 'Two days with no spending', 250, null, 250, { days: 2 }),
+    win(2, 'tithe_early', 'Set aside the tithe early', null, null, 0, {}),
+    win(1, 'trim_category', 'Keep Transport under ₱500 this week', 650, 500, 150, { category_id: c('Transport') }),
+  ]
+  return { ...empty, challenges, budgets, people, places, debts, goals, goal_entries, recurring, transactions, notes, balance_checks, gallery, katy_chats }
 }
