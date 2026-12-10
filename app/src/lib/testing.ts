@@ -50,6 +50,7 @@ export function fakeStore(data: Data): Store {
     current: () => latest,
     loading: false,
     error: null,
+    missing: [],
     async insert<T extends TableName>(table: T, row: Partial<Tables[T]>) {
       const saved = { ...row, id: crypto.randomUUID(), created_at: new Date().toISOString() } as unknown as Tables[T]
       latest = { ...latest, [table]: [...(latest[table] as Tables[T][]), saved] }

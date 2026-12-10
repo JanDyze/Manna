@@ -7,7 +7,7 @@ import { fromISODate } from '../lib/dates'
 import { peso } from '../lib/money'
 import { goBack } from '../lib/back'
 import { Glyph } from '../components/Glyph'
-import { ChallengeCard, useChallengeSettle, useChallengeSkip } from '../components/ChallengeCard'
+import { ChallengeCard, useChallengeSeen, useChallengeSettle, useChallengeSkip } from '../components/ChallengeCard'
 import { CampItemIcon } from '../components/CampItems'
 import { DressKatySheet, UnlockLine } from '../components/DressKaty'
 
@@ -18,6 +18,7 @@ export function ChallengesPage() {
   const nav = useNavigate()
   useChallengeSettle()
   const [skipped, skip] = useChallengeSkip()
+  const [seen, see] = useChallengeSeen()
   const [dress, setDress] = useState(false)
 
   const wins = campCount(data.challenges)
@@ -36,7 +37,7 @@ export function ChallengesPage() {
         <span className="icon-btn" aria-hidden="true" />
       </header>
 
-      <ChallengeCard skipped={skipped} onSkip={skip} hideAll extra={<UnlockLine onDress={() => setDress(true)} />} />
+      <ChallengeCard skipped={skipped} onSkip={skip} seen={seen} onSeen={see} hideAll extra={(won) => <UnlockLine won={won} onDress={() => setDress(true)} />} />
 
       <section className="card">
         <p className="eyebrow">Kept so far</p>

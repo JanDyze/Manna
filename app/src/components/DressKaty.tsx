@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
-import { useStore } from '../lib/store'
+import { NOT_READY, notMigrated, useStore } from '../lib/store'
 import { campCount } from '../lib/challenges'
-import { today } from '../lib/dates'
+import type { Challenge } from '../lib/types'
 import { ACCESSORIES, CAPES, SLOTS, WEAR, effectiveLook, lockedLine, unlocked, wearMarkup, winUnlock, type KatyLook, type Slot } from '../lib/katyLook'
 import { Mascot } from './Mascot'
 import { Sheet, type SheetHandle } from './Sheet'
@@ -10,10 +10,10 @@ import './DressKaty.css'
 
 const same = (a: KatyLook, b: KatyLook) => JSON.stringify(a) === JSON.stringify(b)
 
-/** For the win card: "And KATY can wear a salakot now." when this week's win unlocked something, with a way to try it. */
-export function UnlockLine({ onDress }: { onDress: () => void }) {
+/** For the win card: "And KATY can wear a salakot now." when the win it shows unlocked something, with a way to try it. */
+export function UnlockLine({ won, onDress }: { won: Challenge; onDress: () => void }) {
   const { data } = useStore()
-  const line = winUnlock(data.challenges, today())
+  const line = winUnlock(data.challenges, won)
   if (!line) return null
   return (
     <p className="small" style={{ marginTop: 8 }}>
@@ -61,7 +61,7 @@ export function DressKatySheet({ onClose }: { onClose: () => void }) {
       toast('How do I look?', 'happy')
       sheet.current?.close()
     } catch (e) {
-      toast((e as Error).message, 'worry')
+      toast(notMigrated(e as Error) ? NOT_READY : (e as Error).message, 'worry')
       setSaving(false)
     }
   }

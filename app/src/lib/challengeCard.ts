@@ -5,15 +5,35 @@ import type { MoodInput } from './words'
 import { addDays } from './dates'
 import { canTake, progress, rewardFor, settle, thisWeek, weekOf } from './challenges'
 
-export type CardState = 'offers' | 'active' | 'won' | 'missed' | 'hidden'
+export type CardState = 'offers' | 'active' | 'won' | 'missed' | 'result' | 'hidden'
 
-/** `skippedWeek` is the week start the person said "Not this week" to on this device. */
-export function cardState(data: Pick<Data, 'challenges'>, on: string, skippedWeek: string | null): CardState {
+/**
+ * Last week's challenge, finished (won or missed) and not yet seen on this device. End-of-week kinds settle on the
+ * first open after Sunday, so this is how most wins get shown at all. `seenId` is the last challenge seen here;
+ * having seen a newer one counts for the older. Results from two weeks back or more are not shown.
+ */
+export function lastResult(challenges: Challenge[], on: string, seenId: string | null): Challenge | undefined {
+  const c = challenges.find((x) => x.week_start === addDays(weekOf(on), -7))
+  if (!c || (c.status !== 'won' && c.status !== 'missed')) return undefined
+  const seen = seenId ? challenges.find((x) => x.id === seenId) : undefined
+  return seen && seen.week_start >= c.week_start ? undefined : c
+}
+
+/**
+ * What the card is about: last week's unseen result first, then this week's.
+ * `skippedWeek` is the week start the person said "Not this week" to on this device; `seenId` as in `lastResult`.
+ */
+export function cardState(data: Pick<Data, 'challenges'>, on: string, skippedWeek: string | null, seenId: string | null = null): CardState {
+  if (lastResult(data.challenges, on, seenId)) return 'result'
   const c = thisWeek(data.challenges, on)
   if (c) return c.status === 'won' ? 'won' : c.status === 'missed' ? 'missed' : 'active'
   const week = weekOf(on)
   return canTake(week, on) && skippedWeek !== week ? 'offers' : 'hidden'
 }
+
+/** The challenge the card shows: last week's unseen result, else this week's. */
+export const cardChallenge = (data: Pick<Data, 'challenges'>, on: string, seenId: string | null): Challenge | undefined =>
+  lastResult(data.challenges, on, seenId) ?? thisWeek(data.challenges, on)
 
 /** The kind of last week's challenge, so the same one is not offered twice running. */
 export function lastKindBefore(challenges: Challenge[], weekStart: string): ChallengeKind | null {
@@ -53,13 +73,13 @@ export function itemPhrase(name: string): string {
 const NEAR_UP: ChallengeKind[] = ['goal_push', 'no_spend_days', 'log_daily', 'settle_up']
 const LAST_DAY: ChallengeKind[] = ['trim_category', 'skip_place']
 
-/** The `challenge` input for `mood()`. */
-export function moodChallenge(data: Data, on: string, skippedWeek: string | null, offersWaiting: boolean): MoodInput['challenge'] {
-  const state = cardState(data, on, skippedWeek)
+/** The `challenge` input for `mood()`: last week's unseen win is cheered first, as the card shows it. */
+export function moodChallenge(data: Data, on: string, skippedWeek: string | null, offersWaiting: boolean, seenId: string | null = null): MoodInput['challenge'] {
+  const state = cardState(data, on, skippedWeek, seenId)
   if (state === 'offers') return offersWaiting ? { state: 'offers' } : undefined
-  const c = thisWeek(data.challenges, on)
+  const c = cardChallenge(data, on, seenId)
   if (!c) return undefined
-  if (state === 'won') {
+  if (state === 'won' || (state === 'result' && c.status === 'won')) {
     const r = c.reward ? rewardFor(c.reward) : null
     return { state: 'won', item: r ? (r.kind === 'palm' ? 'palm' : r.name) : 'camp item' }
   }

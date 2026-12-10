@@ -50,7 +50,7 @@ export type MoodInput = {
   noteToday?: { person: string | null; body: string } | null
   /** month's end, and the balances haven't been checked yet */
   checkDue?: boolean
-  /** this week's challenge: offers waiting, a win to cheer, or one that is nearly done */
+  /** the challenge card's: offers waiting, a win to cheer (this week's, or last week's not yet seen), or one nearly done */
   challenge?: { state: 'offers' | 'won' | 'close'; line?: string; item?: string }
 }
 

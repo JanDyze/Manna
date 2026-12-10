@@ -23,8 +23,8 @@ export const RELEASES: Release[] = [
     title: 'A little challenge each week, and a camp that grows with every win',
     notes: [
       { icon: 'target', text: 'Each Monday I pick three challenges from your own spending: trim a category, skip a place, no-spend days, a push on a goal, settling up, logging every day, or tithing early. Take one, Monday to Thursday. Progress follows your entries, and I’ll mention it on Today.' },
-      { icon: 'trophy', text: 'A win adds to the camp: a clay lamp, a water jar, a goat, an omer basket, a cooking fire, a banner, sheep, Miriam’s tambourine, a donkey, a rug, a spring, lambs. After that come palms, toward Elim’s seventy.' },
-      { icon: 'sun', text: 'See the camp full screen from Today or the Challenges page. Swipe across it, and tap anything to see which challenge earned it.' },
+      { icon: 'trophy', text: 'A win adds to the camp: a clay lamp, a water jar, a goat, an omer basket, a cooking fire, a banner, sheep, Miriam’s tambourine, a donkey, a rug, a spring, lambs. After that come palms, toward Elim’s seventy. Most weeks are decided on Sunday, so the result waits for you on Today the next time you open it.' },
+      { icon: 'sun', text: 'See the camp full screen with the little fire button on Today, or from the Challenges page. Swipe across it, and tap an item to see which challenge earned it.' },
       { icon: 'coins', text: 'The Challenges page keeps a running total of what your wins kept. Tap “Put it in a goal” to set that money aside for real.' },
       { icon: 'star', text: 'Dress me! Navy, Olive and Clay capes are free. Sampaguita, a salakot, glasses, a headband, a star pin, an olive crown and more capes unlock with wins. Find it in Settings → KATY’s look, on the Challenges page or in the camp.' },
       { icon: 'heart', text: 'No streaks to break. If a week goes by without a win, it just ends, and there’s a fresh start on Monday.' },

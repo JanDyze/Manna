@@ -1,34 +1,42 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useStore } from '../lib/store'
-import { canTake, offers, progress, rewardFor, thisWeek, weekOf } from '../lib/challenges'
-import { cardState, itemPhrase, lastKindBefore, planSettles } from '../lib/challengeCard'
+import { NOT_READY, notMigrated, useStore } from '../lib/store'
+import { canTake, offers, progress, rewardFor, weekOf } from '../lib/challenges'
+import { cardChallenge, cardState, itemPhrase, lastKindBefore, planSettles } from '../lib/challengeCard'
 import { today } from '../lib/dates'
 import { peso } from '../lib/money'
+import type { Challenge } from '../lib/types'
 import { Bar } from './Bits'
 import { useToast } from './Toast'
 
 const SKIP_KEY = 'manna.challenge.skip'
+const SEEN_KEY = 'manna.challenge.seen'
 
-/** "Not this week" is remembered on this device: the week start it was said for. */
-export function useChallengeSkip(): [string | null, (week: string) => void] {
-  const [skipped, setSkipped] = useState<string | null>(() => {
+/** A value remembered on this device (in localStorage), with a setter that keeps it. */
+function useDeviceValue(key: string): [string | null, (value: string) => void] {
+  const [value, setValue] = useState<string | null>(() => {
     try {
-      return localStorage.getItem(SKIP_KEY)
+      return localStorage.getItem(key)
     } catch {
       return null
     }
   })
-  const skip = (week: string) => {
+  const keep = (v: string) => {
     try {
-      localStorage.setItem(SKIP_KEY, week)
+      localStorage.setItem(key, v)
     } catch {
       /* private mode: only for this visit */
     }
-    setSkipped(week)
+    setValue(v)
   }
-  return [skipped, skip]
+  return [value, keep]
 }
+
+/** "Not this week" is remembered on this device: the week start it was said for. */
+export const useChallengeSkip = (): [string | null, (week: string) => void] => useDeviceValue(SKIP_KEY)
+
+/** The last finished challenge whose result was seen on this device (its id); seeing a newer one counts for older ones. */
+export const useChallengeSeen = (): [string | null, (id: string) => void] => useDeviceValue(SEEN_KEY)
 
 /** Settles any active challenge that has ended (won, or missed), once per challenge, whenever the data changes. */
 export function useChallengeSettle() {
@@ -57,20 +65,40 @@ export function useChallengeSettle() {
   }, [data, store])
 }
 
-/** Today's "This week" card: the three offers, the one taken, or how it ended. `extra` is a spot under a win for one more line. */
-export function ChallengeCard({ skipped, onSkip, extra, hideAll }: { skipped: string | null; onSkip: (week: string) => void; extra?: ReactNode; hideAll?: boolean }) {
+type CardProps = {
+  skipped: string | null
+  onSkip: (week: string) => void
+  /** the last result seen on this device, and how to mark one seen (useChallengeSeen) */
+  seen: string | null
+  onSeen: (id: string) => void
+  /** a spot under a win for one more line, about that win */
+  extra?: (won: Challenge) => ReactNode
+  hideAll?: boolean
+}
+
+/**
+ * Today's "This week" card: last week's result if it hasn't been seen here yet (most wins settle on Monday), then
+ * this week's three offers, the one taken, or how it ended.
+ */
+export function ChallengeCard({ skipped, onSkip, seen, onSeen, extra, hideAll }: CardProps) {
   const store = useStore()
   const { data } = store
   const toast = useToast()
   const nav = useNavigate()
   const on = today()
   const week = weekOf(on)
-  const state = cardState(data, on, skipped)
-  const mine = thisWeek(data.challenges, on)
+  const state = cardState(data, on, skipped, seen)
+  const mine = cardChallenge(data, on, seen)
   const list = useMemo(() => (state === 'offers' ? offers(data, week, lastKindBefore(data.challenges, week)) : []), [state, data, week])
   const [pick, setPick] = useState(0)
   const [taking, setTaking] = useState(false)
   const [choosing, setChoosing] = useState(false)
+
+  // this week's result, shown here, counts as seen: it won't come back as "last week" on Monday
+  const shownId = (state === 'won' || state === 'missed') && mine ? mine.id : null
+  useEffect(() => {
+    if (shownId && shownId !== seen) onSeen(shownId)
+  }, [shownId, seen, onSeen])
 
   if (state === 'hidden' || (state === 'offers' && (list.length === 0 || !canTake(week, on)))) return null
 
@@ -87,7 +115,7 @@ export function ChallengeCard({ skipped, onSkip, extra, hideAll }: { skipped: st
         window.location.reload()
         return
       }
-      toast('Couldn’t save that. Check your connection and try again.', 'worry')
+      toast(notMigrated(e as Error) ? NOT_READY : 'Couldn’t save that. Check your connection and try again.', 'worry')
     } finally {
       setTaking(false)
     }
@@ -95,7 +123,7 @@ export function ChallengeCard({ skipped, onSkip, extra, hideAll }: { skipped: st
 
   const head = (
     <div className="card-head" style={{ margin: '0 0 8px' }}>
-      <p className="eyebrow">{state === 'offers' ? 'This week’s challenge' : 'This week'}</p>
+      <p className="eyebrow">{state === 'offers' ? 'This week’s challenge' : state === 'result' ? 'Last week' : 'This week'}</p>
       {!hideAll && <Link to="/challenges" className="link">All</Link>}
     </div>
   )
@@ -149,26 +177,36 @@ export function ChallengeCard({ skipped, onSkip, extra, hideAll }: { skipped: st
     )
   }
 
-  if (state === 'won') {
+  // last week's result: a button to say it's been seen, and then this week's card shows
+  const done = state === 'result' && (
+    <button className="btn" onClick={() => onSeen(mine.id)}>{mine.status === 'won' ? 'Nice' : 'OK'}</button>
+  )
+
+  if (mine.status === 'won') {
     const r = mine.reward ? rewardFor(mine.reward) : null
     const kept = mine.saved ?? 0
     const goals = data.goals.filter((g) => !g.closed_at)
     const toGoal = (id: string) => nav(`/plan/goals?add=${id}&amount=${kept}`)
+    // a goal push's "kept" is money already put into a goal: don't offer to put it in again
+    const offerGoal = kept > 0 && mine.kind !== 'goal_push' && goals.length > 0
     return (
       <section className="card challenge-card">
         {head}
         <p style={{ fontWeight: 600 }}>{mine.title}</p>
         <p className="small good" style={{ marginTop: 2 }}>Won{r ? ` · ${itemPhrase(r.kind === 'palm' ? 'palm' : r.name)} for the camp` : ''}</p>
         {kept > 0 && <p className="num" style={{ marginTop: 8 }}>You kept <strong>{peso(kept)}</strong></p>}
-        {extra}
-        <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-          {kept > 0 && goals.length > 0 && (
-            <button className="btn soft" onClick={() => (goals.length === 1 ? toGoal(goals[0].id) : setChoosing((v) => !v))} aria-expanded={goals.length > 1 ? choosing : undefined}>
-              Put it in a goal
-            </button>
-          )}
-        </div>
-        {choosing && goals.length > 1 && (
+        {extra?.(mine)}
+        {(offerGoal || done) && (
+          <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+            {offerGoal && (
+              <button className="btn soft" onClick={() => (goals.length === 1 ? toGoal(goals[0].id) : setChoosing((v) => !v))} aria-expanded={goals.length > 1 ? choosing : undefined}>
+                Put it in a goal
+              </button>
+            )}
+            {done}
+          </div>
+        )}
+        {choosing && offerGoal && goals.length > 1 && (
           <ul className="stack" style={{ gap: 2, listStyle: 'none', padding: 0, margin: '8px 0 0' }}>
             {goals.map((g) => (
               <li key={g.id}>
@@ -182,11 +220,15 @@ export function ChallengeCard({ skipped, onSkip, extra, hideAll }: { skipped: st
     )
   }
 
+  // missed: this week's (until Sunday), or last week's when it's the result being shown
+  const next = state === 'result' && canTake(week, on) ? 'Not this time. It’s a fresh start this week.' : 'Not this time. New ones on Monday.'
   return (
     <section className="card challenge-card">
       {head}
       <p style={{ fontWeight: 600 }}>{mine.title}</p>
-      <p className="small muted" style={{ marginTop: 2 }}>Not this time. New ones on Monday.</p>
+      <p className="small muted" style={{ marginTop: 2 }}>{next}</p>
+      {done && <div className="row" style={{ gap: 8, marginTop: 12 }}>{done}</div>}
+      <div style={{ marginTop: 10 }}>{camp}</div>
     </section>
   )
 }

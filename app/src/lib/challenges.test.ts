@@ -3,7 +3,7 @@ import { ACC, CAT, baseData } from './testing'
 import { addDays } from './dates'
 import type { Data } from './store'
 import type { Challenge, Tx } from './types'
-import { CAMP_ITEMS, PALMS, campCount, canTake, keptTotal, offers, progress, rewardFor, settle, thisWeek, weekEnd, weekOf } from './challenges'
+import { CAMP_ITEMS, PALMS, campCount, canTake, keptTotal, offers, progress, rewardFor, settle, thisWeek, usualWeeks, weekEnd, weekOf } from './challenges'
 
 const W = '2026-12-07' // a Monday
 const FIRST = '2026-10-12' // the Monday 8 weeks before W
@@ -55,6 +55,13 @@ describe('usual', () => {
     const o = offers(d, W).find((x) => x.kind === 'trim_category')!
     expect(o.usual).toBe(1500)
     expect(o.target).toBe(1200)
+  })
+  it('counts history from the first real entry, not a balance fix', () => {
+    const d = baseData()
+    d.transactions.push(tx('2026-10-01', 2000, { kind: 'income', is_adjustment: true }))
+    d.transactions.push(tx(wed(6), 900, { category_id: CAT.food }), tx(wed(7), 900, { category_id: CAT.food }))
+    expect(usualWeeks(d, W, (t) => (t.kind === 'expense' ? t.amount : 0))).toEqual([900, 900])
+    expect(offers(d, W).find((x) => x.kind === 'trim_category')?.usual).toBe(900)
   })
   it('counts empty weeks as 0', () => {
     const d = seasoned()
@@ -392,6 +399,13 @@ describe('tithe_early', () => {
     give(d, '2026-12-10')
     expect(progress(c, d, '2026-12-10').state).not.toBe('won')
     expect(progress(c, d, '2026-12-14')).toMatchObject({ state: 'lost', done: true })
+  })
+  it('is over from Thursday when it was not set apart by Wednesday', () => {
+    const d = seasoned()
+    income(d)
+    expect(progress(c, d, '2026-12-09')).toMatchObject({ state: 'on', done: false })
+    expect(progress(c, d, '2026-12-10')).toMatchObject({ state: 'lost', done: true })
+    expect(settle(c, d, '2026-12-10', 0)).toMatchObject({ status: 'missed' })
   })
 })
 

@@ -2,12 +2,19 @@
 import type { Challenge } from './types'
 import { fromISODate, toISODate } from './dates'
 import { peso } from './money'
-import { CAMP_ITEMS, PALMS, campCount, rewardFor } from './challenges'
+import { CAMP_ITEMS, PALMS, campCount, rewardFor, weekEnd } from './challenges'
 
 export type CampRow = { n: number; key: string; name: string; earned?: { date: string; title: string; saved: number } }
 
-/** The day a finished challenge ended on (its stamp's local day), else its week's Monday. */
-const endedOn = (c: Challenge): string => (c.finished_at ? (c.finished_at.length === 10 ? c.finished_at : toISODate(new Date(c.finished_at))) : c.week_start)
+/**
+ * The day a finished challenge ended on (its stamp's local day), else its week's Monday. Never past its week's
+ * Sunday: an end-of-week win is settled on the next open (often Monday, or weeks later), but it belongs to its week.
+ */
+function endedOn(c: Challenge): string {
+  const day = c.finished_at ? (c.finished_at.length === 10 ? c.finished_at : toISODate(new Date(c.finished_at))) : c.week_start
+  const sunday = weekEnd(c.week_start)
+  return day < sunday ? day : sunday
+}
 
 const wins = (challenges: Challenge[]) => challenges.filter((c) => c.status === 'won').sort((a, b) => a.week_start.localeCompare(b.week_start))
 

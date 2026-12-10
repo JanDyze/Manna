@@ -9,7 +9,7 @@ import { mood } from '../lib/words'
 import { staleIous } from '../lib/split'
 import { campCount, offers, weekOf } from '../lib/challenges'
 import { cardState, lastKindBefore, moodChallenge } from '../lib/challengeCard'
-import { ChallengeCard, useChallengeSettle, useChallengeSkip } from '../components/ChallengeCard'
+import { ChallengeCard, useChallengeSeen, useChallengeSettle, useChallengeSkip } from '../components/ChallengeCard'
 import { DressKatySheet, UnlockLine } from '../components/DressKaty'
 import { paidMessage, payBill } from '../lib/actions'
 import { Scene } from '../components/Scene'
@@ -67,8 +67,12 @@ export function TodayPage() {
 
   useChallengeSettle()
   const [skipped, skipChallenge] = useChallengeSkip()
+  const [seen, see] = useChallengeSeen()
   const [dress, setDress] = useState(false)
-  const offersWaiting = cardState(data, t, skipped) === 'offers' && offers(data, weekOf(t), lastKindBefore(data.challenges, weekOf(t))).length > 0
+  const offersWaiting = useMemo(
+    () => cardState(data, t, skipped, seen) === 'offers' && offers(data, weekOf(t), lastKindBefore(data.challenges, weekOf(t))).length > 0,
+    [data, t, skipped, seen],
+  )
 
   const stale = staleIous(data.debts, data.transactions, t)[0]
   const m = mood({
@@ -86,7 +90,7 @@ export function TodayPage() {
     firstRun: data.transactions.length === 0 && data.budgets.length === 0,
     noteToday: data.notes.find((n) => !n.done_at && n.remind_on && n.remind_on <= t) ?? null,
     checkDue: checkDue(data, t),
-    challenge: moodChallenge(data, t, skipped, offersWaiting),
+    challenge: moodChallenge(data, t, skipped, offersWaiting, seen),
   })
   const openNotes = sortNotes(data.notes.filter((n) => !n.done_at))
   const [noteOpen, setNoteOpen] = useState<Note | null>(null)
@@ -127,9 +131,17 @@ export function TodayPage() {
               {m.line}
             </button>
           </div>
-          <Link to="/settings" className="icon-btn on-scene settings-btn ic-play" aria-label="Settings">
-            <Glyph name="gear" size={22} />
-          </Link>
+          <div className="scene-tools">
+            <Link to="/settings" className="icon-btn on-scene settings-btn ic-play" aria-label="Settings">
+              <Glyph name="gear" size={22} />
+            </Link>
+            {/* the camp, full screen: always a way there, even on days the challenge card is hidden */}
+            {!store.missing.includes('challenges') && (
+              <Link to="/camp" className="icon-btn on-scene settings-btn scene-camp-btn ic-play" aria-label="See the camp" title="See the camp">
+                <Glyph name="flame" size={20} />
+              </Link>
+            )}
+          </div>
         </div>
         <button className="mascot-talk scene-katy" aria-label="Talk to KATY" onClick={() => capture.open()}>
           <Mascot action={m.action} size={124} repeatEvery={16000} />
@@ -180,7 +192,7 @@ export function TodayPage() {
           {totals.spent > 0 && <SpendChart daily={daily} today={dayOfMonth} budget={plan.total} tone={plan.total > 0 ? tone : 'good'} month={t} />}
         </Link>
 
-        <ChallengeCard skipped={skipped} onSkip={skipChallenge} extra={<UnlockLine onDress={() => setDress(true)} />} />
+        <ChallengeCard skipped={skipped} onSkip={skipChallenge} seen={seen} onSeen={see} extra={(won) => <UnlockLine won={won} onDress={() => setDress(true)} />} />
 
         {checkDue(data, t) && (
           <Link to="/check" className="card card-link check-card row">

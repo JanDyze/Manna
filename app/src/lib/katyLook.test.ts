@@ -93,23 +93,28 @@ describe('newUnlock', () => {
 
 describe('winUnlock', () => {
   const ch = (p: Partial<Challenge>): Challenge => ({ id: 'c', week_start: '2026-12-07', kind: 'log_daily', params: {}, title: 't', target: null, usual: null, status: 'won', saved: 0, reward: 3, finished_at: null, ...p })
-  const THU = '2026-12-10'
+  const one = (c: Challenge) => winUnlock([c], c)
 
-  it('says what this week’s win unlocked', () => {
-    expect(winUnlock([ch({})], THU)).toBe('And KATY can wear a salakot now.')
-    expect(winUnlock([ch({ reward: 2 })], THU)).toBe('And KATY has a Teal cape now.')
+  it('says what the win on the card unlocked', () => {
+    expect(one(ch({}))).toBe('And KATY can wear a salakot now.')
+    expect(one(ch({ reward: 2 }))).toBe('And KATY has a Teal cape now.')
+    // last week's win, shown on Monday
+    expect(one(ch({ week_start: '2026-11-30' }))).toBe('And KATY can wear a salakot now.')
   })
 
-  it('counts the other wins when the reward is missing', () => {
+  it('counts the wins up to its week when the reward is missing', () => {
     const before = [ch({ id: 'a', week_start: '2026-11-30' }), ch({ id: 'b', week_start: '2026-11-23' })]
-    expect(winUnlock([ch({ reward: null }), ...before], THU)).toBe('And KATY can wear a salakot now.')
+    const mine = ch({ reward: null })
+    expect(winUnlock([mine, ...before], mine)).toBe('And KATY can wear a salakot now.')
+    const later = ch({ id: 'z', week_start: '2026-12-14' })
+    expect(winUnlock([mine, ...before, later], mine)).toBe('And KATY can wear a salakot now.')
   })
 
   it('is null for a win that unlocks nothing, a week not won, or no challenge', () => {
-    expect(winUnlock([ch({ reward: 5 })], THU)).toBeNull()
-    expect(winUnlock([ch({ status: 'active', reward: null })], THU)).toBeNull()
-    expect(winUnlock([ch({ week_start: '2026-11-30' })], THU)).toBeNull()
-    expect(winUnlock([], THU)).toBeNull()
+    expect(one(ch({ reward: 5 }))).toBeNull()
+    expect(one(ch({ status: 'active', reward: null }))).toBeNull()
+    expect(one(ch({ status: 'missed', reward: null }))).toBeNull()
+    expect(winUnlock([], undefined)).toBeNull()
   })
 })
 

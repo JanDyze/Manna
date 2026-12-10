@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ACC, CAT, baseData } from './testing'
 import type { Challenge } from './types'
-import { cardState, itemPhrase, lastKindBefore, moodChallenge, planSettles, winsExcluding } from './challengeCard'
+import { cardChallenge, cardState, itemPhrase, lastKindBefore, moodChallenge, planSettles, winsExcluding } from './challengeCard'
 import { CAMP_ITEMS } from './challenges'
 import { addDays } from './dates'
 
@@ -30,8 +30,41 @@ describe('cardState', () => {
     expect(cardState(withC(ch({ status: 'won' })), FRI, W)).toBe('won')
     expect(cardState(withC(ch({ status: 'missed' })), THU, null)).toBe('missed')
   })
-  it('ignores last week', () => {
-    expect(cardState(withC(ch({ week_start: '2026-11-30', status: 'won' })), THU, null)).toBe('offers')
+})
+
+describe('last week’s result', () => {
+  const LAST = '2026-11-30'
+  const won = ch({ id: 'last', week_start: LAST, status: 'won', reward: 3, saved: 600, finished_at: '2026-12-07T01:00:00Z' })
+  const missed = ch({ id: 'last', week_start: LAST, status: 'missed', finished_at: '2026-12-07T01:00:00Z' })
+
+  it('shows last week’s unseen win first, any day of the new week', () => {
+    expect(cardState(withC(won), MON, null, null)).toBe('result')
+    expect(cardState(withC(won), FRI, null, null)).toBe('result')
+    expect(cardState(withC(won), THU, W, null)).toBe('result') // even when this week was skipped
+    expect(cardChallenge(withC(won), MON, null)?.id).toBe('last')
+  })
+  it('once seen, this week’s offers', () => {
+    expect(cardState(withC(won), MON, null, 'last')).toBe('offers')
+    expect(cardChallenge(withC(won), MON, 'last')).toBeUndefined()
+  })
+  it('seeing a newer one counts for the older', () => {
+    const d = withC(won, ch({ id: 'now', status: 'won', reward: 4 }))
+    expect(cardState(d, FRI, null, null)).toBe('result')
+    expect(cardState(d, FRI, null, 'now')).toBe('won')
+    expect(cardChallenge(d, FRI, 'now')?.id).toBe('now')
+  })
+  it('shows a missed result, then dismisses it', () => {
+    expect(cardState(withC(missed), MON, null, null)).toBe('result')
+    expect(cardState(withC(missed), MON, null, 'last')).toBe('offers')
+  })
+  it('leaves out results two weeks old, and last week’s while still unsettled', () => {
+    expect(cardState(withC({ ...won, week_start: '2026-11-23' }), MON, null, null)).toBe('offers')
+    expect(cardState(withC({ ...won, status: 'active', reward: null }), MON, null, null)).toBe('offers')
+  })
+  it('KATY cheers an unseen win, and says nothing of a miss', () => {
+    expect(moodChallenge(withC(won), MON, null, true, null)).toEqual({ state: 'won', item: 'goat' })
+    expect(moodChallenge(withC(won), MON, null, true, 'last')).toEqual({ state: 'offers' })
+    expect(moodChallenge(withC(missed), MON, null, true, null)).toBeUndefined()
   })
 })
 

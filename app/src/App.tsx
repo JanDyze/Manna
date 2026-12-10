@@ -4,7 +4,7 @@ import { AuthProvider, useAuth } from './lib/auth'
 import { StoreProvider, useStore } from './lib/store'
 import { mock } from './lib/mock'
 import { Layout } from './components/Layout'
-import { Mascot } from './components/Mascot'
+import { LookSync, Mascot } from './components/Mascot'
 import { LogoAnimated } from './components/LogoAnimated'
 import { ToastProvider } from './components/Toast'
 import { ConfirmProvider } from './components/Confirm'
@@ -104,6 +104,8 @@ function Ready() {
   if (!data.settings.onboarded_at) return <OnboardingPage />
   return (
     <CaptureProvider>
+    {/* toasts and confirms sit above the store: they read her look from here */}
+    <LookSync />
     <Routes>
       <Route path="/welcome" element={<OnboardingPage again />} />
       <Route path="/add" element={<AddPage />} />

@@ -66,7 +66,9 @@ const isEntry = (t: Tx) => !isFix(t)
 
 /** How many full weeks (up to 8) the person has history for before weekStart. */
 function historyWeeks(data: Data, weekStart: string): number {
-  const first = data.transactions.filter((t) => t.occurred_on < weekStart).map((t) => t.occurred_on).sort()[0]
+  // only real entries: an old balance fix would pad the history with empty weeks
+  let first = ''
+  for (const t of data.transactions) if (isEntry(t) && t.occurred_on < weekStart && (!first || t.occurred_on < first)) first = t.occurred_on
   return first ? Math.min(8, Math.floor(daysBetween(weekOf(first), weekStart) / 7)) : 0
 }
 
@@ -358,12 +360,13 @@ function logLive(data: Data, f: Frame, on: string): Live {
   return { ...atEnd(f, value >= 7), value, line: `${value} of 7 days logged` }
 }
 
-function titheLive(c: Challenge, data: Data, f: Frame): Live {
+function titheLive(c: Challenge, data: Data, f: Frame, on: string): Live {
   const wednesday = addDays(f.start, 2)
   const counted = data.transactions.filter((t) => t.kind !== 'giving' || t.occurred_on <= wednesday)
   const t = tithe(counted, data.categories, monthOf(f.start), data.settings)
   const target = c.target ?? t.due
-  return { ...early(f, t.done), value: t.given, line: `${peso(t.given)} of ${peso(target)} tithe set apart` }
+  // only givings up to Wednesday count, so from Thursday on it can no longer be won
+  return { ...early({ ...f, over: f.over || on > wednesday }, t.done), value: t.given, line: `${peso(t.given)} of ${peso(target)} tithe set apart` }
 }
 
 function live(c: Challenge, data: Data, f: Frame, on: string): Live {
@@ -374,7 +377,7 @@ function live(c: Challenge, data: Data, f: Frame, on: string): Live {
     case 'goal_push': return goalLive(c, data, f)
     case 'settle_up': return settleLive(c, data, f)
     case 'log_daily': return logLive(data, f, on)
-    case 'tithe_early': return titheLive(c, data, f)
+    case 'tithe_early': return titheLive(c, data, f, on)
   }
 }
 

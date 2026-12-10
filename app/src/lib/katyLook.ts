@@ -1,6 +1,5 @@
 // KATY's look: a cape colour and up to three accessories that challenge wins unlock, and how they are drawn into her SVG. Pure.
 import type { Challenge } from './types'
-import { thisWeek } from './challenges'
 
 export type Slot = 'head' | 'face' | 'neck'
 /** What is saved in settings.katy_look. Missing keys mean her own look. */
@@ -71,11 +70,11 @@ export function newUnlock(winsBefore: number, winsAfter: number): string | null 
   return null
 }
 
-/** What this week's won challenge unlocked, for the win card's extra line. */
-export function winUnlock(challenges: Challenge[], on: string): string | null {
-  const mine = thisWeek(challenges, on)
+/** What a won challenge unlocked (the one on the card: this week's, or last week's shown on Monday), for the win card's extra line. */
+export function winUnlock(challenges: Challenge[], mine: Challenge | undefined): string | null {
   if (!mine || mine.status !== 'won') return null
-  const after = mine.reward ?? challenges.filter((c) => c.status === 'won').length
+  // without a reward number, it was the latest win of its week or before
+  const after = mine.reward ?? challenges.filter((c) => c.status === 'won' && c.week_start <= mine.week_start).length
   return newUnlock(after - 1, after)
 }
 

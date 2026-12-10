@@ -1,8 +1,9 @@
-import { useEffect, useId, useMemo, useRef } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import raw from '../assets/manna-mascot.svg?raw'
 import { useMaybeStore } from '../lib/store'
 import { campCount } from '../lib/challenges'
 import { dressSvg, effectiveLook, type KatyLook } from '../lib/katyLook'
+import { sharedLook } from '../lib/sharedLook'
 
 export type MascotAction = 'idle' | 'wave' | 'happy' | 'cheer' | 'give' | 'alert' | 'think' | 'worry' | 'nod' | 'sleep'
 
@@ -26,16 +27,32 @@ type Props = {
   className?: string
   /** replay a gesture now and then, roughly every this many ms (with some randomness); off by default */
   repeatEvery?: number
-  /** what she wears; without it, the look saved in settings (her own look where no store is mounted) */
+  /** what she wears; without it, the look saved in settings (the shared look where no store is mounted) */
   look?: KatyLook
 }
 
-/** The saved look, as far as the wins allow; her own look outside the app's store (the sign-in page). */
+/**
+ * The saved look, as far as the wins allow. With no store mounted (toasts and confirms sit above it, and the sign-in
+ * page has none), the look the store last shared, which is her own look when nobody is signed in.
+ */
 export function useSavedLook(): KatyLook {
   const store = useMaybeStore()
+  const shared = useSyncExternalStore(sharedLook.subscribe, sharedLook.get)
   const saved = store?.data.settings.katy_look
   const challenges = store?.data.challenges
-  return useMemo(() => (challenges ? effectiveLook(saved, campCount(challenges)) : {}), [saved, challenges])
+  return useMemo(() => (challenges ? effectiveLook(saved, campCount(challenges)) : shared), [saved, challenges, shared])
+}
+
+/** Inside the store: keeps the shared look current, and back to her own when the store goes (signing out). */
+export function LookSync() {
+  const look = useSavedLook()
+  const worn = JSON.stringify(look)
+  // before paint, so a toast right after a save already wears the new look
+  useLayoutEffect(() => {
+    sharedLook.set(JSON.parse(worn) as KatyLook)
+  }, [worn])
+  useEffect(() => () => sharedLook.set({}), [])
+  return null
 }
 
 /**

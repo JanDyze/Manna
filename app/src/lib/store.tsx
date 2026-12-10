@@ -56,11 +56,28 @@ export function missingTable(e: { code?: string; message?: string } | null | und
   return e.code === '42P01' || e.code === 'PGRST205' || /relation .* does not exist|could not find the table/i.test(e.message ?? '')
 }
 
+/**
+ * A write that failed because the database is older than the app: a missing table, or a missing column
+ * (Postgres 42703, PostgREST's PGRST204 "Could not find the 'x' column"). Say "not ready yet", not the raw error.
+ */
+export function notMigrated(e: { code?: string; message?: string } | null | undefined): boolean {
+  if (!e) return false
+  return missingTable(e) || e.code === '42703' || e.code === 'PGRST204' || /could not find the '[^']*' column|column .* does not exist/i.test(e.message ?? '')
+}
+
+/** What a write that failed because the challenges migration is missing says. */
+export const NOT_READY = 'Challenges aren’t ready yet. Try again later.'
+
+/** A failed write as an Error that keeps the database's code, so callers can tell what went wrong. */
+const failure = (e: { code?: string; message: string }) => Object.assign(new Error(e.message), { code: e.code })
+
 type Store = {
   data: Data
   /** the latest data, even right after a write (`data` is the snapshot of one render) */
   current: () => Data
   loading: boolean
+  /** optional tables this database doesn't have yet (an older migration): shown as empty */
+  missing: TableName[]
   error: string | null
   insert: <T extends TableName>(table: T, row: Partial<Tables[T]>) => Promise<Tables[T]>
   update: <T extends TableName>(table: T, id: string, patch: Partial<Tables[T]>) => Promise<Tables[T]>
@@ -80,6 +97,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Data>(() => (mock ? mockData() : EMPTY))
   const [loading, setLoading] = useState(!mock)
   const [error, setError] = useState<string | null>(null)
+  const [missing, setMissing] = useState<TableName[]>([])
   const dataRef = useRef(data)
   dataRef.current = data
 
@@ -101,9 +119,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }),
       ])
       // tables from newer migrations (the gallery, KATY's chats): if the database doesn't have them yet, the app still opens
+      const absent: TableName[] = []
       for (const t of OPTIONAL) {
         const i = tables.indexOf(t) + 1
-        if (i && missingTable(results[i].error)) results[i] = { ...results[i], data: [], error: null } as (typeof results)[number]
+        if (i && missingTable(results[i].error)) {
+          results[i] = { ...results[i], data: [], error: null } as (typeof results)[number]
+          absent.push(t)
+        }
       }
       const failed = results.find((r) => r.error)
       if (failed?.error) throw new Error(failed.error.message)
@@ -112,6 +134,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       tables.forEach((t, i) => {
         ;(next[t] as unknown[]) = ((results[i + 1].data ?? []) as unknown[]).map(clean)
       })
+      setMissing(absent)
       setData(next)
     })()
       .catch((e: Error) => alive && setError(e.message))
@@ -136,7 +159,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return saved
       }
       const { data: saved, error } = await supabase.from(table).insert(row as never).select('*').single()
-      if (error) throw new Error(error.message)
+      if (error) throw failure(error)
       const r = clean(saved) as Tables[T]
       put(table, r)
       return r
@@ -153,7 +176,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return saved
       }
       const { data: saved, error } = await supabase.from(table).update(patch as never).eq('id', id).select('*').single()
-      if (error) throw new Error(error.message)
+      if (error) throw failure(error)
       const r = clean(saved) as Tables[T]
       put(table, r)
       return r
@@ -164,7 +187,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const remove = useCallback(async (table: TableName, id: string) => {
     if (!mock) {
       const { error } = await supabase.from(table).delete().eq('id', id)
-      if (error) throw new Error(error.message)
+      if (error) throw failure(error)
     }
     const d = dataRef.current
     const next = { ...d, [table]: (d[table] as { id: string }[]).filter((r) => r.id !== id) }
@@ -175,7 +198,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const saveSettings = useCallback(async (patch: Partial<Settings>) => {
     if (!mock) {
       const { error } = await supabase.from('settings').update(patch).eq('user_id', dataRef.current.settings.user_id)
-      if (error) throw new Error(error.message)
+      if (error) throw failure(error)
     }
     const d = dataRef.current
     const next = { ...d, settings: { ...d.settings, ...patch } }
@@ -191,7 +214,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const current = useCallback(() => dataRef.current, [])
-  const value = useMemo(() => ({ data, current, loading, error, insert, update, remove, local, saveSettings }), [data, current, loading, error, insert, update, remove, local, saveSettings])
+  const value = useMemo(
+    () => ({ data, current, loading, error, missing, insert, update, remove, local, saveSettings }),
+    [data, current, loading, error, missing, insert, update, remove, local, saveSettings],
+  )
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }
 
