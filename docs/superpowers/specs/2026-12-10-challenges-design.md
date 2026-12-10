@@ -1,0 +1,135 @@
+# Weekly challenges that grow the camp
+
+Date: 2026-12-10 · Status: approved design (the user chose: a mix picked by KATY, the camp grows, weekly pick 1 of 3,
+a built-in catalog; "just proceed")
+
+## Goal
+
+Make Manna fun to come back to, and make that fun pay off in money kept. Each Monday KATY offers three challenges
+picked from the person's own spending. They take one. Progress follows their entries with no ticking off. A win adds
+something to the camp on Today, and says what it saved.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Where challenges come from | A built-in catalog of 7 kinds, tuned to the person's numbers. No Claude call. |
+| Rhythm | A week is Monday to Sunday (Manila). Three offers each week; take one, until Thursday's end. One challenge a week. |
+| "Usual" | The median of the 8 full weeks before this week. Only entries before the week starts count, so the offers don't move during the week. |
+| Measuring | The whole week counts, including days before the challenge was taken. |
+| Reward | Each win adds the next camp item (12 in order), then a palm toward Elim's seventy (Exodus 15:27). |
+| Losing | No penalty and no streak to break. KATY is kind about it. A missed week leaves nothing in the camp. |
+| What a win saved | Shown on the win and summed on the Challenges page. A win with savings offers to put them in a goal. |
+| Out of scope | Push notifications for challenges, the connector, Claude-written challenges, more than one challenge a week. |
+
+## The catalog
+
+Each kind has: when it is offered, the target, how progress is read, and what a win "saved". Amounts are rounded to
+₱50 (targets) or ₱1 (savings). "Spending" means `expense` entries (history-only ones too, as in the month's
+spending total); transfers, giving, income and loan rows (`debt_out`, `debt_in`) don't count. A split counts my share
+(its expense row), as elsewhere.
+
+| Kind | Offered when | Title (example) | Won when | Saved |
+|---|---|---|---|---|
+| `trim_category` | One of the top 3 categories by usual weekly spending, usual ≥ ₱300 | "Food under ₱1,200 this week" | The category's spending this week ≤ target, where target = 80% of usual | usual − actual, at least 0 |
+| `skip_place` | A place with spending in ≥ 4 of the 8 weeks, usual ≥ ₱150 | "No Jollibee this week" | No spending at that place all week | the place's usual |
+| `no_spend_days` | Always | "2 no-spend days" | That many days with no spending; target = usual no-spend days + 1, between 1 and 4 | usual daily spending × target |
+| `goal_push` | An open goal (not closed, not reached) | "₱500 into Emergency fund by Sunday" | Goal entries this week add up to ≥ target. Target = what's left ÷ weeks to the deadline, or 5% of what's left with no deadline; between ₱100 and what's left, rounded to ₱50 | the amount put in |
+| `settle_up` | An open split IOU owed to me | "Get Mike's ₱250 back" | It's fully paid back this week (closed and not let go) | the amount paid back this week |
+| `log_daily` | Usual logging days < 5 a week | "Log something every day" | An entry on each of the 7 days | 0 ("7 of 7 days") |
+| `tithe_early` | The month's tithe is still to give, and the week's Wednesday is in that month | "Set apart your tithe by Wednesday" | The month's tithe is given by Wednesday's end | 0 |
+
+**Picking three.** Score each candidate (bigger usual amounts score higher for spending kinds; `settle_up` scores by
+amount; habits score low), then take the best three with at least one spending kind (`trim_category`, `skip_place`,
+`no_spend_days`) and no two of the same kind. Last week's kind is skipped when another candidate exists. With fewer
+than 3 candidates, offer what there is. A person with under 2 weeks of entries gets only `log_daily` and
+`no_spend_days` (no usual yet: target 1 day).
+
+**Early ends.** `goal_push`, `settle_up` and `tithe_early` are won the moment they're reached. The others are decided
+when the week ends; until then a broken one shows as lost ("Jollibee on Tuesday. Next week, then.") but is still
+recalculated, so deleting a mistaken entry brings it back.
+
+## The camp grows
+
+The nth win earns the nth item, drawn into the Today scene in a fixed place that keeps clear of the jar, the manna and
+KATY. Items stay forever (deleting entries later doesn't take them away).
+
+1. a clay lamp by a tent (lit at night) · 2. a water jar · 3. a goat · 4. an omer basket of manna (Exodus 16:16) ·
+5. a cooking fire (smoke by day, glow at night) · 6. a tribe's banner (Numbers 2:2) · 7. two sheep · 8. Miriam's
+tambourine (Exodus 15:20) · 9. a donkey · 10. a woven rug · 11. a spring with a little pool (Exodus 15:27) ·
+12. lambs.
+
+After twelve, each win plants a palm, up to seventy (Elim had "twelve wells of water, and threescore and ten palm
+trees"). The Challenges page shows "Palms: 3 of 70".
+
+## Data
+
+New table `manna.challenges`, one row per taken challenge:
+
+| Column | Type |
+|---|---|
+| `id` | uuid pk |
+| `user_id` | uuid, the owner (as other tables, RLS by `auth.uid()`) |
+| `week_start` | date, a Monday; unique with `user_id` |
+| `kind` | text, one of the 7 kinds |
+| `params` | jsonb: `{category_id?, place_id?, goal_id?, debt_id?, days?}` |
+| `title` | text, as offered (1–80 characters) |
+| `target` | numeric(14,2), nullable (habit kinds) |
+| `usual` | numeric(14,2), nullable |
+| `status` | text: `active`, `won` or `missed` |
+| `saved` | numeric(14,2), set when won |
+| `reward` | int, the item number the win earned (1–12 for items, 13+ for palms), set when won |
+| `finished_at` | timestamptz |
+| `created_at` | timestamptz default now() |
+
+No foreign keys into `params`: a deleted category, place, goal or IOU leaves the challenge as history; progress for
+an active one whose subject is gone shows "That one's gone; skip to next week." Skipping a week's offers isn't
+stored: it's kept on the device (localStorage), like "What's new seen".
+
+The app loads `challenges` as an optional table (as the gallery and KATY's chats), so it opens before the migration.
+
+## The app
+
+- **`app/src/lib/challenges.ts`** (pure, tested): `weekOf(date)`, `usualWeeks(data, weekStart)`,
+  `offers(data, weekStart, lastKind?)`, `progress(challenge, data, today)` → `{state: 'on' | 'won' | 'lost', value,
+  target, line, daysLeft}`, `settle(challenge, data, today)` → the patch to store when it ends (status, saved,
+  finished_at), `rewardFor(n)` → `{n, name, kind: 'item' | 'palm'}`, and `CAMP_ITEMS`.
+- **Today, a "This week" card** below the spending card:
+  - offers (not taken, not skipped, before Friday): three rows, each with its title and a short why ("you usually
+    spend ₱1,500 on food"); tap one, then **Take it**; "Not this week" skips;
+  - active: the title, a progress bar and line ("₱640 of ₱1,200 · 3 days left");
+  - won: KATY's cheer, the item earned, "You kept ₱420", and **Put it in a goal** when saved > 0 and a goal is open
+    (opens the goal's Add money with the amount filled in);
+  - missed: a kind line and "New ones on Monday";
+  - Friday to Sunday with nothing taken: hidden.
+  - The card links to **/challenges**.
+- **Ending a challenge.** When Today (or /challenges) opens, an active challenge that is won early or whose week has
+  ended is saved with `settle()`. The win's reward is the number of earlier wins + 1.
+- **/challenges page:** total kept by challenges, the camp's items (each with the challenge and date that earned it,
+  and the items still to come as outlines), palms "n of 70", and past weeks (won or missed).
+- **Scene:** a new prop `camp: number` (the number of wins) draws items 1..min(n, 12) and palms for the rest.
+- **KATY on Today (`mood()`):** after the stale IOU line and before the tithe: offers waiting on Monday–Thursday:
+  "New challenges are in. Want one?"; won this week: "We did it! A {item} for the camp."; active and close (≥ 80% or
+  one day left and on track): "Almost there: {line}." Action `cheer` for a win, `nod` otherwise.
+- **KATY in chat:** the context gains `challenge: {title, line, state}` for this week, and the mascot prompt says she
+  can mention it when asked how the week is going. She doesn't start or skip challenges.
+- **Mock data** (`?mock`): five past wins, so the demo camp shows items.
+- **What's new 0.10.0.**
+
+## Errors and edge cases
+
+- Two devices take a challenge in the same week: the unique key refuses the second; the app reloads and shows the
+  one that was taken.
+- An entry edited after a challenge ended doesn't change its result.
+- A week with no entries at all still counts for `no_spend_days`; a new person's first week has no `usual`, so the
+  savings line is left out.
+- Time zone: weeks and days follow the app's `today()` (Manila).
+
+## Testing
+
+- Unit tests for `challenges.ts`: usual (median, only before the week), each kind's eligibility, target and progress,
+  picking three (variety, a spending kind, last week's kind skipped, a new person), early wins, lost-then-restored,
+  `settle()` savings, `rewardFor()` past 12.
+- `mood()` lines and their priority.
+- The migration checked by reading and, if Docker is on, run locally.
+- `tsc` and the full suite; a look at Today and /challenges with `?mock` if a browser is available.
