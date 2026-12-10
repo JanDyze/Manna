@@ -2,6 +2,7 @@
 // tithe) that goes to Claude as context, and the phone reader's own answers to questions about it.
 import type { Data } from './store'
 import { fmtDate, monthOf, today } from './dates'
+import { CAMP_ITEMS, PALMS, campCount, progress, thisWeek } from './challenges'
 import { balances, debtLeft, goalSaved, moneyPicture, monthPlan, monthTotals, peso, tithe, upcoming } from './money'
 
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -37,6 +38,20 @@ export function snapshot(data: Data, on = today()) {
     bills: upcoming(data.recurring, 14, on).map((r) => ({ id: r.id, title: r.title, amount: r.amount, kind: r.kind, next_due: r.next_due })),
     tithe: { due: ti.due, given: ti.given, left: Math.max(0, round2(ti.due - ti.given)), fixed: ti.fixed },
   }
+}
+
+/** This week's challenge as KATY sees it: its title, the progress line and where it stands (null when none was taken). */
+export function challengeContext(data: Data, on = today()): { title: string; line: string; state: 'on' | 'won' | 'lost' | 'gone' } | null {
+  const c = thisWeek(data.challenges, on)
+  if (!c) return null
+  const p = progress(c, data, on)
+  return { title: c.title, line: p.line, state: p.state }
+}
+
+/** How much of the camp the wins have built: items (of 12) and palms (of 70). */
+export function campContext(data: Data): { items: number; palms: number } {
+  const n = campCount(data.challenges)
+  return { items: Math.min(n, CAMP_ITEMS.length), palms: Math.min(Math.max(0, n - CAMP_ITEMS.length), PALMS) }
 }
 
 export type Snapshot = ReturnType<typeof snapshot>

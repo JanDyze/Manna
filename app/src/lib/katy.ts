@@ -10,7 +10,7 @@ import type { Data } from './store'
 import type { Photo } from './photos'
 import type { Frequency, TxItem } from './types'
 import { parsePicture } from './picture'
-import { snapshot } from './katyReads'
+import { campContext, challengeContext, snapshot } from './katyReads'
 
 /**
  * What KATY can record. Besides money moving: goal_new (a savings goal), goal_add (money set aside for one), bill_new (a
@@ -118,6 +118,9 @@ export function buildContext(data: Data, now = Date.now()) {
     goals: s.goals,
     loans: s.loans,
     tithe: s.tithe,
+    // this week's challenge (if they took one) and how big the camp is, so she can cheer and not invent
+    challenge: challengeContext(data, on),
+    camp: campContext(data),
     notes: data.notes.filter((n) => !n.done_at).map((n) => ({ body: n.body, person: n.person, amount: n.amount, remind_on: n.remind_on, saved_on: n.created_at?.slice(0, 10) ?? null })),
     recent: data.transactions
       .filter((t) => t.created_at && now - Date.parse(t.created_at) <= 10 * 60_000)
