@@ -18,6 +18,8 @@ export type Settings = {
   onboarded_at: string | null
   /** KATY's look: a cape and accessories won with challenges; missing (an older database) or {} = her own look */
   katy_look?: KatyLook
+  /** badges earned, { key: 'YYYY-MM-DD' }; missing (an older database) = nothing can be kept yet */
+  badges?: Record<string, string>
 }
 
 export type Account = {

@@ -24,3 +24,9 @@ describe('writing before the migration', () => {
     expect(notMigrated(null)).toBe(false)
   })
 })
+
+describe('the badges column', () => {
+  it('a missing column is not migrated', () => {
+    expect(notMigrated({ code: 'PGRST204', message: "Could not find the 'badges' column of 'settings' in the schema cache" })).toBe(true)
+  })
+})

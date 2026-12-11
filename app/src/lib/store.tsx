@@ -6,7 +6,7 @@ import { mock, mockData } from './mock'
 export type Data = { settings: Settings } & { [T in TableName]: Tables[T][] }
 
 const EMPTY: Data = {
-  settings: { user_id: '', currency: 'PHP', tithe_percent: 10, tithe_amount: null, onboarded_at: null, katy_look: {} },
+  settings: { user_id: '', currency: 'PHP', tithe_percent: 10, tithe_amount: null, onboarded_at: null, katy_look: {}, badges: {} },
   accounts: [],
   categories: [],
   budgets: [],
