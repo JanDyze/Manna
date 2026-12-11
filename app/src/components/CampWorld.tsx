@@ -49,7 +49,7 @@ export const CAMP_SLOTS: Record<string, { x: number; y: number; w: number; h: nu
   sheep: { x: 254, y: 462, w: 114, h: 58 },
   tambourine: { x: 45, y: 544, w: 66, h: 54 },
   donkey: { x: 352, y: 470, w: 78, h: 94 },
-  rug: { x: 146, y: 558, w: 126, h: 32 },
+  rug: { x: 146, y: 558, w: 126, h: 44 },
   spring: { x: 322, y: 556, w: 156, h: 52 },
   lambs: { x: 336, y: 596, w: 102, h: 60 },
 }
@@ -83,7 +83,7 @@ const DAY = [
   '#4f3631', '#6e4c42', '#382521', '#8a6450', '#2c1d19', '#c48d56', '#8f6036',
   '#6a803c', '#8fa452', '#4a6130', '#9b7149', '#bf9363', '#6c4b2f', '#7a5130',
   '#7f9b45', '#a9c063', '#5a7531', '#bba491', '#d8c6b1', '#8d7767',
-  '#fffaf0', '#ead2ad', '#ffffff', '#d5e7f3', '#3f2c1b', '#8c5a2b',
+  '#fdf3dc', '#e3bd86', '#ffffff', '#d5e7f3', '#3f2c1b', '#8c5a2b',
 ]
 // dawn and dusk: the same land, warmer, under a pink sky
 const DUSK = [
@@ -94,19 +94,19 @@ const DUSK = [
   '#45302d', '#62443b', '#2e201d', '#7b5646', '#271a17', '#a87649', '#74502f',
   '#5a6d3c', '#7e924e', '#3e4f2c', '#836141', '#a27b52', '#5a412b', '#694830',
   '#6f8042', '#90a256', '#506032', '#a89089', '#c5aa9d', '#7d6765',
-  '#fff3e6', '#e2c2a5', '#ffe3d2', '#e6aa9c', '#3f2c1b', '#6e3f2a',
+  '#fbeed8', '#d9ad8a', '#ffe3d2', '#e6aa9c', '#3f2c1b', '#6e3f2a',
 ]
 const DAWN_SKY = ['#6a7cb4', '#e9b2a6', '#fbd9aa', '#f7d4ae']
-// night: deep navy sky, periwinkle hills, mauve sand; the camp in cool tones
+// night: deep navy sky, periwinkle hills, warm mauve sand going bluer toward the front; the camp in cool tones
 const NIGHT = [
   '#121a43', '#1f2b68', '#38468a', '#2f3b78',
   '#3c4379', '#4a5289', '#30366a', '#4a4f81', '#585e8f', '#3a3e6d',
   '#5c5b84', '#65628a', '#6b668c', '#7a7699',
-  '#8d8298', '#81758e', '#6e647f', '#5f5577', '#9c92a9',
+  '#94768a', '#8f7287', '#84729a', '#6a5070', '#a68da6',
   '#2f2a34', '#46404c', '#1f1b24', '#5a5060', '#1d1820', '#6e5848', '#4a3a31',
   '#22314b', '#30445f', '#18233a', '#2c3149', '#3c425d', '#1d2136', '#262a3e',
   '#3e5b52', '#567467', '#2b4140', '#6d6681', '#878099', '#524b66',
-  '#d6cfdf', '#978ca9', '#3c4773', '#2b355f', '#2a1f1a', '#1a1530',
+  '#e2d3da', '#7d6680', '#3c4773', '#2b355f', '#2a1f1a', '#1a1530',
 ]
 const withSky = (land: string[], sky: string[]) => [...sky, ...land.slice(sky.length)]
 const KEYS: [number, string[]][] = [
@@ -401,20 +401,32 @@ const FLAKES = (() => {
   const r = rng(91)
   const out: { d: string; sh: string; y: number }[] = []
   let guard = 0
-  while (out.length < 230 && guard++ < 5000) {
+  // small cream flakes, like thin chips lying on the sand: uneven, flattened, each with a soft shadow under it
+  const chip = (cx: number, cy: number, rad: number) => {
+    const pts: P[] = []
+    const n = 5 + Math.floor(r() * 3)
+    const turn = r() * Math.PI
+    for (let i = 0; i < n; i++) {
+      const a = turn + ((i + (r() - 0.5) * 0.5) / n) * Math.PI * 2
+      const k = 0.6 + r() * 0.55
+      pts.push([cx + Math.cos(a) * rad * k * 1.25, cy + Math.sin(a) * rad * k * 0.52])
+    }
+    return smooth(pts, true)
+  }
+  while (out.length < 300 && guard++ < 5000) {
     const y = 330 + Math.pow(r(), 0.85) * 500
     const x = -40 + r() * 470
     // not inside the pool's water or the pot (they'd only be hidden), nor in the clearing at KATY's feet
     if (x > 250 && x < 395 && y > 506 && y < 560) continue
     if (x > 250 && x < 362 && y > 610 && y < 724) continue
     const depth = (y - 330) / 500
-    const rad = 2.6 + depth * 5.2 + r() * 1.8
-    const cluster = r() < 0.35 ? 2 + Math.floor(r() * 2) : 1
+    const rad = 1.5 + depth * 3.2 + r() * 1.1
+    const cluster = r() < 0.4 ? 2 + Math.floor(r() * 3) : 1
     for (let k = 0; k < cluster; k++) {
-      const cx = x + (k ? (r() - 0.5) * rad * 4 : 0)
-      const cy = y + (k ? (r() - 0.5) * rad * 1.6 : 0)
-      const rr = rad * (k ? 0.6 + r() * 0.3 : 1)
-      out.push({ d: lump(r, cx, cy, rr, 0.6, 6), sh: lump(r, cx + rr * 0.15, cy + rr * 0.32, rr * 1.02, 0.6, 6), y: cy })
+      const cx = x + (k ? (r() - 0.5) * rad * 5 : 0)
+      const cy = y + (k ? (r() - 0.5) * rad * 1.8 : 0)
+      const rr = rad * (k ? 0.55 + r() * 0.35 : 1)
+      out.push({ d: chip(cx, cy, rr), sh: chip(cx + rr * 0.2, cy + rr * 0.42, rr * 1.04), y: cy })
     }
   }
   return out
@@ -715,8 +727,24 @@ function Tents({ c, dark, gid }: { c: Tones; dark: number; gid: string }) {
 /** The golden pot of manna laid up (Exodus 16:33; Hebrews 9:4): savings. Fuller as the goals fill. */
 function Pot({ c, level, gid, dark }: { c: Tones; level: number; gid: string; dark: number }) {
   const lv = Math.max(0, Math.min(1, level))
-  // the heap of manna rises out of the mouth as the level goes up
-  const h = -112 - lv * 12
+  // the heap of manna rises out of the mouth as the level goes up: a lumpy dome, over the rim when full
+  const ry = 15 + lv * 17
+  const dome = (u: number, v: number): P => [u * 31, -97 - v * ry]
+  const heap = (() => {
+    const n = 7
+    let d = `M${f(-31)} -97`
+    for (let i = 0; i < n; i++) {
+      const [a0, a1] = [Math.PI + (i / n) * Math.PI, Math.PI + ((i + 1) / n) * Math.PI]
+      const am = (a0 + a1) / 2
+      const bulge = 1.12 + ((i * 37) % 5) * 0.016
+      const p0: P = [Math.cos(a0) * 31, -97 + Math.sin(a0) * ry]
+      const p1: P = [Math.cos(a1) * 31, -97 + Math.sin(a1) * ry]
+      const top: P = [Math.cos(am) * 31 * bulge, -97 + Math.sin(am) * ry * bulge]
+      d += `Q${f(2 * top[0] - (p0[0] + p1[0]) / 2)} ${f(2 * top[1] - (p0[1] + p1[1]) / 2)} ${f(p1[0])} ${f(p1[1])}`
+    }
+    return `${d}Z`
+  })()
+  const bits: [number, number][] = [[-0.58, 0.36], [-0.2, 0.66], [0.22, 0.62], [0.58, 0.34], [-0.2, 0.2], [0.26, 0.16]]
   return (
     <g transform={`translate(${POT.x} ${POT.y}) scale(1.1)`}>
       <ellipse cx="4" cy="1" rx="62" ry="10" fill={`url(#${gid}-contact)`} />
@@ -735,9 +763,23 @@ function Pot({ c, level, gid, dark }: { c: Tones; level: number; gid: string; da
       <path d="M-36 -98 C-36 -105 36 -105 36 -98 C36 -91 -36 -91 -36 -98 Z M-31 -98.5 C-31 -96 31 -96 31 -98.5 C31 -101 -31 -101 -31 -98.5 Z" fill="#e7a83c" fillRule="evenodd" stroke={c.ink} strokeWidth="2" strokeLinejoin="round" />
       {lv > 0.05 ? (
         <g>
-          <path d={`M-33 -98 C-35 ${h + 12} -29 ${h + 5} -23 ${h + 6} C-21 ${h} -13 ${h - 3} -8 ${h + 1} C-5 ${h - 4} 4 ${h - 5} 8 ${h} C12 ${h - 3} 20 ${h - 2} 22 ${h + 4} C28 ${h + 3} 35 ${h + 10} 33 -98 Z`} fill={c.flake} stroke={c.ink} strokeWidth="1.8" strokeLinejoin="round" />
-          <path d={`M-27 ${h + 12} C-22 ${h + 8} -16 ${h + 9} -13 ${h + 12} M-4 ${h + 6} C1 ${h + 3} 6 ${h + 4} 9 ${h + 7} M14 ${h + 12} C19 ${h + 9} 24 ${h + 10} 27 ${h + 14} M-16 ${h + 20} C-11 ${h + 17} -6 ${h + 18} -3 ${h + 21} M4 ${h + 18} C9 ${h + 15} 14 ${h + 16} 17 ${h + 19}`} fill="none" stroke={c.flakeShade} strokeWidth="1.6" strokeLinecap="round" />
-          <path d={`M-18 ${h + 5} C-15 ${h + 2} -11 ${h + 1} -8 ${h + 3}`} fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
+          <path d={heap} fill={c.flake} stroke={c.ink} strokeWidth="1.8" strokeLinejoin="round" />
+          {/* shade low on the right, flakes and a few golden crumbs over the heap, a light on the left */}
+          <path d={`M-31 -97 C-14 ${f(-97 - ry * 0.32)} 12 ${f(-97 - ry * 0.5)} 31 -97 Z`} fill={c.flakeShade} opacity=".45" />
+          <path d={`M${f(dome(0.42, 0.9)[0])} ${f(dome(0.42, 0.9)[1])} C${f(dome(0.78, 0.66)[0])} ${f(dome(0.78, 0.66)[1])} ${f(dome(0.95, 0.3)[0])} ${f(dome(0.95, 0.3)[1])} 31 -97 L20 -97 C${f(dome(0.6, 0.3)[0])} ${f(dome(0.6, 0.3)[1])} ${f(dome(0.5, 0.6)[0])} ${f(dome(0.5, 0.6)[1])} ${f(dome(0.42, 0.9)[0])} ${f(dome(0.42, 0.9)[1])} Z`} fill={c.flakeShade} opacity=".4" />
+          <g fill="none" stroke={c.flakeShade} strokeWidth="1.5" strokeLinecap="round">
+            {bits.map(([u, v], i) => {
+              const [x, y] = dome(u, v)
+              return <path key={i} d={`M${f(x - 4.4)} ${f(y + 1.6)} Q${f(x - 3.4)} ${f(y - 2.2)} ${f(x + 1)} ${f(y - 1.8)}`} />
+            })}
+          </g>
+          <g fill="#e6c27e">
+            {bits.slice(0, 5).map(([u, v], i) => {
+              const [x, y] = dome(u + 0.14, v - 0.1)
+              return <ellipse key={i} cx={f(x)} cy={f(y)} rx="1.4" ry=".9" />
+            })}
+          </g>
+          <path d={`M${f(dome(-0.62, 0.62)[0])} ${f(dome(-0.62, 0.62)[1])} Q${f(dome(-0.36, 0.98)[0])} ${f(dome(-0.36, 0.98)[1])} ${f(dome(-0.04, 0.98)[0])} ${f(dome(-0.04, 0.98)[1])}`} fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
         </g>
       ) : (
         <path d="M-30 -99 C-30 -103 30 -103 30 -99 C30 -96 -30 -96 -30 -99 Z" fill="#5a3814" />
