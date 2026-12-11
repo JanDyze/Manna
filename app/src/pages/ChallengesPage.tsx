@@ -11,6 +11,7 @@ import { ChallengeCard, useChallengeSeen, useChallengeSettle, useChallengeSkip }
 import { CampItemIcon } from '../components/CampItems'
 import { DressKatySheet, UnlockLine } from '../components/DressKaty'
 import { BadgeShelf } from '../components/Badges'
+import { useBadges } from '../lib/useBadges'
 
 const day = (s: string) => fromISODate(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
@@ -18,6 +19,7 @@ export function ChallengesPage() {
   const { data } = useStore()
   const nav = useNavigate()
   useChallengeSettle()
+  useBadges()
   const [skipped, skip] = useChallengeSkip()
   const [seen, see] = useChallengeSeen()
   const [dress, setDress] = useState(false)

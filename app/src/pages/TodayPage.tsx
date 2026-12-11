@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { useAuth, firstName } from '../lib/auth'
@@ -25,6 +25,11 @@ import { Brand } from '../components/Logo'
 import { AccountMark, Tile } from '../components/Bits'
 import type { Account } from '../lib/types'
 import { useToast } from '../components/Toast'
+import { useBadges } from '../lib/useBadges'
+import { usePatPat } from '../lib/pat'
+
+/** How long a tap on KATY waits for the next before opening her chat (quicker taps are patting her). */
+const TAP_WAIT = 280
 
 export function TodayPage() {
   const store = useStore()
@@ -68,6 +73,7 @@ export function TodayPage() {
   const incomeToday = data.transactions.some((x) => x.kind === 'income' && !x.is_adjustment && x.occurred_on === t)
 
   useChallengeSettle()
+  useBadges()
   const [skipped, skipChallenge] = useChallengeSkip()
   const [seen, see] = useChallengeSeen()
   const [dress, setDress] = useState(false)
@@ -106,6 +112,17 @@ export function TodayPage() {
   const daily = new Array<number>(Number(endOfMonth(t).slice(8, 10))).fill(0)
   for (const x of data.transactions) if (x.kind === 'expense' && !x.is_adjustment && monthOf(x.occurred_on) === month) daily[Number(x.occurred_on.slice(8, 10)) - 1] += x.amount
 
+  // a tap on KATY opens her chat; quick taps in a row are a pat instead (seven within three seconds), so the chat
+  // waits a moment after a tap to see whether another follows
+  const pat = usePatPat()
+  const opening = useRef(0)
+  useEffect(() => () => window.clearTimeout(opening.current), [])
+  function tapKaty() {
+    window.clearTimeout(opening.current)
+    if (pat.tap()) return
+    opening.current = window.setTimeout(() => capture.open(), TAP_WAIT)
+  }
+
   async function markPaid(id: string) {
     const bill = data.recurring.find((r) => r.id === id)
     if (!bill) return
@@ -142,8 +159,8 @@ export function TodayPage() {
           </div>
         </div>
         {/* KATY in the camp, and what she says in a bubble pointing at her; tapping either is how you answer */}
-        <button className="mascot-talk scene-katy" aria-label="Talk to KATY" onClick={() => capture.open()}>
-          <Mascot action={m.action} size={116} repeatEvery={16000} />
+        <button className={`mascot-talk scene-katy${pat.wiggle ? ' is-wiggle' : ''}`} aria-label="Talk to KATY" onClick={tapKaty}>
+          <Mascot action={pat.wiggle ? 'happy' : m.action} size={116} repeatEvery={16000} />
         </button>
         <button className="scene-say" onClick={() => capture.open()} aria-label={`KATY says: ${m.line} Tap to talk to her.`}>
           <svg className="scene-say-tail" viewBox="0 0 20 20" aria-hidden="true">

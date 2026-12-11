@@ -314,6 +314,12 @@ h1, h2, h3, p { margin: 0; }
 .scene .scene-katy { position: absolute; left: 16%; bottom: 12px; line-height: 0; }
 .mascot-talk { all: unset; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .mascot-talk:focus-visible .mascot { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 24px; }
+/* seven quick taps (a pat, lib/pat.ts): a small happy wiggle, rocking on her feet */
+.mascot-talk.is-wiggle .mascot { animation: katy-wiggle .85s ease-in-out; transform-origin: 60% 92%; }
+@keyframes katy-wiggle {
+  15% { rotate: -9deg; scale: 1.04; } 32% { rotate: 8deg; } 48% { rotate: -6deg; scale: 1.03; } 64% { rotate: 4deg; } 80% { rotate: -2deg; }
+}
+@media (prefers-reduced-motion: reduce) { .mascot-talk.is-wiggle .mascot { animation: none; } }
 .talk-pill {
   position: absolute; left: calc(16% + 120px); bottom: 70px; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px;
   border-radius: 99px; border: 0; background: var(--primary); color: var(--on-primary); font-size: 13px; font-weight: 600; box-shadow: var(--shadow);
@@ -411,6 +417,16 @@ h1, h2, h3, p { margin: 0; }
   max-width: calc(100% - 32px);
 }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px) scale(.95); } }
+/* a toast with a button ("See it" on a new badge): the button sits at the end, in the toast's own colours */
+.toast.has-act { padding-right: 5px; gap: 8px; width: max-content; }
+.toast.has-act > span { flex: 1 1 auto; min-width: 0; line-height: 1.3; }
+.toast-act {
+  margin-left: 4px; flex: none; height: 36px; padding: 0 15px; border: 0; border-radius: 99px; cursor: pointer;
+  background: var(--on-primary); color: var(--primary); font: inherit; font-weight: 600; white-space: nowrap;
+  -webkit-tap-highlight-color: transparent; transition: transform .15s;
+}
+.toast-act:active { transform: scale(.94); }
+.toast-act:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* "are you sure?" (components/Confirm.tsx): a card in the middle, over any drawer, the toast and the update bar */
 .confirm-backdrop { z-index: 60; }

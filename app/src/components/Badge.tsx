@@ -896,30 +896,47 @@ function Loaf({ kit }: { kit: Kit }) {
   )
 }
 
-/** Pat pat: a small paw, and the little lines of a pat. */
-function Paw() {
-  const [pad, padShade, padLight] = ['#F2A7A0', '#D97F78', '#FBD3CD']
-  const toe = (x: number, y: number, deg: number) => (
-    <g key={`${x}`} transform={`translate(${x} ${y}) rotate(${deg})`}>
-      <ellipse cx="0" cy="0" rx="3.6" ry="4.6" fill={pad} {...ink(1.6)} />
-      <path d="M-1.6 -2 C-1.2 -3 -0.4 -3.4 0.4 -3.4" fill="none" stroke={padLight} strokeWidth="1" strokeLinecap="round" />
-    </g>
-  )
+/** Pat pat: a small open hand, raised for a gentle pat, a heart over it and two little pat marks. */
+function PatHand({ kit }: { kit: Kit }) {
+  const [skin, skinShade, skinLight] = ['#F1C29A', '#D69A6B', '#FBDCBE']
+  // palm to the front, fingers up, the thumb out to the left; the cuff closes it at the wrist
+  const HAND =
+    'M-6 19 L-6.4 13 C-8.6 11.6 -10 9.6 -10.6 7.4 C-12.4 5.2 -14.4 2.4 -15.6 -0.4 C-16.4 -2.4 -14.6 -3.8 -13 -2.6 C-11.6 -1.4 -10.4 0.6 -8.8 2.2 ' +
+    'L-8.6 -7.8 C-8.6 -11.2 -3.6 -11.2 -3.6 -8 L-3.5 -10.2 C-3.5 -13.8 1.3 -13.8 1.3 -10.2 L1.4 -9 C1.4 -12.3 6.2 -12.3 6.2 -9 ' +
+    'L6.3 -5.4 C6.4 -8.4 10.4 -8.4 10.4 -5.2 L10.6 4 C10.6 8.6 9 11.2 7 12.8 L7 19 Z'
   return (
-    <g transform="translate(0 2)">
-      <path d="M-7.6 5 C-7.6 0.6 -4 -2 0 -2 C4 -2 7.6 0.6 7.6 5 C7.6 9.4 4.6 11 2 10.4 C0.8 10.2 -0.8 10.2 -2 10.4 C-4.6 11 -7.6 9.4 -7.6 5 Z" fill={pad} {...ink(1.8)} />
-      <path d="M2 9 C4.4 9 6.2 7.4 6.2 5" fill="none" stroke={padShade} strokeWidth="1.4" strokeLinecap="round" />
-      <path d="M-5 3.4 C-4.4 1.4 -2.6 0.2 -0.6 0" fill="none" stroke={padLight} strokeWidth="1.3" strokeLinecap="round" />
-      {toe(-10.4, -4.2, -24)}
-      {toe(-4, -9.6, -8)}
-      {toe(4, -9.6, 8)}
-      {toe(10.4, -4.2, 24)}
+    <g transform="translate(0.4 2) rotate(-8 0 6)">
+      <defs>
+        <clipPath id={kit.id('hand')}>
+          <path d={HAND} />
+        </clipPath>
+      </defs>
+      <path d={HAND} fill={skin} />
+      <g clipPath={kit.url('hand')}>
+        {/* the shade down the little-finger side and across the heel of the hand */}
+        <path d="M7.4 -10 C9 -2 9.4 5 6.6 10.6 C4 14.4 -2 15.2 -8 14 L-8 22 L14 22 L14 -10 Z" fill={skinShade} opacity=".75" />
+      </g>
+      <path d={HAND} fill="none" {...ink(1.9)} />
+      {/* between the fingers, and the palm's crease */}
+      <path d="M-3.55 -8 L-3.5 -1.4 M1.35 -9 L1.4 -0.8 M6.25 -5.4 L6.2 0.4" fill="none" stroke={INK} strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M-7.6 5.6 C-3.6 3.8 2.4 4 7.6 2.6" fill="none" stroke={skinShade} strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M-11.2 4.4 C-9.6 6.4 -8.2 9 -7.6 11.4" fill="none" stroke={skinShade} strokeWidth="1.2" strokeLinecap="round" />
+      {/* light on the fingertips */}
+      <path d="M-7.2 -8.2 C-6.9 -9.4 -6.2 -9.8 -5.4 -9.8 M-2.2 -10.6 C-1.9 -11.8 -1.2 -12.2 -0.4 -12.2 M2.7 -9.4 C3 -10.6 3.7 -11 4.5 -11" fill="none" stroke={skinLight} strokeWidth="1.2" strokeLinecap="round" />
+      <path d="M-14.4 -1.4 C-14 -2.2 -13.6 -2.4 -13 -2.2" fill="none" stroke={skinLight} strokeWidth="1.1" strokeLinecap="round" />
+      {/* the cuff */}
+      <path d="M-6.8 14.4 C-2 15.2 3 15.2 7.4 14.4 L7.6 19.8 C3 20.6 -2 20.6 -7 19.8 Z" fill={RED[0]} {...ink(1.7)} />
+      <path d="M-5.4 16.4 C-1.6 17 2.4 17 6 16.4" fill="none" stroke={RED[2]} strokeWidth="1.2" strokeLinecap="round" />
+      {/* the heart over it */}
+      <g transform="translate(1.8 -17.6) scale(.38)">
+        <path d={HEART} fill={RED[0]} {...ink(4.6)} />
+        <path d="M-9 -12.4 C-8.4 -14.6 -6.8 -15.6 -5 -15.4" fill="none" stroke={RED[2]} strokeWidth="3.6" strokeLinecap="round" />
+      </g>
       {/* pat pat */}
       <g fill="none" stroke={CREAM} strokeWidth="1.6" strokeLinecap="round">
-        <path d="M-16.4 -14 C-17.6 -16 -17.4 -18 -16 -19.6 M-12.6 -17.4 C-13.4 -19.6 -12.8 -21.4 -11.4 -22.4" />
-        <path d="M16.4 -14 C17.6 -16 17.4 -18 16 -19.6 M12.6 -17.4 C13.4 -19.6 12.8 -21.4 11.4 -22.4" />
+        <path d="M-11.6 -13.6 C-13.2 -15 -13.8 -16.8 -13.2 -18.8 M-17.6 -10.8 C-19.4 -11.6 -20.4 -13.2 -20.4 -15.2" />
+        <path d="M13.8 -11.4 C15.4 -12.6 16.2 -14.4 16 -16.4 M18.6 -6.4 C20.4 -7 21.6 -8.4 22 -10.4" />
       </g>
-      <path d="M0 -15.4 C-2.4 -17 -3.6 -18.6 -3.2 -20 C-2.8 -21.4 -1 -21.6 0 -20.2 C1 -21.6 2.8 -21.4 3.2 -20 C3.6 -18.6 2.4 -17 0 -15.4 Z" fill={pad} {...ink(1.1)} />
     </g>
   )
 }
@@ -989,7 +1006,7 @@ const GLYPHS: Record<BadgeKey, (k: Kit) => ReactNode> = {
   night_owl: () => <Owl />,
   sabbath: () => <Mat />,
   loaves: (k) => <Loaf kit={k} />,
-  pat_pat: () => <Paw />,
+  pat_pat: (k) => <PatHand kit={k} />,
   zero: (k) => <Bowl kit={k} />,
 }
 

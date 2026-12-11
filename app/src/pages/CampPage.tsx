@@ -12,6 +12,8 @@ import { Glyph } from '../components/Glyph'
 import { Brand } from '../components/Logo'
 import { useChallengeSettle } from '../components/ChallengeCard'
 import { DressKatySheet } from '../components/DressKaty'
+import { useBadges } from '../lib/useBadges'
+import { usePatPat } from '../lib/pat'
 import './CampPage.css'
 
 /**
@@ -22,6 +24,7 @@ export function CampPage() {
   const { data } = useStore()
   const nav = useNavigate()
   useChallengeSettle()
+  useBadges()
 
   // the sky follows the clock, minute by minute, as on Today
   const [now, setNow] = useState(() => new Date())
@@ -41,6 +44,7 @@ export function CampPage() {
 
   const [picked, setPicked] = useState<number | null>(null)
   const [pats, setPats] = useState(0)
+  const pat = usePatPat()
   const [dress, setDress] = useState(false)
 
   function tapScene(e: MouseEvent) {
@@ -53,13 +57,17 @@ export function CampPage() {
         <div className="cp-col">
           <CampWorld hour={hour} wins={wins} jar={jar} picked={picked} onItem={(n) => setPicked((p) => (p === n ? null : n))}>
             {({ at, s, w }) => {
-              // she waves hello, and is happy when tapped; her drawing's feet are 60% across and 96% down it
+              // she waves hello, and is happy when tapped (seven quick taps are a pat, with a wiggle); her drawing's feet are 60% across and 96% down it
               const size = Math.round(KATY_SPOT.size * s)
               const feet = at(KATY_SPOT.x, KATY_SPOT.y)
               const top = picked === null ? null : campSlotTop(picked)
               return (
                 <>
-                  <button className="mascot-talk cp-katy" aria-label="KATY" style={{ left: feet.left - 0.6 * size, top: feet.top - 0.96 * size }} onClick={() => setPats((n) => n + 1)}>
+                  <button className={`mascot-talk cp-katy${pat.wiggle ? ' is-wiggle' : ''}`} aria-label="KATY" style={{ left: feet.left - 0.6 * size, top: feet.top - 0.96 * size }} onClick={() => {
+                      setPats((n) => n + 1)
+                      pat.tap()
+                    }}
+                  >
                     <Mascot key={pats} action={pats ? 'happy' : 'wave'} size={size} />
                   </button>
                   {picked !== null && top && <CampTip point={at(top.x, top.y)} width={w} text={campLabel(picked, data.challenges)} />}

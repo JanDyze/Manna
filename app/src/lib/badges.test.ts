@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BADGES, canKeepBadges, earned, isFirstRun, newBadges, shelf, type BadgeData, type BadgeKey } from './badges'
+import { BADGES, canKeepBadges, earned, isFirstRun, newBadges, planBadges, shelf, withPat, type BadgeData, type BadgeKey, type Found } from './badges'
 import type { BalanceCheck, Budget, Category, Challenge, Debt, Goal, GoalEntry, Tx } from './types'
 import { addDays } from './dates'
 
@@ -377,5 +377,87 @@ describe('the shelf', () => {
   it('an older database (nothing saved) shows only what is found', () => {
     const s = shelf(undefined, found)
     expect(s.filter((b) => b.state === 'earned').map((b) => b.def.key)).toEqual(['first_gift', 'first_check', 'sabbath'])
+  })
+})
+
+describe('planBadges', () => {
+  const f = (on: string): Found => ({ on, why: '' })
+  const found = (entries: [BadgeKey, string][]) => new Map(entries.map(([k, on]) => [k, f(on)]))
+
+  it('saves and says nothing on an older database', () => {
+    expect(planBadges(undefined, found([['first_gift', '2026-11-03']]), NOW)).toEqual({ save: null, toast: null })
+  })
+  it('does nothing when everything found is already kept', () => {
+    expect(planBadges({ first_gift: '2026-11-01' }, found([['first_gift', '2026-11-03']]), NOW)).toEqual({ save: null, toast: null })
+    expect(planBadges({}, new Map(), NOW)).toEqual({ save: null, toast: null })
+  })
+  it('names one new badge, keeping what was saved and its found day', () => {
+    const p = planBadges({ first_gift: '2026-11-01' }, found([['first_gift', '2026-11-03'], ['sevens', '2026-12-10']]), NOW)
+    expect(p.save).toEqual({ first_gift: '2026-11-01', sevens: '2026-12-10' })
+    expect(p.toast).toEqual({ text: 'A badge: Seven sevens.', count: 1 })
+  })
+  it('counts several new ones in one toast', () => {
+    const p = planBadges({ first_gift: '2026-11-01' }, found([['cheerful_giver', '2026-12-10'], ['first_check', '2026-12-10'], ['to_the_peso', '2026-12-10']]), NOW)
+    expect(Object.keys(p.save!)).toEqual(['first_gift', 'cheerful_giver', 'first_check', 'to_the_peso'])
+    expect(p.toast).toEqual({ text: '3 new badges.', count: 3 })
+  })
+  it('the first time, puts everything already earned on the shelf with one "found" toast', () => {
+    const all = found([['first_gift', '2026-11-03'], ['first_check', '2026-11-30'], ['to_the_peso', '2026-11-30'], ['first_win', '2026-11-08']])
+    const p = planBadges({}, all, NOW)
+    expect(p.save).toEqual({ first_gift: '2026-11-03', first_check: '2026-11-30', to_the_peso: '2026-11-30', first_win: '2026-11-08' })
+    expect(p.toast).toEqual({ text: "KATY found 4 badges you'd already earned.", count: 4 })
+  })
+  it('the first time with just one, or with only today’s, it is simply new', () => {
+    expect(planBadges({}, found([['first_gift', '2026-11-03']]), NOW).toast?.text).toBe('A badge: First fruits.')
+    expect(planBadges({}, found([['first_gift', NOW], ['sevens', NOW]]), NOW).toast?.text).toBe('2 new badges.')
+  })
+  it('never takes a saved badge away', () => {
+    const p = planBadges({ all_square: '2026-10-01' }, found([['first_gift', '2026-11-03']]), NOW)
+    expect(p.save).toEqual({ all_square: '2026-10-01', first_gift: '2026-11-03' })
+  })
+  it('a pat adds pat_pat to what is found, once', () => {
+    const base = found([['first_gift', '2026-11-03']])
+    expect(withPat(base, null)).toBe(base)
+    const patted = withPat(base, '2026-12-11')
+    expect(patted.get('pat_pat')?.on).toBe('2026-12-11')
+    expect(base.has('pat_pat')).toBe(false)
+    expect(planBadges({ first_gift: '2026-11-03' }, patted, NOW).toast?.text).toBe('A badge: Pat pat.')
+  })
+})
+
+describe('the demo (?mock)', () => {
+  it('has everything its entries earn saved already, so opening it announces nothing', async () => {
+    const { mockData } = await import('./mock')
+    const { today } = await import('./dates')
+    const d = mockData()
+    const found = earned(
+      { txs: d.transactions, categories: d.categories, goals: d.goals, goalEntries: d.goal_entries, debts: d.debts, balanceChecks: d.balance_checks, budgets: d.budgets, challenges: d.challenges, settings: d.settings },
+      today(),
+    )
+    expect(found.size).toBeGreaterThan(0)
+    expect(planBadges(d.settings.badges, found, today())).toEqual({ save: null, toast: null })
+  })
+})
+
+describe("KATY's view of the badges", () => {
+  it('counts what is on the shelf and names the newest', async () => {
+    const { mockData } = await import('./mock')
+    const { badgeContext } = await import('./katyReads')
+    const { today } = await import('./dates')
+    const d = mockData()
+    const c = badgeContext(d, today())
+    const days = Object.values(d.settings.badges!).sort()
+    expect(c.of).toBe(24)
+    expect(c.earned).toBe(Object.keys(d.settings.badges!).length)
+    expect(c.newest?.on).toBe(days.at(-1))
+    expect(BADGES.some((b) => b.name === c.newest?.name)).toBe(true)
+  })
+  it('has none to name with nothing earned, and counts a pat kept on the device', async () => {
+    const { mockData } = await import('./mock')
+    const { badgeContext } = await import('./katyReads')
+    const d = mockData()
+    const bare = { ...d, transactions: [], goals: [], goal_entries: [], debts: [], balance_checks: [], budgets: [], challenges: [], settings: { ...d.settings, badges: {} } }
+    expect(badgeContext(bare, NOW)).toEqual({ earned: 0, of: 24, newest: null })
+    expect(badgeContext(bare, NOW, '2026-12-10')).toEqual({ earned: 1, of: 24, newest: { name: 'Pat pat', on: '2026-12-10' } })
   })
 })

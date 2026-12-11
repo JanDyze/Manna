@@ -3,6 +3,7 @@
 import type { Account, BalanceCheck, Budget, Category, Debt, Challenge, GalleryImage, Goal, GoalEntry, KatyChat, Note, Person, Place, Recurring, Tx } from './types'
 import type { Data } from './store'
 import { addDays, addMonths, endOfMonth, monthOf, shiftMonth, today } from './dates'
+import { earned } from './badges'
 
 const params = new URLSearchParams(typeof location === 'undefined' ? '' : location.search)
 const pick = params.get('mock')
@@ -99,7 +100,7 @@ export function mockData(): Data {
   const c = (name: string, kind: Category['kind'] = 'expense') => categories.find((x) => x.name === name && x.kind === kind)!.id
 
   const empty: Data = {
-    settings: { user_id: 'demo', currency: 'PHP', tithe_percent: 10, onboarded_at: s === 'new' ? null : '2026-10-01T00:00:00Z' },
+    settings: { user_id: 'demo', currency: 'PHP', tithe_percent: 10, onboarded_at: s === 'new' ? null : '2026-10-01T00:00:00Z', badges: {} },
     accounts,
     categories,
     budgets: [],
@@ -308,8 +309,9 @@ export function mockData(): Data {
     win(1, 'trim_category', 'Keep Transport under ₱500 this week', 650, 500, 150, { category_id: c('Transport') }),
   ]
   // five wins: the demo KATY wears the sampaguita and the olive cape
-  // badges kept on the shelf: a few saved before (some the sample entries no longer show), the rest found by the rules
-  const badges = {
+  // badges kept on the shelf: a few saved before (some the sample entries no longer show), and everything the sample
+  // entries earn, saved already, so opening the demo announces nothing (useBadges)
+  const before: Record<string, string> = {
     cheerful_giver: addDays(today(), -40),
     faithful: endOfMonth(`${shiftMonth(monthOf(today()), -2)}-01`),
     goal_reached: addDays(today(), -25),
@@ -317,6 +319,11 @@ export function mockData(): Data {
     sevens: addDays(today(), -33),
     pat_pat: addDays(today(), -6),
   }
+  const found = earned(
+    { txs: transactions, categories, goals, goalEntries: goal_entries, debts, balanceChecks: balance_checks, budgets, challenges, settings: empty.settings },
+    today(),
+  )
+  const badges = { ...Object.fromEntries([...found].map(([k, f]) => [k, f.on])), ...before }
   const settings = { ...empty.settings, katy_look: { cape: 'olive', head: 'flower' }, badges }
   return { ...empty, settings, challenges, budgets, people, places, debts, goals, goal_entries, recurring, transactions, notes, balance_checks, gallery, katy_chats }
 }

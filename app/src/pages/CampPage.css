@@ -24,7 +24,10 @@
 /* demo mode's badge sits at the top middle: the title steps down under it */
 .mock-badge ~ * .cp-title { padding-top: 22px; }
 
-.cp-katy { position: absolute; line-height: 0; }
+/* her button is a square around the drawing: only KATY herself takes taps, so the rug and tambourine behind its
+   empty top still can */
+.cp-katy { position: absolute; line-height: 0; pointer-events: none; }
+.cp-katy svg * { pointer-events: auto; }
 
 .cp-pill {
   position: absolute; left: 50%; bottom: calc(18px + var(--safe-b)); transform: translateX(-50%);

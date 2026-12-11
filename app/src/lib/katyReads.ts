@@ -4,6 +4,7 @@ import type { Data } from './store'
 import { fmtDate, monthOf, today } from './dates'
 import { CAMP_ITEMS, PALMS, campCount, progress, thisWeek } from './challenges'
 import { balances, debtLeft, goalSaved, moneyPicture, monthPlan, monthTotals, peso, tithe, upcoming } from './money'
+import { BADGES, earned, shelf, withPat } from './badges'
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -52,6 +53,21 @@ export function challengeContext(data: Data, on = today()): { title: string; lin
 export function campContext(data: Data): { items: number; palms: number } {
   const n = campCount(data.challenges)
   return { items: Math.min(n, CAMP_ITEMS.length), palms: Math.min(Math.max(0, n - CAMP_ITEMS.length), PALMS) }
+}
+
+/**
+ * The badges on the shelf: how many of the 24 are earned, and the newest one (its name and day), so she can mention
+ * them. `pat` is the day KATY was patted on this device, if it was.
+ */
+export function badgeContext(data: Data, on = today(), pat: string | null = null): { earned: number; of: number; newest: { name: string; on: string } | null } {
+  const found = earned(
+    { txs: data.transactions, categories: data.categories, goals: data.goals, goalEntries: data.goal_entries, debts: data.debts, balanceChecks: data.balance_checks, budgets: data.budgets, challenges: data.challenges, settings: data.settings },
+    on,
+  )
+  const got = shelf(data.settings.badges, withPat(found, pat)).filter((b) => b.state === 'earned')
+  // the latest day; on the same day, the one further along the shelf
+  const newest = got.reduce<(typeof got)[number] | null>((a, b) => (!a || b.on! >= a.on! ? b : a), null)
+  return { earned: got.length, of: BADGES.length, newest: newest ? { name: newest.def.name, on: newest.on! } : null }
 }
 
 export type Snapshot = ReturnType<typeof snapshot>

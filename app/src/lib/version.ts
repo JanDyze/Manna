@@ -18,6 +18,17 @@ export type Release = {
  */
 export const RELEASES: Release[] = [
   {
+    version: '0.11.0',
+    date: '2026-12-11',
+    title: 'Badges to collect, and the camp drawn again, bigger',
+    notes: [
+      { icon: 'moon', text: 'The camp is redrawn as one full screen: the sun by day and the moon at night, the tents, the things your wins brought, me at the front, and the golden pot filling with your savings goals. At night the cooking fire lights it all up.' },
+      { icon: 'today', text: 'Today has a new look: the camp at sunrise in the banner, what I say in a speech bubble, laurels for your wins, your month’s spending by category, and a win card with the prize it brought.' },
+      { icon: 'trophy', text: 'Badges! 24 of them on the Challenges page, for giving, goals, debts paid, logging, budgets and wins. Anything you’d already earned is on the shelf now, and I’ll tell you when a new one comes. Tap one to see what earned it.' },
+      { icon: 'sparkles', text: 'Six of them are secrets. They show as ??? with a riddle from me until you find them. Happy hunting.' },
+    ],
+  },
+  {
     version: '0.10.0',
     date: '2026-12-10',
     title: 'A little challenge each week, and a camp that grows with every win',

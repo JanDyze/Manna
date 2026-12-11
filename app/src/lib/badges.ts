@@ -287,3 +287,33 @@ export const isFirstRun = (saved: Record<string, string>): boolean => Object.key
 
 /** Whether this database has the badges column (an older one has none: nothing can be saved or announced). */
 export const canKeepBadges = (settings: Pick<Settings, 'badges'>): boolean => settings.badges !== undefined
+
+/** What's found, with pat_pat added when KATY was patted (on `day`); pat_pat is recorded, never derived. */
+export function withPat(found: Map<BadgeKey, Found>, day: string | null): Map<BadgeKey, Found> {
+  if (!day || found.has('pat_pat')) return found
+  return new Map(found).set('pat_pat', { on: day, why: 'You patted KATY seven times' })
+}
+
+/** What one look at the badges decides: the whole map to save (null: nothing to save) and what KATY says. */
+export type BadgePlan = { save: Record<string, string> | null; toast: { text: string; count: number } | null }
+
+/**
+ * Compares what's saved with what's found and decides what to keep and announce. Saved badges are never taken away.
+ * The first time (nothing saved yet) with several found and some of them from before today, they go on the shelf with
+ * one "found" toast; otherwise one badge is named, and several are counted. `saved` undefined is an older database:
+ * nothing is saved or announced there.
+ */
+export function planBadges(saved: Record<string, string> | undefined, found: Map<BadgeKey, Found>, now: string): BadgePlan {
+  if (saved === undefined) return { save: null, toast: null }
+  const fresh = newBadges(saved, found)
+  if (!fresh.length) return { save: null, toast: null }
+  const save = { ...saved, ...Object.fromEntries(fresh.map((b) => [b.key, b.on])) }
+  const n = fresh.length
+  const text =
+    isFirstRun(saved) && n > 1 && fresh.some((b) => b.on < now)
+      ? `KATY found ${n} badges you'd already earned.`
+      : n === 1
+        ? `A badge: ${BADGES.find((b) => b.key === fresh[0].key)!.name}.`
+        : `${n} new badges.`
+  return { save, toast: { text, count: n } }
+}

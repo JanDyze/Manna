@@ -25,6 +25,7 @@ import { NotesPage } from './pages/NotesPage'
 import { CheckPage } from './pages/CheckPage'
 import { GalleryPage } from './pages/GalleryPage'
 import { syncPush } from './lib/push'
+import { INTRO_FADE_MS, INTRO_MS } from './lib/intro'
 
 function Gate() {
   const { session, loading } = useAuth()
@@ -62,7 +63,6 @@ function Splash() {
  * The logo's entrance, once each time the app opens. It sits over everything for as long as the animation
  * runs (whether or not the data is ready) and then fades away.
  */
-const INTRO_MS = 2200
 function Intro() {
   const [stage, setStage] = useState<'on' | 'leaving' | 'gone'>(() =>
     window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'gone' : 'on',
@@ -70,7 +70,7 @@ function Intro() {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const a = window.setTimeout(() => setStage('leaving'), INTRO_MS)
-    const b = window.setTimeout(() => setStage('gone'), INTRO_MS + 400)
+    const b = window.setTimeout(() => setStage('gone'), INTRO_MS + INTRO_FADE_MS)
     return () => {
       window.clearTimeout(a)
       window.clearTimeout(b)

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useStore } from '../lib/store'
-import { BADGES, earned, shelf, type BadgeKey, type ShelfBadge } from '../lib/badges'
+import { BADGES, shelf, type BadgeKey, type ShelfBadge } from '../lib/badges'
+import { useFound } from '../lib/useBadges'
 import { fromISODate, today } from '../lib/dates'
 import { Badge } from './Badge'
 import { Sheet } from './Sheet'
@@ -15,29 +16,12 @@ function onDay(day: string, now: string): string {
 
 /**
  * The shelf as it stands: the saved badges together with what the entries earn now (on an older database, with no
- * badges column, only what they earn). In shelf order.
+ * badges column, only what they earn). A pat kept on this device counts as found, so an older database shows it too.
+ * In shelf order.
  */
 export function useShelf(): ShelfBadge[] {
   const { data } = useStore()
-  const now = today()
-  const found = useMemo(
-    () =>
-      earned(
-        {
-          txs: data.transactions,
-          categories: data.categories,
-          goals: data.goals,
-          goalEntries: data.goal_entries,
-          debts: data.debts,
-          balanceChecks: data.balance_checks,
-          budgets: data.budgets,
-          challenges: data.challenges,
-          settings: data.settings,
-        },
-        now,
-      ),
-    [data.transactions, data.categories, data.goals, data.goal_entries, data.debts, data.balance_checks, data.budgets, data.challenges, data.settings, now],
-  )
+  const found = useFound()
   return useMemo(() => shelf(data.settings.badges, found), [data.settings.badges, found])
 }
 
