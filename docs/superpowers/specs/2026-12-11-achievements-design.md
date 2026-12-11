@@ -43,15 +43,15 @@ Secret (6), shown as ??? with the riddle until found:
 | night_owl | Midnight manna | The camp sleeps, but you don't. | an entry created between 00:00 and 03:59 local time (`created_at`) |
 | sabbath | Sabbath rest | On the seventh day… | a past Sunday with no expense entries, after the first entry ever |
 | loaves | Loaves and fishes | Five and two. | one entry whose items (or note) mention both bread (bread, tinapay, pandesal, loaf) and fish (fish, isda, tuna, bangus, tilapia, sardines) |
-| pat_pat | Pat pat | She likes a little attention. | tapping KATY 7 times within 3 seconds (anywhere she's drawn large: Today's banner, the camp) |
+| pat_pat | Pat pat | She likes a little attention. | tapping KATY 7 times within 3 seconds, on the camp's KATY (on Today a tap opens her chat at once) |
 | zero | Content | Nothing left, nothing lacking. | a balance check where actual is exactly ₱0 |
 
 ## How it works
 
 - **`lib/badges.ts`** (pure, tested): `BADGES` (key, name, how, secret, riddle, glyph), and `earned(data, now) → Map<key, { on: date, why: string }>` computed from the store's tables. Each rule returns the date it first became true and a one-line reason, or nothing. `pat_pat` is never derived; it is only recorded.
-- **Kept, not recomputed**: earned badges are saved in `manna.settings.badges` jsonb, `{ key: 'YYYY-MM-DD' }` (migration `20261211000000_manna_badges.sql`, default `'{}'`). On load the app compares `earned()` with the saved map; new keys are saved (one settings update) and announced. This makes badges stick even when the condition stops being true (all_square), and lets `pat_pat` be recorded directly.
+- **Kept, not recomputed**: earned badges are saved in `manna.settings.badges` jsonb, `{ key: 'YYYY-MM-DD' }` (migration `20261211000000_manna_badges.sql`, default `'{}'`). On load the app compares `earned()` with the saved map; new keys are saved and announced. The save is `manna.add_badges(p jsonb)` (`badges = badges || p` in one statement, returning the whole map), one write at a time, so two saves at once never drop each other's badges; a database without the function is treated like an older database. This makes badges stick even when the condition stops being true (all_square), and lets `pat_pat` be recorded directly.
 - **First run**: if `settings.badges` is empty and `earned()` finds several, save them all and show the single "found N" toast.
-- **Older database** (no `badges` column): the shelf still shows what `earned()` finds; nothing is saved or announced; `pat_pat` lives in localStorage. Same pattern as `katy_look`.
+- **Older database** (no `badges` column): the shelf still shows what `earned()` finds; nothing is saved or announced; `pat_pat` lives in localStorage, per user id. Same pattern as `katy_look`.
 - **Medallions**: one `Badge` SVG component — a round medallion with a rim (gold for earned, faded for not yet), a ribbon for giving/goal ones, and a glyph per badge drawn in the camp's style (outline `#3F2C1B`, three tones). Secret unfound: a plain rim with "?".
 - KATY knows the badges: `katyReads` gets the count and the newest one, so she can mention them.
 - "What's new" 0.11.0 lists the camp redraw and badges.

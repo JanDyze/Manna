@@ -282,21 +282,6 @@ h1, h2, h3, p { margin: 0; }
 .scene.is-collapsed .scene-greet { min-width: 0; }
 .scene.is-collapsed .scene-greet h1 { font-size: 27px; font-weight: 650; margin-top: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scene.is-collapsed .scene-greet p { font-size: 14px; }
-/* the budget line under the folded strip gets a breath of room instead of tucking under KATY */
-.scene.is-collapsed + .page .scene-legend { margin-top: 8px; transition: margin-top .45s cubic-bezier(.3,.8,.3,1); }
-/* the fold control: a little grab handle at the foot of the banner */
-.scene-fold {
-  position: absolute; left: 50%; bottom: 6px; z-index: 3; width: 64px; height: 24px; margin-left: -32px; border: 0; padding: 0;
-  display: grid; place-items: center; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
-}
-.scene-fold::before {
-  content: ''; width: 40px; height: 5px; border-radius: 99px; background: rgb(246 239 224 / 88%);
-  box-shadow: 0 0 0 1px rgb(30 43 69 / 14%), 0 2px 8px rgb(30 43 69 / 28%); transition: width .3s cubic-bezier(.3,.8,.3,1), background .3s;
-}
-.scene-fold:hover::before, .scene-fold:focus-visible::before { width: 52px; background: #f6efe0; }
-.scene-fold:active::before { width: 30px; }
-.scene-fold:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 99px; }
-.scene.is-collapsed .scene-fold { bottom: 4px; }
 .scene-art { position: absolute; left: 0; top: 0; width: 100%; height: 330px; display: block; transition: opacity .45s; }
 .camp-banner { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; animation: fade .45s ease-out; }
 /* past the budget the sun's glow throbs with heat */
@@ -383,8 +368,6 @@ h1, h2, h3, p { margin: 0; }
 }
 .sc-jar { cursor: pointer; }
 .sc-jar-fill { transition: y .8s cubic-bezier(.3,.7,.3,1); }
-
-.scene-legend { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 0 4px; margin-top: -4px; }
 
 /* ---------- sheets ---------- */
 .sheet-backdrop { position: fixed; inset: 0; background: var(--backdrop); z-index: 40; animation: fade .2s; }
@@ -645,9 +628,6 @@ h1, h2, h3, p { margin: 0; }
 .wallet-ghost { visibility: hidden; }
 .wallet-cents { font-size: .55em; opacity: .6; }
 .wallet-sub { position: relative; margin: 6px 0 0; font-size: 13px; color: rgb(246 239 224 / 60%); }
-.wallet-flow { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 16px 0 0; padding: 12px 0 0; border-top: 1px solid rgb(255 255 255 / 10%); }
-.wallet-flow > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.wallet-flow > div > span:last-child { display: flex; flex-direction: column; min-width: 0; }
 .flow-ic { width: 26px; height: 26px; border-radius: 99px; display: grid; place-items: center; flex: none; }
 .flow-ic.in { background: rgb(111 207 151 / 18%); color: #8fe0ad; }
 .flow-ic.out { background: rgb(246 239 224 / 12%); color: #f6efe0; }
@@ -982,7 +962,6 @@ html.vt-add-close::view-transition-old(root) { z-index: 1; animation: add-grow .
 .scene-actions { position: absolute; left: calc(5% + 122px); bottom: 74px; z-index: 2; display: flex; align-items: center; gap: 8px; }
 .scene-actions .talk-pill, .scene-actions .snap-pill { position: static; left: auto; bottom: auto; }
 .scene.is-collapsed .scene-actions { pointer-events: none; }
-.scene + .page .scene-legend { margin-top: 4px; }
 @media (max-width: 360px) {
   .scene .scene-katy { left: 3%; }
   .scene .bubble { left: calc(3% + 116px); right: 12px; font-size: 19px; }

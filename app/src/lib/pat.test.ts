@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { patTap } from './pat'
+import { patDay, patKey, patTap } from './pat'
 
 const run = (times: number[]) => {
   let taps: number[] = []
@@ -29,5 +29,15 @@ describe('patting KATY', () => {
   })
   it('single taps now and then never add up', () => {
     expect(run([0, 4000, 8000, 12000, 16000, 20000, 24000]).some(Boolean)).toBe(false)
+  })
+})
+
+describe('whose pat', () => {
+  it('is kept per person on the device', () => {
+    expect(patKey('u1')).toBe('manna.badges.pat.u1')
+    expect(patKey('u1')).not.toBe(patKey('u2'))
+  })
+  it('belongs to no one before anyone is known', () => {
+    expect(patDay('')).toBe(null)
   })
 })

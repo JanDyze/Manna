@@ -69,6 +69,11 @@ export function fakeStore(data: Data): Store {
       latest = { ...latest, [table]: (latest[table] as Tables[T][]).map((r) => ((r as { id: string }).id === id ? { ...r, ...patch } : r)) }
     },
     async saveSettings() {},
+    async addBadges(p: Record<string, string>) {
+      const badges = { ...(latest.settings.badges ?? {}), ...p }
+      latest = { ...latest, settings: { ...latest.settings, badges } }
+      return badges
+    },
   }
   return s as unknown as Store
 }

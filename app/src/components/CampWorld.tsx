@@ -17,13 +17,13 @@ import './CampWorld.css'
 
 // ---------- the canvas and how it fits a screen ----------
 
-export const CAMP_W = 390
-export const CAMP_H = 844
+const CAMP_W = 390
+const CAMP_H = 844
 
 /** What part of the canvas a box of w × h pixels shows: from (x0, top), W × H units, s pixels per unit. */
 export type CampFrame = { x0: number; top: number; W: number; H: number; s: number }
 
-export function campFrame(w: number, h: number): CampFrame {
+function campFrame(w: number, h: number): CampFrame {
   if (!w || !h) return { x0: 0, top: 0, W: CAMP_W, H: CAMP_H, s: 1 }
   // full width at least; never shorter than 760 units (wider screens show more of the sides instead)
   const H = Math.max(760, (CAMP_W * h) / w)
@@ -54,6 +54,37 @@ export const CAMP_SLOTS: Record<string, { x: number; y: number; w: number; h: nu
   rug: { x: 154, y: 542, w: 143, h: 50 },
   spring: { x: 320, y: 538, w: 190, h: 58 },
   lambs: { x: 333, y: 581, w: 119, h: 72 },
+}
+
+type Box = { x: number; y: number; w: number; h: number }
+
+/** The invisible patch that takes a tap on a thing: its slot, at least 48 × 52 units (a finger), from just below its feet. */
+function hitBox(key: string): Box {
+  const s = CAMP_SLOTS[key]
+  const w = Math.max(s.w, 48)
+  const h = Math.max(s.h, 40) + 12
+  return { x: s.x - w / 2, y: s.y - h + 6, w, h }
+}
+
+/** What's left of box a outside box b: up to four bands round it (all of a when they don't meet). */
+function boxMinus(a: Box, b: Box): Box[] {
+  const [l, r, t, btm] = [Math.max(a.x, b.x), Math.min(a.x + a.w, b.x + b.w), Math.max(a.y, b.y), Math.min(a.y + a.h, b.y + b.h)]
+  if (l >= r || t >= btm) return [a]
+  return [
+    { x: a.x, y: a.y, w: a.w, h: t - a.y },
+    { x: a.x, y: btm, w: a.w, h: a.y + a.h - btm },
+    { x: a.x, y: t, w: l - a.x, h: btm - t },
+    { x: r, y: t, w: a.x + a.w - r, h: btm - t },
+  ].filter((p) => p.w > 0 && p.h > 0)
+}
+
+/**
+ * Where a tap on a thing lands, as boxes in canvas units. The lambs stand in front of the spring, so once they are
+ * there the spring keeps only the part of its patch round theirs: a tap never has two things under it.
+ */
+export function campHit(key: string, shown: (k: string) => boolean): Box[] {
+  const box = hitBox(key)
+  return key === 'spring' && shown('lambs') ? boxMinus(box, hitBox('lambs')) : [box]
 }
 
 /** KATY's feet, and how big her drawing's box is, in canvas units (the page places her over the picture). */
@@ -1137,8 +1168,6 @@ export function CampWorld({ hour, wins, jar = null, onItem, picked = null, child
           .map(({ it, slot, art }) => {
             // as wide as the slot, unless that would make it taller than the slot allows
             const k = Math.min(slot.w / art.w, (slot.h * 1.05) / art.h)
-            const hitW = Math.max(slot.w, 48)
-            const hitH = Math.max(slot.h, 40) + 12
             return (
               <g
                 key={it.key}
@@ -1148,7 +1177,7 @@ export function CampWorld({ hour, wins, jar = null, onItem, picked = null, child
               >
                 <ellipse cx={slot.x} cy={slot.y + 1} rx={slot.w * 0.46} ry={Math.max(3, slot.w * 0.07)} fill={`url(#${gid}-contact)`} />
                 <g transform={`translate(${f(slot.x - art.cx * k)} ${slot.y}) scale(${f(k)})`}>{art.draw(look)}</g>
-                {onItem && <rect x={slot.x - hitW / 2} y={slot.y - hitH + 6} width={hitW} height={hitH} fill="transparent" />}
+                {onItem && campHit(it.key, has).map((b, i) => <rect key={i} x={f(b.x)} y={f(b.y)} width={f(b.w)} height={f(b.h)} fill="transparent" />)}
               </g>
             )
           })}
@@ -1181,5 +1210,5 @@ export function campSlotTop(n: number): { x: number; y: number } | null {
 }
 
 // ---------- pieces Today's banner (CampBanner) draws with, so the two pictures share one hand ----------
-export { tones as campTones, smooth as campSmooth, lump as campLump, rng as campRng, hem as campHem, PalmTree, Bush, Tuft, Stone }
+export { tones as campTones, lump as campLump, rng as campRng, hem as campHem, PalmTree, Bush, Tuft, Stone }
 export type { Tones as CampTones, Palm as CampPalm }

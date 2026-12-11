@@ -130,8 +130,8 @@ function debtDoneOn(debt: Debt, txs: Tx[]): string | null {
   return pays.length ? pays[pays.length - 1].occurred_on : debt.started_on
 }
 
-const BREAD = /\b(bread|tinapay|pandesal|loaf|loaves)\b/i
-const FISH = /\b(fish|isda|tuna|bangus|tilapia|sardines?)\b/i
+const BREAD = /\b(breads?|tinapay|pandesal|loaf|loaves)\b/i
+const FISH = /\b(fish(es)?|isda|tuna|bangus|tilapia|sardines?)\b/i
 
 /** The day a challenge was won: when it finished, or the end of its week. */
 const wonOn = (c: Challenge) => (c.finished_at ? dayOfStamp(c.finished_at) : addDays(c.week_start, 6))
@@ -194,8 +194,12 @@ export function earned(d: BadgeData, now: string): Map<BadgeKey, Found> {
     return on && on <= now ? [{ debt, on }] : []
   }).sort((a, b) => a.on.localeCompare(b.on))
   if (closed[0]) give('clean_slate', closed[0].on, `Paid off: ${closed[0].debt.title}`)
-  if (d.debts.length > 0 && closed.length === d.debts.length) {
-    give('all_square', closed[closed.length - 1].on, `Nothing owed, nothing owing, since ${md(closed[closed.length - 1].on)}`)
+  // a debt that only starts after today doesn't count yet, either way
+  const begun = d.debts.filter((debt) => debt.started_on <= now)
+  const square = closed.filter((c) => begun.includes(c.debt))
+  if (begun.length > 0 && square.length === begun.length) {
+    const on = square[square.length - 1].on
+    give('all_square', on, `Nothing owed, nothing owing, since ${md(on)}`)
   }
 
   // habits
@@ -231,9 +235,10 @@ export function earned(d: BadgeData, now: string): Map<BadgeKey, Found> {
   const sevens = entries.find((t) => round2(t.amount) === 777)
   if (sevens) give('sevens', sevens.occurred_on, `${peso(777)}${sevens.note ? `: ${sevens.note}` : ''}, ${md(sevens.occurred_on)}`)
 
+  // the earliest by the moment it was made (stamps can be written in different offsets, so not by their text)
   const owl = entries
     .filter((t) => t.created_at && new Date(t.created_at).getHours() < 4)
-    .sort((a, b) => a.created_at!.localeCompare(b.created_at!))[0]
+    .reduce<Tx | undefined>((best, t) => (!best || Date.parse(t.created_at!) < Date.parse(best.created_at!) ? t : best), undefined)
   if (owl) give('night_owl', toISODate(new Date(owl.created_at!)), `An entry at ${new Date(owl.created_at!).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`)
 
   if (entries.length) {
@@ -285,8 +290,11 @@ export function shelf(saved: Record<string, string> | undefined, found: Map<Badg
 /** Nothing saved yet: the first time badges are looked at. */
 export const isFirstRun = (saved: Record<string, string>): boolean => Object.keys(saved).length === 0
 
-/** Whether this database has the badges column (an older one has none: nothing can be saved or announced). */
-export const canKeepBadges = (settings: Pick<Settings, 'badges'>): boolean => settings.badges !== undefined
+/**
+ * The saved map after adding badges: the database's whole map (what manna.add_badges returns) over this device's
+ * copy, so a badge another write saved meanwhile shows up here too and nothing on this device is lost.
+ */
+export const mergeSaved = (local: Record<string, string> | undefined, saved: Record<string, string>): Record<string, string> => ({ ...(local ?? {}), ...saved })
 
 /** What's found, with pat_pat added when KATY was patted (on `day`); pat_pat is recorded, never derived. */
 export function withPat(found: Map<BadgeKey, Found>, day: string | null): Map<BadgeKey, Found> {

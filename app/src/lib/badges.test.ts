@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { BADGES, canKeepBadges, earned, isFirstRun, newBadges, planBadges, shelf, withPat, type BadgeData, type BadgeKey, type Found } from './badges'
+import { describe, expect, it, vi } from 'vitest'
+import { BADGES, earned, isFirstRun, mergeSaved, newBadges, planBadges, shelf, withPat, type BadgeData, type BadgeKey, type Found } from './badges'
 import type { BalanceCheck, Budget, Category, Challenge, Debt, Goal, GoalEntry, Tx } from './types'
 import { addDays } from './dates'
 
@@ -184,6 +184,13 @@ describe('clean_slate and all_square', () => {
     expect(get(data({ debts: [a, b] }), 'all_square')?.on).toBe('2026-11-01')
     expect(has(data({ debts: [a, debt()] }), 'all_square')).toBe(false)
   })
+  it('all_square leaves out a debt that only starts after today', () => {
+    const a = debt({ closed_at: '2026-10-01' })
+    const later = debt({ started_on: '2026-12-20' })
+    expect(get(data({ debts: [a, later] }), 'all_square')?.on).toBe('2026-10-01')
+    expect(has(data({ debts: [later] }), 'all_square')).toBe(false)
+    expect(has(data({ debts: [a, later] }), 'all_square', '2026-12-20')).toBe(false)
+  })
 })
 
 describe('week_logged and month_logged', () => {
@@ -273,13 +280,27 @@ describe('sevens', () => {
 })
 
 describe('night_owl', () => {
-  const at = (h: number, m = 0) => spend('2026-11-02', 50) && { ...spend('2026-11-02', 50), created_at: new Date(2026, 10, 3, h, m).toISOString() }
+  const at = (h: number, m = 0) => ({ ...spend('2026-11-02', 50), created_at: new Date(2026, 10, 3, h, m).toISOString() })
   it('uses the local time of created_at, 00:00 to 03:59', () => {
     expect(get(data({ txs: [at(0, 0)] }), 'night_owl')?.on).toBe('2026-11-03')
     expect(has(data({ txs: [at(3, 59)] }), 'night_owl')).toBe(true)
   })
   it('misses at 04:00 and at 23:59', () => {
     expect(has(data({ txs: [at(4, 0), at(23, 59)] }), 'night_owl')).toBe(false)
+  })
+  it('takes the earliest by the moment, not by how the stamp is written, on the local day (not the UTC one)', () => {
+    vi.stubEnv('TZ', 'Asia/Manila')
+    try {
+      // 01:30 on Nov 3 in Manila is 17:30 on Nov 2 in UTC; the later one (02:45 Manila) is written in UTC, so its
+      // text sorts first even though it came after
+      const early = { ...spend('2026-11-03', 50), created_at: '2026-11-03T01:30:00+08:00' }
+      const later = { ...spend('2026-11-03', 50), created_at: '2026-11-02T18:45:00.000Z' }
+      const f = get(data({ txs: [later, early] }), 'night_owl')
+      expect(f?.on).toBe('2026-11-03')
+      expect(f?.why).toMatch(/^An entry at 1:30\sAM$/)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })
 
@@ -317,6 +338,11 @@ describe('loaves', () => {
     expect(has(data({ txs: [entry(['bread', 'tilapia'])] }), 'loaves')).toBe(true)
     expect(has(data({ txs: [entry(['bread', 'isda'])] }), 'loaves')).toBe(true)
   })
+  it('reads plurals: fishes, breads, loaves', () => {
+    expect(has(data({ txs: [entry([], 'five loaves and two fishes')] }), 'loaves')).toBe(true)
+    expect(has(data({ txs: [entry(['Breads', 'Fishes'])] }), 'loaves')).toBe(true)
+    expect(has(data({ txs: [entry(['breads', 'fish'])] }), 'loaves')).toBe(true)
+  })
   it('reads the note as well', () => {
     expect(has(data({ txs: [entry([], 'bread and fish for lunch')] }), 'loaves')).toBe(true)
     expect(has(data({ txs: [entry(['pandesal'], 'tuna')] }), 'loaves')).toBe(true)
@@ -325,6 +351,7 @@ describe('loaves', () => {
     expect(has(data({ txs: [entry(['bread', 'milk'])] }), 'loaves')).toBe(false)
     expect(has(data({ txs: [entry(['bread']), entry(['fish'])] }), 'loaves')).toBe(false)
     expect(has(data({ txs: [entry(['breadcrumbs', 'fishball'])] }), 'loaves')).toBe(false)
+    expect(has(data({ txs: [entry(['breadsticks', 'fishesque'])] }), 'loaves')).toBe(false)
   })
 })
 
@@ -348,9 +375,13 @@ describe('keeping them', () => {
     expect(isFirstRun({})).toBe(true)
     expect(isFirstRun({ first_gift: '2026-11-03' })).toBe(false)
   })
-  it('an older database has no badges column', () => {
-    expect(canKeepBadges({})).toBe(false)
-    expect(canKeepBadges({ badges: {} })).toBe(true)
+  it('mergeSaved: the database\'s whole map over this device\'s copy', () => {
+    // another page saved four_wins meanwhile: it arrives with the returned map, and nothing here is lost
+    expect(mergeSaved({ first_gift: '2026-11-03' }, { first_gift: '2026-11-03', four_wins: '2026-12-01', pat_pat: '2026-12-11' })).toEqual({
+      first_gift: '2026-11-03', four_wins: '2026-12-01', pat_pat: '2026-12-11',
+    })
+    expect(mergeSaved(undefined, { pat_pat: '2026-12-11' })).toEqual({ pat_pat: '2026-12-11' })
+    expect(mergeSaved({ first_gift: '2026-11-03' }, { first_gift: '2026-11-02' })).toEqual({ first_gift: '2026-11-02' })
   })
 })
 

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { supabase } from './supabase'
 import type { Settings, TableName, Tables } from './types'
 import { mock, mockData } from './mock'
+import { mergeSaved } from './badges'
 
 export type Data = { settings: Settings } & { [T in TableName]: Tables[T][] }
 
@@ -65,6 +66,18 @@ export function notMigrated(e: { code?: string; message?: string } | null | unde
   return missingTable(e) || e.code === '42703' || e.code === 'PGRST204' || /could not find the '[^']*' column|column .* does not exist/i.test(e.message ?? '')
 }
 
+/** A database function the database doesn't have yet: PostgREST's PGRST202, or Postgres 42883. */
+export function missingFunction(e: { code?: string; message?: string } | null | undefined): boolean {
+  if (!e) return false
+  return e.code === 'PGRST202' || e.code === '42883' || /could not find the function|function .* does not exist/i.test(e.message ?? '')
+}
+
+/** A badge save the database can't take yet (no badges column, or no manna.add_badges): nothing to say, nothing to retry. */
+export const badgesNotReady = (e: { code?: string; message?: string } | null | undefined): boolean => notMigrated(e) || missingFunction(e)
+
+// Badge saves go one at a time, each after the last has finished, whichever page started it.
+let badgeWrites: Promise<unknown> = Promise.resolve()
+
 /** What a write that failed because the challenges migration is missing says. */
 export const NOT_READY = 'Challenges aren’t ready yet. Try again later.'
 
@@ -85,6 +98,11 @@ type Store = {
   /** change the in-memory copy only, for what the database has already done itself (a trigger) */
   local: <T extends TableName>(table: T, id: string, patch: Partial<Tables[T]>) => void
   saveSettings: (patch: Partial<Settings>) => Promise<void>
+  /**
+   * Adds badges to the saved ones in the database itself (manna.add_badges), so two saves at once never drop each
+   * other's; resolves with the whole saved map, which settings then hold. In mock mode only the copy in memory changes.
+   */
+  addBadges: (badges: Record<string, string>) => Promise<Record<string, string>>
 }
 
 const StoreContext = createContext<Store | null>(null)
@@ -206,6 +224,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData(next)
   }, [])
 
+  const addBadges = useCallback((p: Record<string, string>) => {
+    const run = async () => {
+      let saved: Record<string, string>
+      if (mock) saved = { ...(dataRef.current.settings.badges ?? {}), ...p }
+      else {
+        const { data: back, error } = await supabase.rpc('add_badges', { p })
+        if (error) throw failure(error)
+        if (!back || typeof back !== 'object') throw new Error('manna: no settings row to keep badges in')
+        saved = back as Record<string, string>
+      }
+      const d = dataRef.current
+      const badges = mergeSaved(d.settings.badges, saved)
+      const next = { ...d, settings: { ...d.settings, badges } }
+      dataRef.current = next
+      setData(next)
+      return badges
+    }
+    const done = badgeWrites.then(run, run)
+    badgeWrites = done.catch(() => undefined)
+    return done
+  }, [])
+
   const local = useCallback(<T extends TableName>(table: T, id: string, patch: Partial<Tables[T]>) => {
     const d = dataRef.current
     const next = { ...d, [table]: (d[table] as Tables[T][]).map((r) => (r.id === id ? { ...r, ...patch } : r)) }
@@ -215,8 +255,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const current = useCallback(() => dataRef.current, [])
   const value = useMemo(
-    () => ({ data, current, loading, error, missing, insert, update, remove, local, saveSettings }),
-    [data, current, loading, error, missing, insert, update, remove, local, saveSettings],
+    () => ({ data, current, loading, error, missing, insert, update, remove, local, saveSettings, addBadges }),
+    [data, current, loading, error, missing, insert, update, remove, local, saveSettings, addBadges],
   )
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

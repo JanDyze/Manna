@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { useAuth, firstName } from '../lib/auth'
-import { balances, cardStatus, debtLeft, goalSaved, moneyPicture, monthPlan, monthTotals, peso, pesoShort, tithe, upcoming } from '../lib/money'
+import { balances, cardStatus, debtLeft, goalSaved, isFix, moneyPicture, monthPlan, monthTotals, peso, pesoShort, tithe, upcoming } from '../lib/money'
 import { daysBetween, dueLabel, endOfMonth, fmtDate, fromISODate, greeting, monthLabel, monthOf, shortDate, thisMonth, today } from '../lib/dates'
 import { demoHour, mock } from '../lib/mock'
 import { amountTicks, dayTicks, spendShares, tickLabel, type SpendSlice } from '../lib/spendShares'
@@ -26,10 +26,6 @@ import { AccountMark, Tile } from '../components/Bits'
 import type { Account } from '../lib/types'
 import { useToast } from '../components/Toast'
 import { useBadges } from '../lib/useBadges'
-import { usePatPat } from '../lib/pat'
-
-/** How long a tap on KATY waits for the next before opening her chat (quicker taps are patting her). */
-const TAP_WAIT = 280
 
 export function TodayPage() {
   const store = useStore()
@@ -110,18 +106,7 @@ export function TodayPage() {
   const tone: Tone = over ? 'bad' : plan.pct > 85 ? 'gold' : 'good'
   // each day's spending this month, for the chart
   const daily = new Array<number>(Number(endOfMonth(t).slice(8, 10))).fill(0)
-  for (const x of data.transactions) if (x.kind === 'expense' && !x.is_adjustment && monthOf(x.occurred_on) === month) daily[Number(x.occurred_on.slice(8, 10)) - 1] += x.amount
-
-  // a tap on KATY opens her chat; quick taps in a row are a pat instead (seven within three seconds), so the chat
-  // waits a moment after a tap to see whether another follows
-  const pat = usePatPat()
-  const opening = useRef(0)
-  useEffect(() => () => window.clearTimeout(opening.current), [])
-  function tapKaty() {
-    window.clearTimeout(opening.current)
-    if (pat.tap()) return
-    opening.current = window.setTimeout(() => capture.open(), TAP_WAIT)
-  }
+  for (const x of data.transactions) if (x.kind === 'expense' && !isFix(x) && monthOf(x.occurred_on) === month) daily[Number(x.occurred_on.slice(8, 10)) - 1] += x.amount
 
   async function markPaid(id: string) {
     const bill = data.recurring.find((r) => r.id === id)
@@ -159,8 +144,9 @@ export function TodayPage() {
           </div>
         </div>
         {/* KATY in the camp, and what she says in a bubble pointing at her; tapping either is how you answer */}
-        <button className={`mascot-talk scene-katy${pat.wiggle ? ' is-wiggle' : ''}`} aria-label="Talk to KATY" onClick={tapKaty}>
-          <Mascot action={pat.wiggle ? 'happy' : m.action} size={116} repeatEvery={16000} />
+        {/* a tap opens her chat at once, straight from the tap, so iOS lets the keyboard come up (patting her is in the camp) */}
+        <button className="mascot-talk scene-katy" aria-label="Talk to KATY" onClick={() => capture.open()}>
+          <Mascot action={m.action} size={116} repeatEvery={16000} />
         </button>
         <button className="scene-say" onClick={() => capture.open()} aria-label={`KATY says: ${m.line} Tap to talk to her.`}>
           <svg className="scene-say-tail" viewBox="0 0 20 20" aria-hidden="true">
@@ -211,7 +197,7 @@ export function TodayPage() {
               <div className="spend-viz-row">
               <div className="spend-split">
                 <Donut slices={shares.slices} total={shares.total} pct={plan.total > 0 ? plan.pct : null} tone={tone} />
-                <ul className="spend-legend">
+                <ul className="spend-legend" aria-hidden="true">
                   {shares.slices.map((sl, i) => (
                     <li key={sl.id}>
                       <i className={`sl-${sliceColour(sl, i)}`} />
@@ -413,7 +399,7 @@ function Wallet({ available, have, owed, accounts, bal }: { available: number; h
           <Laurel className="wallet-laurel" />
           <div className="wallet-crown-mid">
             <p className="wallet-label">{owed > 0 ? 'Free to use' : 'Available now'}</p>
-            <p className={`wallet-total num${peso(available).length > 9 ? ' is-long' : ''}`}>
+            <p className={`wallet-total num${!hidden && peso(available).length > 9 ? ' is-long' : ''}`}>
               <span className="wallet-ghost" aria-hidden="true">{peso(available)}</span>
               <Secret hidden={hidden} text={peso(Math.round(shown * 100) / 100)} centsClass="wallet-cents" flakes={6} />
             </p>

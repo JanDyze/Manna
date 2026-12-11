@@ -2,7 +2,7 @@
 // new ones are saved in settings, and KATY says so in a toast with "See it". The deciding is planBadges (pure).
 import { useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { notMigrated, useStore } from './store'
+import { badgesNotReady, useStore } from './store'
 import { earned, planBadges, withPat, type BadgeKey, type Found } from './badges'
 import { today } from './dates'
 import { forgetPat, usePatDay } from './pat'
@@ -13,7 +13,7 @@ import { useToast } from '../components/Toast'
 export function useFound(): Map<BadgeKey, Found> {
   const { data } = useStore()
   const now = today()
-  const pat = usePatDay()
+  const pat = usePatDay(data.settings.user_id)
   return useMemo(
     () =>
       withPat(
@@ -58,8 +58,9 @@ export function useBadges() {
     const mine = claimed.get(settings.user_id) ?? {}
     const plan = planBadges(saved === undefined ? undefined : { ...saved, ...mine }, found, today())
     if (!plan.save || !plan.toast) {
-      // already kept in settings: this device can let go of its own note of the pat
-      if (saved?.pat_pat) forgetPat()
+      // already kept in settings (as loaded from the database, or as add_badges sent back): this device can let go
+      // of its own note of the pat
+      if (saved?.pat_pat) forgetPat(settings.user_id)
       return
     }
     const fresh = Object.fromEntries(Object.entries(plan.save).filter(([k]) => !(k in (saved ?? {})) && !(k in mine)))
@@ -67,11 +68,14 @@ export function useBadges() {
     const { text } = plan.toast
     void (async () => {
       try {
-        // merge into the latest saved map, so a badge saved meanwhile (another page, a pat) is kept too
-        await store.saveSettings({ badges: { ...(store.current().settings.badges ?? {}), ...fresh } })
+        // added to the saved map in the database itself (one write at a time), so a badge saved meanwhile by
+        // another page or a pat is never overwritten; the device's pat goes once the database holds it
+        const kept = await store.addBadges(fresh)
+        if (kept.pat_pat) forgetPat(settings.user_id)
       } catch (e) {
-        // an older database says so once and is left alone; anything else is tried again on the next change
-        if (!notMigrated(e as Error)) {
+        // an older database (no badges column, or no add_badges yet) is left alone: no toast, the pat stays on this
+        // device; anything else is tried again on the next change
+        if (!badgesNotReady(e as Error)) {
           const left = { ...(claimed.get(settings.user_id) ?? {}) }
           for (const k of Object.keys(fresh)) delete left[k]
           claimed.set(settings.user_id, left)

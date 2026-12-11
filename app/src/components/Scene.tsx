@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
-import { CampItems, Grove } from './CampItems'
 import { CampBanner, bannerSky } from './CampBanner'
 
 export type Phase = 'dawn' | 'day' | 'dusk' | 'night'
@@ -103,10 +102,8 @@ export type SceneProps = {
   onJar?: () => void
   /** folded down to Today's banner: the camp at this hour in a strip under the greeting (CampBanner) */
   collapsed?: boolean
-  /** challenges won: an item in the camp for each of the first twelve, then a palm each */
+  /** challenges won, for the folded banner's camp (CampBanner): an item for each of the first twelve, then a palm each */
   camp?: number
-  /** when given, each camp item can be tapped */
-  onItem?: (n: number) => void
   children?: ReactNode
 }
 
@@ -118,7 +115,7 @@ export type SceneProps = {
  * savings: provision laid up wisely (Proverbs 21:20). Quail come in at evening after payday (Exodus 16:13).
  * The palms are Elim's (Exodus 15:27). Layers drift apart a little as the page scrolls.
  */
-export function Scene({ hour, manna, dry, pace = 0, jar, quail, festive, onJar, collapsed = false, camp = 0, onItem, children }: SceneProps) {
+export function Scene({ hour, manna, dry, pace = 0, jar, quail, festive, onJar, collapsed = false, camp = 0, children }: SceneProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [s0, s1, s2, far, near, sand, shade] = useMemo(() => palette(hour), [hour])
   const light = daylight(hour)
@@ -285,7 +282,7 @@ export function Scene({ hour, manna, dry, pace = 0, jar, quail, festive, onJar, 
           <rect y="150" width="400" height="80" fill="url(#sc-haze)" />
         </g>
 
-        {/* Elim's palms and the camp */}
+        {/* Elim's palms and the tents */}
         <g className="sc-mid">
           <path d="M0 214 C 50 200 110 204 170 210 S 300 206 400 198 V240 H0 Z" fill={near} />
           {[
@@ -305,7 +302,6 @@ export function Scene({ hour, manna, dry, pace = 0, jar, quail, festive, onJar, 
               </g>
             </g>
           ))}
-          <Grove camp={camp} colour={palmColour} onItem={onItem} />
           {/* goat-hair tents, low and wide; their doors glow at night */}
           {[
             [70, 210, 1],
@@ -339,8 +335,6 @@ export function Scene({ hour, manna, dry, pace = 0, jar, quail, festive, onJar, 
               <path d="M58 290 l10 -6 l15 2" />
             </g>
           )}
-
-          <CampItems camp={camp} night={night} wood={night ? '#4a4f63' : '#6b4630'} cloth={night ? '#cdbf9b' : '#fbf0cf'} fur={tentColour} onItem={onItem} />
 
           {/* manna on the ground: what's left of the month's budget */}
           <g className={`sc-manna${hour >= 5 && hour < 9 ? ' is-dew' : ''}`}>

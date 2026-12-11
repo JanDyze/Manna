@@ -44,7 +44,7 @@ export function CampPage() {
 
   const [picked, setPicked] = useState<number | null>(null)
   const [pats, setPats] = useState(0)
-  const pat = usePatPat()
+  const pat = usePatPat(data.settings.user_id)
   const [dress, setDress] = useState(false)
 
   function tapScene(e: MouseEvent) {

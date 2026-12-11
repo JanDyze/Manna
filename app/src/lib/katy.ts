@@ -123,7 +123,7 @@ export function buildContext(data: Data, now = Date.now()) {
     challenge: challengeContext(data, on),
     camp: campContext(data),
     // the badges on the shelf: how many, and the newest one
-    badges: badgeContext(data, on, patDay()),
+    badges: badgeContext(data, on, patDay(data.settings.user_id)),
     notes: data.notes.filter((n) => !n.done_at).map((n) => ({ body: n.body, person: n.person, amount: n.amount, remind_on: n.remind_on, saved_on: n.created_at?.slice(0, 10) ?? null })),
     recent: data.transactions
       .filter((t) => t.created_at && now - Date.parse(t.created_at) <= 10 * 60_000)

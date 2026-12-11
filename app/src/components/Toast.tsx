@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import { Mascot, type MascotAction } from './Mascot'
 
 /** A button on the toast, like "See it" on a new badge. */
-export type ToastAct = { label: string; onClick: () => void }
+type ToastAct = { label: string; onClick: () => void }
 type Toast = { text: string; action: MascotAction; act?: ToastAct }
 type Show = (text: string, action?: MascotAction, act?: ToastAct) => void
 const ToastContext = createContext<Show>(() => {})
