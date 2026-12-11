@@ -271,19 +271,17 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- the camp scene (Today) ---------- */
 .scene { position: relative; height: 330px; overflow: hidden; margin: 0 0 -8px; isolation: isolate; transition: height .45s cubic-bezier(.3,.8,.3,1); }
-/* folded: a slim strip of sky behind the greeting; KATY and her bubble step out of view */
-.scene.is-collapsed { height: calc(142px + var(--safe-t)); }
+/* folded: Today's banner, the camp at this hour under the greeting (CampBanner); the open scene's bubble steps out of view */
+.scene.is-collapsed { height: calc(286px + var(--safe-t)); }
 .scene .bubble, .scene .talk-pill { transition: opacity .25s, transform .35s cubic-bezier(.3,.8,.3,1); }
 .scene.is-collapsed .bubble, .scene.is-collapsed .talk-pill { animation: none; opacity: 0; visibility: hidden; transform: translateY(24px); pointer-events: none; transition: opacity .2s, transform .3s, visibility 0s .3s; }
-/* folded: logo and settings keep their places up top; KATY sits small at the bottom-left and the greeting
-   reads beside her, left-aligned like a name next to an avatar */
 .scene .scene-katy { transform-origin: 0 100%; transition: left .45s cubic-bezier(.3,.8,.3,1), bottom .45s cubic-bezier(.3,.8,.3,1), transform .45s cubic-bezier(.3,.8,.3,1); }
-.scene.is-collapsed .scene-katy { left: 10px; bottom: 8px; transform: scale(.6); }
+.scene.is-collapsed .scene-katy { left: calc(3% + 12px); bottom: 6px; transform: none; }
 .scene-top { position: relative; }
 .scene .scene-greet h1, .scene .scene-greet p { transition: font-size .45s cubic-bezier(.3,.8,.3,1), padding-left .45s cubic-bezier(.3,.8,.3,1), margin-top .45s cubic-bezier(.3,.8,.3,1); }
 .scene.is-collapsed .scene-greet { min-width: 0; }
-.scene.is-collapsed .scene-greet h1 { font-size: 21px; margin-top: 30px !important; padding-left: 78px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scene.is-collapsed .scene-greet p { padding-left: 78px; font-size: 13px; }
+.scene.is-collapsed .scene-greet h1 { font-size: 27px; font-weight: 650; margin-top: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scene.is-collapsed .scene-greet p { font-size: 14px; }
 /* the budget line under the folded strip gets a breath of room instead of tucking under KATY */
 .scene.is-collapsed + .page .scene-legend { margin-top: 8px; transition: margin-top .45s cubic-bezier(.3,.8,.3,1); }
 /* the fold control: a little grab handle at the foot of the banner */
@@ -300,12 +298,12 @@ h1, h2, h3, p { margin: 0; }
 .scene-fold:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 99px; }
 .scene.is-collapsed .scene-fold { bottom: 4px; }
 .scene-art { position: absolute; left: 0; top: 0; width: 100%; height: 330px; display: block; transition: opacity .45s; }
-/* folded by day: the cover (Scene.tsx Cover) takes the place of the cropped camp */
-.scene.has-cover .scene-art { opacity: 0; }
-.scene-cover { position: absolute; inset: 0; pointer-events: none; animation: fade .45s ease-out; }
-.scene-cover-dunes { position: absolute; left: 0; bottom: 0; width: 100%; height: 34px; display: block; }
-/* only a thin seam into the page, so the dunes and KATY's words keep their colour */
-.scene.has-cover::after { height: 10px; }
+.camp-banner { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; animation: fade .45s ease-out; }
+/* past the budget the sun's glow throbs with heat */
+.cb-heat { animation: heat 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) { .cb-heat { animation: none; } }
+/* only a thin seam into the page, so the sand keeps its colour */
+.scene.is-collapsed::after { height: 14px; }
 .scene::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; }
 .scene-stage { position: absolute; inset: 0; z-index: 1; }
 .scene-top { padding: calc(10px + var(--safe-t)) 14px 0 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -1445,22 +1443,24 @@ html.is-scrolled :is(.page > .topbar, .page-head) { box-shadow: 0 1px 0 var(--li
   display: grid; place-items: center; background: var(--gold); color: #1e2b45;
 }
 
-/* ---------- Today: the camp is one calm band (sky, greeting, KATY), with what she says as a line in her hand ---------- */
-.scene.is-collapsed:has(.scene-say) { height: calc(172px + var(--safe-t)); }
+/* ---------- Today: what KATY says, in a cream bubble beside her with its tail pointing at her (as in the reference) ---------- */
 .scene-say {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-  margin: 6px 0 0; padding: 0 0 0 78px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer;
-  font-family: var(--hand); font-size: 19px; line-height: 1.15; opacity: .92;
+  position: absolute; z-index: 2; left: calc(3% + 12px + 118px); right: 12%; top: calc(100% - 130px); margin: 0; padding: 9px 14px 10px;
+  border: 1.6px solid rgb(63 44 27 / 80%); border-radius: 20px; background: #fffaf0; color: #2b2a35; text-align: left; cursor: pointer;
+  font: 600 15px/1.28 var(--sans); letter-spacing: -.005em; -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 2px 0 rgb(63 44 27 / 10%), 0 8px 18px -6px rgb(63 44 27 / 28%);
+  animation: bubble-in .5s .2s both cubic-bezier(.3,1.4,.5,1); transform-origin: 0 60%;
 }
-.scene-say:active { opacity: .7; }
-.scene-say:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 8px; }
-.scene.is-collapsed .sc-sun, .scene.is-collapsed .sc-moon { display: none; }
-.scene-orb { position: absolute; right: 26px; bottom: 34px; z-index: 1; width: 26px; height: 26px; border-radius: 99px; pointer-events: none; animation: fade .6s ease-out; }
-.scene-orb.is-sun { background: #fff0c2; box-shadow: 0 0 0 8px rgb(255 226 150 / 22%), 0 0 34px 14px rgb(255 214 120 / 40%); }
-.scene-orb.is-sun.is-hot { background: #f59a47; box-shadow: 0 0 0 10px rgb(245 154 71 / 25%), 0 0 40px 18px rgb(245 154 71 / 45%); }
-/* a crescent: the lit edge is an inset shadow on an otherwise clear disc */
-.scene-orb.is-moon { box-shadow: inset -8px 4px 0 0 #f4ead2, 0 0 26px 6px rgb(244 234 210 / 18%); transform: rotate(-12deg); }
-.scene-say { padding-right: 52px; }
+.scene-say > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.scene-say-tail { position: absolute; left: -16px; top: 24px; width: 20px; height: 20px; overflow: visible; }
+.scene-say-tail path { fill: #fffaf0; }
+.scene-say-tail path + path { fill: none; stroke: rgb(63 44 27 / 80%); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.scene-say:active { transform: scale(.98); }
+.scene-say:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+@media (max-width: 370px) {
+  .scene.is-collapsed .scene-katy { left: 8px; }
+  .scene-say { left: calc(8px + 112px); right: 9%; font-size: 14.5px; padding: 8px 12px 9px; }
+}
 
 /* ---------- drawers: full screen, settling, going away (components/Sheet.tsx) ---------- */
 .sheet.is-full { height: var(--vvh, 100dvh); max-height: var(--vvh, 100dvh); border-radius: 0; z-index: 46; } /* over the update bar, so its top can be grabbed */
@@ -1523,43 +1523,6 @@ body:has(.sheet.is-full) .mock-badge { opacity: 0; pointer-events: none; }
 .glance-line { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .glance-line strong { font-size: 15px; white-space: nowrap; }
 
-/* ---------- Today at night: the folded camp opens onto a campfire, KATY resting beside it ---------- */
-.scene.is-collapsed.is-campfire, .scene.is-collapsed.is-campfire:has(.scene-say) { height: calc(180px + var(--safe-t)); }
-.campfire { position: absolute; right: 0; bottom: 0; width: 520px; height: 110px; display: block; pointer-events: none; }
-.scene.is-campfire .scene-greet h1, .scene.is-campfire .scene-greet p, .scene.is-campfire .scene-say { padding-left: 0; }
-.scene.is-campfire .scene-say { max-width: calc(100% - 130px); padding-right: 0; }
-/* KATY rests at the right edge, just right of the fire */
-.scene.is-collapsed.is-campfire .scene-katy { left: calc(100% - 92px); bottom: 0; transform: scale(.64); }
-.scene.is-campfire .scene-orb.is-moon { bottom: auto; top: calc(58px + var(--safe-t)); right: 28px; }
-
-.cf-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: cf-flicker 1.1s ease-in-out infinite alternate; }
-.cf-flame.f2 { animation-duration: .8s; animation-delay: -.3s; }
-.cf-flame.f3 { animation-duration: .6s; animation-delay: -.5s; }
-@keyframes cf-flicker {
-  0% { transform: scale(1, 1) skewX(0deg); }
-  35% { transform: scale(.94, 1.08) skewX(-4deg); }
-  70% { transform: scale(1.04, .93) skewX(3deg); }
-  100% { transform: scale(.97, 1.04) skewX(-2deg); }
-}
-.cf-glow, .cf-pool { animation: cf-breathe 2.6s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
-@keyframes cf-breathe { from { opacity: .8; transform: scale(.97); } to { opacity: 1; transform: scale(1.03); } }
-.cf-sparks circle { opacity: 0; animation: cf-spark 2.8s ease-out infinite; }
-@keyframes cf-spark {
-  0% { opacity: 0; transform: translate(0, 0); }
-  15% { opacity: 1; }
-  100% { opacity: 0; transform: translate(6px, -46px); }
-}
-.cf-sparks circle:nth-child(even) { animation-name: cf-spark-l; }
-@keyframes cf-spark-l {
-  0% { opacity: 0; transform: translate(0, 0); }
-  15% { opacity: 1; }
-  100% { opacity: 0; transform: translate(-8px, -40px); }
-}
-/* after midnight the fire is banked: lower flames, fewer sparks, a dimmer glow */
-.campfire.is-low .cf-flames { transform: scale(.62); transform-box: fill-box; transform-origin: 50% 100%; }
-.campfire.is-low .cf-glow { opacity: .6; animation: none; }
-.campfire.is-low .cf-sparks circle:nth-child(n + 3) { display: none; }
-@media (prefers-reduced-motion: reduce) { .cf-flame, .cf-glow, .cf-pool { animation: none; } .cf-sparks { display: none; } }
 
 /* ---- Who and where: people and places on entries, the breakdown, Insights ---- */
 .party-av { display: inline-grid; place-items: center; flex: none; border-radius: 999px; overflow: hidden; background: var(--sand); color: var(--ink); font-weight: 700; line-height: 1; }
@@ -1695,45 +1658,9 @@ span.party-hero-photo { cursor: default; }.party-stats { margin: 0 0 8px; displa
 .split-amt > input { width: 100%; padding-left: 28px; }
 .split-lines .error { margin: 0; }
 
-/* The camp, full screen (CampPage, Scene full): zoomed in so the hills and the camp fill the lower part of the
-   screen, wider than it and panned sideways; over it only a close button, Dress KATY, a line and a link. */
-.camp-view { position: fixed; inset: 0; overflow: hidden; background: #0b1324; }
-.camp-pan { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-.camp-pan::-webkit-scrollbar { display: none; }
-.camp-world { position: relative; height: 100%; }
-.scene.is-full, .scene.is-full.is-collapsed { position: absolute; inset: 0; height: auto; margin: 0; border-radius: 0; }
-.scene.is-full::after { display: none; }
-.scene.is-full .scene-art { height: 100%; }
-.scene.is-full .scene-stage { pointer-events: none; }
-.scene.is-full .scene-stage > * { pointer-events: auto; }
-.camp-close { position: absolute; left: 12px; top: calc(10px + var(--safe-t)); }
-.camp-dress { position: absolute; right: 12px; top: calc(10px + var(--safe-t)); }
-.camp-hint { position: absolute; left: 64px; right: 64px; top: calc(22px + var(--safe-t)); margin: 0; text-align: center; font-size: 13px; font-weight: 500; color: #1e2b45; opacity: .8; pointer-events: none; }
-.mock-badge ~ * .camp-hint { top: calc(40px + var(--safe-t)); }
-.camp-view.is-dark .camp-hint { color: #f6efe0; }
-.camp-katy { position: absolute; line-height: 0; }
-.camp-tip {
-  position: absolute; max-width: min(300px, calc(100vw - 16px)); width: max-content; padding: 7px 11px 8px; border-radius: 12px;
-  background: color-mix(in srgb, var(--surface) 95%, transparent); color: var(--ink); box-shadow: var(--shadow);
-  font-size: 13px; font-weight: 500; line-height: 1.3; animation: bubble-in .25s both cubic-bezier(.3,1.4,.5,1); transform-origin: var(--point, 50%) 100%;
-}
-.camp-tip::after {
-  content: ''; position: absolute; top: 100%; left: clamp(10px, var(--point, 50%), calc(100% - 10px)); margin-left: -6px;
-  border: 6px solid transparent; border-top-color: color-mix(in srgb, var(--surface) 95%, transparent);
-}
-.camp-link {
-  position: absolute; left: 50%; bottom: calc(12px + var(--safe-b)); transform: translateX(-50%); padding: 7px 16px; border-radius: 99px;
-  background: color-mix(in srgb, var(--surface) 78%, transparent); backdrop-filter: blur(6px); color: var(--ink);
-  font-size: 13px; font-weight: 600; text-decoration: none; box-shadow: var(--shadow);
-}
-
 /* ---------- Today: a small way to the camp, under the settings button (the line KATY says keeps clear of this column) ---------- */
 .scene-tools { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; }
 .scene-tools .scene-camp-btn { width: 38px; height: 38px; border-radius: 14px; }
-/* at night the moon sits in that column: move it in, over KATY by the fire */
-.scene.is-campfire:has(.scene-camp-btn) .scene-orb.is-moon { right: 74px; }
-/* by day the sun sits a little lower, so the button and the sun's glow don't touch */
-.scene.is-collapsed:has(.scene-camp-btn) .scene-orb.is-sun { bottom: 22px; }
 
 /* ---------- Today: a won challenge, with its prize ---------- */
 .win-body { display: flex; align-items: center; gap: 10px; }

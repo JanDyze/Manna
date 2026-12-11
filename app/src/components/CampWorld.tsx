@@ -1026,3 +1026,7 @@ export function campSlotTop(n: number): { x: number; y: number } | null {
   const p = GROVE[n - CAMP_ITEMS.length - 1]
   return p ? { x: p.x + p.lean, y: p.y - p.h * 1.1 } : null
 }
+
+// ---------- pieces Today's banner (CampBanner) draws with, so the two pictures share one hand ----------
+export { tones as campTones, smooth as campSmooth, lump as campLump, rng as campRng, hem as campHem, PalmTree, Bush, Tuft, Stone }
+export type { Tones as CampTones, Palm as CampPalm }

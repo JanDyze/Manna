@@ -126,12 +126,8 @@ export function TodayPage() {
         <div className="scene-top">
           <div className="scene-greet">
             <Brand size={24} />
-            <h1 style={{ marginTop: 14 }}>{hour >= 22 || hour < 5 ? 'Good night' : greeting(new Date(new Date().setHours(hour)))}{name ? `, ${name}` : ''}</h1>
+            <h1>{hour >= 22 || hour < 5 ? 'Good night' : greeting(new Date(new Date().setHours(hour)))}{name ? `, ${name}` : ''}</h1>
             <p>{fromISODate(t).toLocaleDateString('en-US', { weekday: 'long' })} · {fmtDate(t)}</p>
-            {/* what KATY has to say, in her hand; tapping it (or her) is how you answer */}
-            <button className="scene-say" onClick={() => capture.open()} aria-label={`KATY says: ${m.line} Tap to talk to her.`}>
-              {m.line}
-            </button>
           </div>
           <div className="scene-tools">
             <Link to="/settings" className="icon-btn on-scene settings-btn ic-play" aria-label="Settings">
@@ -145,8 +141,16 @@ export function TodayPage() {
             )}
           </div>
         </div>
+        {/* KATY in the camp, and what she says in a bubble pointing at her; tapping either is how you answer */}
         <button className="mascot-talk scene-katy" aria-label="Talk to KATY" onClick={() => capture.open()}>
-          <Mascot action={m.action} size={124} repeatEvery={16000} />
+          <Mascot action={m.action} size={116} repeatEvery={16000} />
+        </button>
+        <button className="scene-say" onClick={() => capture.open()} aria-label={`KATY says: ${m.line} Tap to talk to her.`}>
+          <svg className="scene-say-tail" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M21 4 L15.4 5 C10.6 8.4 6 12.2 1 17 C6.6 16.5 11 15.4 15.4 14.2 L21 13.6 Z" />
+            <path d="M15.4 5 C10.6 8.4 6 12.2 1 17 C6.6 16.5 11 15.4 15.4 14.2" />
+          </svg>
+          <span>{m.line}</span>
         </button>
       </Scene>
 
