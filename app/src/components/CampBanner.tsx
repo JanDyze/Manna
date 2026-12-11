@@ -174,14 +174,14 @@ export function CampBanner({ hour, manna, dry, pace, camp }: CampBannerProps) {
   const glow = dark > 0.35
   const h = ((hour % 24) + 24) % 24
 
-  // the sun comes up on the right (as in the picture) and goes down on the left; the moon follows it at night
+  // the sun comes up on the left and goes down on the right, as on the camp screen; the moon follows it at night
   const sunT = (h - 6) / 12
-  const sun = sunT > -0.06 && sunT < 1.06 && dark < 0.85 ? { x: 312 - sunT * 240, y: 150 - Math.sin(Math.PI * clamp(sunT)) * 54 } : null
+  const sun = sunT > -0.06 && sunT < 1.06 && dark < 0.85 ? { x: 78 + sunT * 240, y: 150 - Math.sin(Math.PI * clamp(sunT)) * 54 } : null
   const low = sun ? 1 - Math.sin(Math.PI * clamp(sunT)) : 0
   const moonH = h >= 18.5 ? h - 18.5 : h + 5.5
   const moonT = moonH / 11
-  const moon = (h >= 18.5 || h < 5.5) && dark > 0.4 ? { x: 318 - moonT * 250, y: 150 - Math.sin(Math.PI * moonT) * 46 } : null
-  // which flanks catch the light: the right ones in the morning, the left ones after noon
+  const moon = (h >= 18.5 || h < 5.5) && dark > 0.4 ? { x: 72 + moonT * 250, y: 150 - Math.sin(Math.PI * moonT) * 46 } : null
+  // which flanks catch the light: the left ones in the morning, the right ones after noon
   const east = clamp((13 - h) / 2)
 
   const flakes = dry ? 0 : Math.round(FLAKES.length * (manna === null ? 0.5 : clamp(manna)))
@@ -307,9 +307,9 @@ export function CampBanner({ hour, manna, dry, pace, camp }: CampBannerProps) {
       <g clipPath={`url(#${gid}-far)`}>
         {FAR_PEAKS.map(([x, y, w, hh], i) => (
           <g key={i}>
-            <path d={facet(x, y, 1, w, hh)} fill={c.mtFarLit} opacity={0.14 + east * 0.5} />
-            <path d={facet(x, y, -1, w, hh)} fill={c.mtFarLit} opacity={0.14 + (1 - east) * 0.5} />
-            <path d={facet(x, y, east > 0.5 ? -1 : 1, w * 0.7, hh * 0.8)} fill={c.mtFarShade} opacity=".22" />
+            <path d={facet(x, y, -1, w, hh)} fill={c.mtFarLit} opacity={0.14 + east * 0.5} />
+            <path d={facet(x, y, 1, w, hh)} fill={c.mtFarLit} opacity={0.14 + (1 - east) * 0.5} />
+            <path d={facet(x, y, east > 0.5 ? 1 : -1, w * 0.7, hh * 0.8)} fill={c.mtFarShade} opacity=".22" />
           </g>
         ))}
       </g>
@@ -317,7 +317,7 @@ export function CampBanner({ hour, manna, dry, pace, camp }: CampBannerProps) {
       <path d={NEAR} fill={c.mtNear} />
       <g clipPath={`url(#${gid}-near)`}>
         {NEAR_PEAKS.map(([x, y, w, hh], i) => (
-          <path key={i} d={facet(x, y, east > 0.5 ? 1 : -1, w, hh)} fill={c.mtNearLit} opacity=".6" />
+          <path key={i} d={facet(x, y, east > 0.5 ? -1 : 1, w, hh)} fill={c.mtNearLit} opacity=".6" />
         ))}
       </g>
 
