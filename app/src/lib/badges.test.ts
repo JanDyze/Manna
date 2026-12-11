@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BADGES, canKeepBadges, earned, isFirstRun, newBadges, type BadgeData, type BadgeKey } from './badges'
+import { BADGES, canKeepBadges, earned, isFirstRun, newBadges, shelf, type BadgeData, type BadgeKey } from './badges'
 import type { BalanceCheck, Budget, Category, Challenge, Debt, Goal, GoalEntry, Tx } from './types'
 import { addDays } from './dates'
 
@@ -351,5 +351,31 @@ describe('keeping them', () => {
   it('an older database has no badges column', () => {
     expect(canKeepBadges({})).toBe(false)
     expect(canKeepBadges({ badges: {} })).toBe(true)
+  })
+})
+
+describe('the shelf', () => {
+  const found = earned(data({ txs: [gift('2026-11-03')], balanceChecks: [check()] }), NOW)
+  const at = (s: ReturnType<typeof shelf>, key: BadgeKey) => s.find((b) => b.def.key === key)!
+  it('lists all 24 in shelf order', () => {
+    expect(shelf({}, found).map((b) => b.def.key)).toEqual(BADGES.map((b) => b.key))
+  })
+  it('found ones are earned with their day and why; the rest are locked, or secret if secret', () => {
+    const s = shelf({}, found)
+    expect(at(s, 'first_gift')).toMatchObject({ state: 'earned', on: '2026-11-03' })
+    expect(at(s, 'first_gift').why).toMatch(/first gift/)
+    expect(at(s, 'cheerful_giver')).toEqual({ def: BADGES[1], state: 'locked' })
+    expect(at(s, 'sevens').state).toBe('secret')
+    expect(at(s, 'sabbath').state).toBe('earned')
+  })
+  it('a saved day wins, and a saved badge no longer found keeps just its day', () => {
+    const s = shelf({ first_gift: '2026-11-01', all_square: '2026-10-01', pat_pat: '2026-12-01' }, found)
+    expect(at(s, 'first_gift')).toMatchObject({ state: 'earned', on: '2026-11-01' })
+    expect(at(s, 'all_square')).toEqual({ def: at(s, 'all_square').def, state: 'earned', on: '2026-10-01' })
+    expect(at(s, 'pat_pat')).toMatchObject({ state: 'earned', on: '2026-12-01' })
+  })
+  it('an older database (nothing saved) shows only what is found', () => {
+    const s = shelf(undefined, found)
+    expect(s.filter((b) => b.state === 'earned').map((b) => b.def.key)).toEqual(['first_gift', 'first_check', 'sabbath'])
   })
 })

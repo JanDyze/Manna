@@ -308,6 +308,15 @@ export function mockData(): Data {
     win(1, 'trim_category', 'Keep Transport under ₱500 this week', 650, 500, 150, { category_id: c('Transport') }),
   ]
   // five wins: the demo KATY wears the sampaguita and the olive cape
-  const settings = { ...empty.settings, katy_look: { cape: 'olive', head: 'flower' } }
+  // badges kept on the shelf: a few saved before (some the sample entries no longer show), the rest found by the rules
+  const badges = {
+    cheerful_giver: addDays(today(), -40),
+    faithful: endOfMonth(`${shiftMonth(monthOf(today()), -2)}-01`),
+    goal_reached: addDays(today(), -25),
+    clean_slate: addDays(today(), -60),
+    sevens: addDays(today(), -33),
+    pat_pat: addDays(today(), -6),
+  }
+  const settings = { ...empty.settings, katy_look: { cape: 'olive', head: 'flower' }, badges }
   return { ...empty, settings, challenges, budgets, people, places, debts, goals, goal_entries, recurring, transactions, notes, balance_checks, gallery, katy_chats }
 }

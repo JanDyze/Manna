@@ -263,6 +263,25 @@ export function newBadges(saved: Record<string, string>, found: Map<BadgeKey, Fo
   return BADGES.filter((b) => found.has(b.key) && !(b.key in saved)).map((b) => ({ key: b.key, on: found.get(b.key)!.on }))
 }
 
+export type BadgeState = 'earned' | 'locked' | 'secret'
+
+/** One place on the shelf: earned (with its day, and why when the entries still show it), not yet, or a secret not found. */
+export type ShelfBadge = { def: BadgeDef; state: BadgeState; on?: string; why?: string }
+
+/**
+ * The whole shelf, in shelf order: what's saved together with what the entries earn now. A saved day wins over the
+ * found one; `why` only comes from what's found (a saved badge no longer found, e.g. all_square after a new debt,
+ * shows just its day). `saved` is undefined on an older database: then only what's found.
+ */
+export function shelf(saved: Record<string, string> | undefined, found: Map<BadgeKey, Found>): ShelfBadge[] {
+  return BADGES.map((def) => {
+    const f = found.get(def.key)
+    const on = saved?.[def.key] ?? f?.on
+    if (on) return { def, state: 'earned', on, ...(f ? { why: f.why } : {}) }
+    return { def, state: def.secret ? 'secret' : 'locked' }
+  })
+}
+
 /** Nothing saved yet: the first time badges are looked at. */
 export const isFirstRun = (saved: Record<string, string>): boolean => Object.keys(saved).length === 0
 

@@ -10,6 +10,7 @@ import { Glyph } from '../components/Glyph'
 import { ChallengeCard, useChallengeSeen, useChallengeSettle, useChallengeSkip } from '../components/ChallengeCard'
 import { CampItemIcon } from '../components/CampItems'
 import { DressKatySheet, UnlockLine } from '../components/DressKaty'
+import { BadgeShelf } from '../components/Badges'
 
 const day = (s: string) => fromISODate(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
@@ -82,6 +83,8 @@ export function ChallengesPage() {
           <button className="btn soft sm" onClick={() => setDress(true)}>Dress KATY</button>
         </div>
       </section>
+
+      <BadgeShelf />
 
       <section className="card">
         <p className="eyebrow" style={{ marginBottom: 8 }}>Past weeks</p>
