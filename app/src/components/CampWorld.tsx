@@ -37,27 +37,29 @@ export function campFrame(w: number, h: number): CampFrame {
  * Where each thing won stands, in canvas units: x across the middle of it, y where it touches the sand, w how wide
  * it is drawn and h about how tall (the label points at its top). Laid out as in the reference picture: by the left
  * tent the lamp, the jar and the goat; the sheep, the banner and the donkey on the right; the basket, the fire and
- * the tambourine in the middle and left; the rug, the spring and the lambs further forward.
+ * the tambourine in the middle and left; the rug, the spring and the lambs further forward. They fill the sand
+ * between the tents and KATY as in the picture: most are drawn at 1.0 to 1.2 times their art's own units, so the
+ * 2-unit outline lands at 2 to 2.4px on a phone.
  */
 export const CAMP_SLOTS: Record<string, { x: number; y: number; w: number; h: number }> = {
-  lamp: { x: 30, y: 404, w: 44, h: 40 },
-  jar: { x: 95, y: 416, w: 46, h: 58 },
-  goat: { x: 153, y: 420, w: 68, h: 58 },
-  omer: { x: 60, y: 480, w: 76, h: 50 },
-  fire: { x: 170, y: 490, w: 74, h: 62 },
-  banner: { x: 306, y: 386, w: 50, h: 132 },
-  sheep: { x: 254, y: 462, w: 114, h: 58 },
-  tambourine: { x: 45, y: 544, w: 66, h: 54 },
-  donkey: { x: 352, y: 470, w: 78, h: 94 },
-  rug: { x: 146, y: 558, w: 126, h: 44 },
-  spring: { x: 322, y: 556, w: 156, h: 52 },
-  lambs: { x: 336, y: 596, w: 102, h: 60 },
+  lamp: { x: 30, y: 396, w: 53, h: 44 },
+  jar: { x: 90, y: 408, w: 50, h: 64 },
+  goat: { x: 157, y: 411, w: 83, h: 62 },
+  omer: { x: 58, y: 468, w: 86, h: 62 },
+  fire: { x: 168, y: 477, w: 90, h: 68 },
+  banner: { x: 306, y: 384, w: 50, h: 132 },
+  sheep: { x: 251, y: 450, w: 127, h: 66 },
+  tambourine: { x: 46, y: 531, w: 79, h: 62 },
+  donkey: { x: 353, y: 458, w: 86, h: 95 },
+  rug: { x: 154, y: 542, w: 143, h: 50 },
+  spring: { x: 320, y: 538, w: 190, h: 58 },
+  lambs: { x: 333, y: 581, w: 119, h: 72 },
 }
 
 /** KATY's feet, and how big her drawing's box is, in canvas units (the page places her over the picture). */
 export const KATY_SPOT = { x: 114, y: 740, size: 236 }
 /** The golden pot of manna: its foot, in canvas units. */
-const POT = { x: 306, y: 724 }
+const POT = { x: 306, y: 719 }
 
 // ---------- colour over the day ----------
 
@@ -148,6 +150,19 @@ function smooth(pts: P[], closed = false): string {
     d += `C${f(p1[0] + (p2[0] - p0[0]) / 6)} ${f(p1[1] + (p2[1] - p0[1]) / 6)} ${f(p2[0] - (p3[0] - p1[0]) / 6)} ${f(p2[1] - (p3[1] - p1[1]) / 6)} ${f(p2[0])} ${f(p2[1])}`
   }
   return closed ? `${d}Z` : d
+}
+
+/** a mixed toward b by t (0–1); each colour #rrggbb or rgb(r g b), as the tones come. */
+function mix(a: string, b: string, t: number): string {
+  const rgb = (c: string) => {
+    if (c[0] === '#') {
+      const n = parseInt(c.slice(1), 16)
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+    }
+    return (c.match(/[\d.]+/g) ?? ['0', '0', '0']).slice(0, 3).map(Number)
+  }
+  const [x, y] = [rgb(a), rgb(b)]
+  return `rgb(${x.map((v, i) => Math.round(v * (1 - t) + y[i] * t)).join(' ')})`
 }
 
 function rng(seed: number) {
@@ -724,50 +739,97 @@ function Tents({ c, dark, gid }: { c: Tones; dark: number; gid: string }) {
   )
 }
 
-/** The golden pot of manna laid up (Exodus 16:33; Hebrews 9:4): savings. Fuller as the goals fill. */
+/**
+ * The golden pot of manna laid up (Exodus 16:33; Hebrews 9:4): savings. Fuller as the goals fill. As in the picture:
+ * a round-bellied pot of golden terracotta on a low foot, a small loop handle on each shoulder, a short neck and a
+ * wide rolled rim, heaped with manna. At night it keeps its gold and glows faintly, warm.
+ */
+const POT_BODY = 'M-33 -80 C-46.4 -74.4 -52.4 -61 -52.4 -45 C-52.4 -25 -42.6 -8.6 -24.4 -2.6 C-12.4 0.8 12.4 0.8 24.4 -2.6 C42.6 -8.6 52.4 -25 52.4 -45 C52.4 -61 46.4 -74.4 33 -80 C11 -77 -11 -77 -33 -80 Z'
+const POT_HANDLE = 'M-37.4 -78.4 C-50.6 -81 -57.4 -71 -54.6 -61.4 C-53.2 -56.6 -49.6 -54 -45.6 -54.4'
 function Pot({ c, level, gid, dark }: { c: Tones; level: number; gid: string; dark: number }) {
   const lv = Math.max(0, Math.min(1, level))
   // the heap of manna rises out of the mouth as the level goes up: a lumpy dome, over the rim when full
-  const ry = 15 + lv * 17
-  const dome = (u: number, v: number): P => [u * 31, -97 - v * ry]
+  const RIM = -88.4
+  const RO = 40
+  const RX = 33.4
+  const ry = 13 + lv * 15
+  const dome = (u: number, v: number): P => [u * RX, RIM - v * ry]
   const heap = (() => {
     const n = 7
-    let d = `M${f(-31)} -97`
+    let d = `M${f(-RX)} ${RIM}`
     for (let i = 0; i < n; i++) {
       const [a0, a1] = [Math.PI + (i / n) * Math.PI, Math.PI + ((i + 1) / n) * Math.PI]
       const am = (a0 + a1) / 2
       const bulge = 1.12 + ((i * 37) % 5) * 0.016
-      const p0: P = [Math.cos(a0) * 31, -97 + Math.sin(a0) * ry]
-      const p1: P = [Math.cos(a1) * 31, -97 + Math.sin(a1) * ry]
-      const top: P = [Math.cos(am) * 31 * bulge, -97 + Math.sin(am) * ry * bulge]
+      const p0: P = [Math.cos(a0) * RX, RIM + Math.sin(a0) * ry]
+      const p1: P = [Math.cos(a1) * RX, RIM + Math.sin(a1) * ry]
+      const top: P = [Math.cos(am) * RX * bulge, RIM + Math.sin(am) * ry * bulge]
       d += `Q${f(2 * top[0] - (p0[0] + p1[0]) / 2)} ${f(2 * top[1] - (p0[1] + p1[1]) / 2)} ${f(p1[0])} ${f(p1[1])}`
     }
     return `${d}Z`
   })()
   const bits: [number, number][] = [[-0.58, 0.36], [-0.2, 0.66], [0.22, 0.62], [0.58, 0.34], [-0.2, 0.2], [0.26, 0.16]]
+  const night = Math.max(0, (dark - 0.3) / 0.7)
+  // the manna's shading in the pot: by night it stays warm, lit by the gold, not moonlit
+  const shade = mix(c.flakeShade, '#c79a66', Math.min(1, night))
+  // the handles: an outline, the gold, a light along the top (three strokes, the ends tucked behind the body)
+  const handle = (flip: boolean) => (
+    <g transform={flip ? 'scale(-1 1)' : undefined}>
+      <path d={POT_HANDLE} fill="none" stroke={c.ink} strokeWidth="9.6" strokeLinecap="round" />
+      <path d={POT_HANDLE} fill="none" stroke={flip ? '#c27426' : '#dc9436'} strokeWidth="5.2" strokeLinecap="round" />
+      <path d="M-41.6 -79.8 C-49.6 -80.4 -54 -74.6 -53.8 -67.4" fill="none" stroke="#f9cf72" strokeWidth="1.8" strokeLinecap="round" opacity={flip ? 0.55 : 0.95} />
+    </g>
+  )
   return (
-    <g transform={`translate(${POT.x} ${POT.y}) scale(1.1)`}>
-      <ellipse cx="4" cy="1" rx="62" ry="10" fill={`url(#${gid}-contact)`} />
-      {/* handle, behind the body */}
-      <path d="M42 -84 C58 -92 72 -82 67 -64 C65 -56 59 -51 50 -51" fill="none" stroke={c.ink} strokeWidth="11" strokeLinecap="round" />
-      <path d="M42 -84 C58 -92 72 -82 67 -64 C65 -56 59 -51 50 -51" fill="none" stroke="#d38f2c" strokeWidth="6" strokeLinecap="round" />
-      <path d="M50 -86 C60 -88 67 -80 65 -68" fill="none" stroke="#f6c763" strokeWidth="2" strokeLinecap="round" />
-      {/* body */}
-      <path d="M-30 -88 C-48 -80 -57 -62 -55 -42 C-53 -20 -38 -4 -20 -1 C-7 1 7 1 20 -1 C38 -4 53 -20 55 -42 C57 -62 48 -80 30 -88 Z" fill={`url(#${gid}-pot)`} stroke={c.ink} strokeWidth="2.4" strokeLinejoin="round" />
-      <path d="M-30 -88 C-48 -80 -57 -62 -55 -42 C-53 -20 -38 -4 -20 -1 C-7 1 7 1 20 -1 C38 -4 53 -20 55 -42 C57 -62 48 -80 30 -88 Z" fill={`url(#${gid}-potshade)`} />
-      <path d="M-40 -66 C-46 -54 -46 -38 -40 -26 C-38 -40 -36 -54 -32 -64 C-35 -66 -38 -67 -40 -66 Z" fill="#fff4c9" opacity=".75" />
-      <path d="M-24 -14 C-14 -10 6 -9 22 -13" fill="none" stroke="#a7631c" strokeWidth="1.4" strokeLinecap="round" opacity=".5" />
-      <path d="M-50 -50 C-24 -44 24 -44 50 -50" fill="none" stroke="#a7631c" strokeWidth="1.3" strokeLinecap="round" opacity=".35" />
-      {/* neck and the rolled rim */}
-      <path d="M-30 -88 C-28 -92 -27 -95 -28 -98 L28 -98 C27 -95 28 -92 30 -88 C10 -84 -10 -84 -30 -88 Z" fill="#c9862a" stroke={c.ink} strokeWidth="2" strokeLinejoin="round" />
-      <path d="M-36 -98 C-36 -105 36 -105 36 -98 C36 -91 -36 -91 -36 -98 Z M-31 -98.5 C-31 -96 31 -96 31 -98.5 C31 -101 -31 -101 -31 -98.5 Z" fill="#e7a83c" fillRule="evenodd" stroke={c.ink} strokeWidth="2" strokeLinejoin="round" />
+    <g transform={`translate(${POT.x} ${POT.y}) scale(1.06)`}>
+      {/* by night, a faint warm glow round it and on the sand at its foot */}
+      {night > 0 && (
+        <g opacity={night} pointerEvents="none">
+          <g className="cw-flicker">
+            <ellipse cx="0" cy="-56" rx="84" ry="78" fill={`url(#${gid}-potglow)`} />
+            <ellipse cx="0" cy="1" rx="86" ry="18" fill={`url(#${gid}-pool)`} />
+          </g>
+        </g>
+      )}
+      <ellipse cx="4" cy="1.6" rx="60" ry="10" fill={`url(#${gid}-contact)`} />
+      {handle(false)}
+      {handle(true)}
+      {/* a low foot, then the round belly */}
+      <path d="M-22 -3 C-22 1 -20 3.2 -16 3.2 L16 3.2 C20 3.2 22 1 22 -3 Z" fill="#b8682a" stroke={c.ink} strokeWidth="2.2" strokeLinejoin="round" />
+      <path d={POT_BODY} fill={`url(#${gid}-pot)`} />
+      <g clipPath={`url(#${gid}-potclip)`}>
+        <rect x="-60" y="-80" width="120" height="84" fill={`url(#${gid}-potshade)`} />
+        <rect x="-60" y="-80" width="120" height="84" fill={`url(#${gid}-potfoot)`} />
+        {/* the shoulder band, with a row of small lozenges, and a groove low on the belly */}
+        <path d="M-48.4 -61 C-22 -54.4 22 -54.4 48.4 -61" fill="none" stroke="#a85c1c" strokeWidth="1.4" strokeLinecap="round" opacity=".55" />
+        <path d="M-51.8 -36 C-22 -29.4 22 -29.4 51.8 -36" fill="none" stroke="#a85c1c" strokeWidth="1.4" strokeLinecap="round" opacity=".5" />
+        <path d="M-48.6 -58.6 C-22 -52 22 -52 48.6 -58.6" fill="none" stroke="#ffe39a" strokeWidth="1" strokeLinecap="round" opacity=".55" />
+        <g fill="#fbd581" opacity=".8">
+          {[-32, -16, 0, 16, 32].map((x) => {
+            const y = -45.2 + Math.abs(x) * 0.08
+            return <path key={x} d={`M${x} ${f(y - 4.6)} C${x + 1.6} ${f(y - 2.4)} ${x + 3} ${f(y - 1)} ${x + 3.6} ${f(y)} C${x + 3} ${f(y + 1)} ${x + 1.6} ${f(y + 2.4)} ${x} ${f(y + 4.6)} C${x - 1.6} ${f(y + 2.4)} ${x - 3} ${f(y + 1)} ${x - 3.6} ${f(y)} C${x - 3} ${f(y - 1)} ${x - 1.6} ${f(y - 2.4)} ${x} ${f(y - 4.6)} Z`} />
+          })}
+        </g>
+        <path d="M-23 -11.4 C-11.6 -7.6 9.6 -7.6 23 -11.4" fill="none" stroke="#a85c1c" strokeWidth="1.3" strokeLinecap="round" opacity=".4" />
+        {/* the light on the left of the belly, and a glint */}
+        <path d="M-38.6 -67 C-45.6 -57 -46.6 -40 -40.4 -26 C-38.4 -22.4 -35.8 -23.2 -36.6 -27 C-39.8 -40 -39.2 -54 -34 -63.4 C-35 -66.6 -37.2 -67.8 -38.6 -67 Z" fill="#fff0c2" opacity=".7" />
+        <path d="M-27 -71.6 C-23.4 -73.2 -19.2 -73.8 -15.4 -73.4" fill="none" stroke="#fff6d8" strokeWidth="2.6" strokeLinecap="round" opacity=".8" />
+      </g>
+      <path d={POT_BODY} fill="none" stroke={c.ink} strokeWidth="2.3" strokeLinejoin="round" />
+      {/* the neck, and the wide rolled rim: the side of the roll, then its back half */}
+      <path d="M-33 -80 C-32 -82.2 -32 -84.4 -32.8 -86.6 L32.8 -86.6 C32 -84.4 32 -82.2 33 -80 C11 -77 -11 -77 -33 -80 Z" fill="#bf7027" stroke={c.ink} strokeWidth="2" strokeLinejoin="round" />
+      <path d="M-29.6 -80.6 C-29.2 -82.2 -29.2 -83.6 -29.6 -85" fill="none" stroke="#e3a14a" strokeWidth="1.6" strokeLinecap="round" opacity=".8" />
+      <path d={`M${-RO} ${RIM} L${-RO} ${RIM + 3.4} C${-RO} ${RIM + 13.8} ${RO} ${RIM + 13.8} ${RO} ${RIM + 3.4} L${RO} ${RIM} Z`} fill="#c47a2a" stroke={c.ink} strokeWidth="2" strokeLinejoin="round" />
+      <path d={`M${-RO} ${RIM} C${-RO} ${RIM - 10.4} ${RO} ${RIM - 10.4} ${RO} ${RIM} C${RO} ${RIM + 10.4} ${-RO} ${RIM + 10.4} ${-RO} ${RIM} Z M${-RX} ${RIM - 0.4} C${-RX} ${RIM + 4.2} ${RX} ${RIM + 4.2} ${RX} ${RIM - 0.4} C${RX} ${RIM - 5} ${-RX} ${RIM - 5} ${-RX} ${RIM - 0.4} Z`} fill="#e6a23d" fillRule="evenodd" stroke={c.ink} strokeWidth="2" strokeLinejoin="round" />
       {lv > 0.05 ? (
         <g>
           <path d={heap} fill={c.flake} stroke={c.ink} strokeWidth="1.8" strokeLinejoin="round" />
+          {/* by night the manna in the pot keeps a warm cream, lit by its gold */}
+          {night > 0 && <path d={heap} fill="#f6e0b0" opacity={night * 0.8} />}
           {/* shade low on the right, flakes and a few golden crumbs over the heap, a light on the left */}
-          <path d={`M-31 -97 C-14 ${f(-97 - ry * 0.32)} 12 ${f(-97 - ry * 0.5)} 31 -97 Z`} fill={c.flakeShade} opacity=".45" />
-          <path d={`M${f(dome(0.42, 0.9)[0])} ${f(dome(0.42, 0.9)[1])} C${f(dome(0.78, 0.66)[0])} ${f(dome(0.78, 0.66)[1])} ${f(dome(0.95, 0.3)[0])} ${f(dome(0.95, 0.3)[1])} 31 -97 L20 -97 C${f(dome(0.6, 0.3)[0])} ${f(dome(0.6, 0.3)[1])} ${f(dome(0.5, 0.6)[0])} ${f(dome(0.5, 0.6)[1])} ${f(dome(0.42, 0.9)[0])} ${f(dome(0.42, 0.9)[1])} Z`} fill={c.flakeShade} opacity=".4" />
-          <g fill="none" stroke={c.flakeShade} strokeWidth="1.5" strokeLinecap="round">
+          <path d={`M${-RX} ${RIM} C-14 ${f(RIM - ry * 0.32)} 12 ${f(RIM - ry * 0.5)} ${RX} ${RIM} Z`} fill={shade} opacity=".45" />
+          <path d={`M${f(dome(0.42, 0.9)[0])} ${f(dome(0.42, 0.9)[1])} C${f(dome(0.78, 0.66)[0])} ${f(dome(0.78, 0.66)[1])} ${f(dome(0.95, 0.3)[0])} ${f(dome(0.95, 0.3)[1])} ${RX} ${RIM} L${f(RX * 0.66)} ${RIM} C${f(dome(0.6, 0.3)[0])} ${f(dome(0.6, 0.3)[1])} ${f(dome(0.5, 0.6)[0])} ${f(dome(0.5, 0.6)[1])} ${f(dome(0.42, 0.9)[0])} ${f(dome(0.42, 0.9)[1])} Z`} fill={shade} opacity=".4" />
+          <g fill="none" stroke={shade} strokeWidth="1.5" strokeLinecap="round">
             {bits.map(([u, v], i) => {
               const [x, y] = dome(u, v)
               return <path key={i} d={`M${f(x - 4.4)} ${f(y + 1.6)} Q${f(x - 3.4)} ${f(y - 2.2)} ${f(x + 1)} ${f(y - 1.8)}`} />
@@ -782,11 +844,12 @@ function Pot({ c, level, gid, dark }: { c: Tones; level: number; gid: string; da
           <path d={`M${f(dome(-0.62, 0.62)[0])} ${f(dome(-0.62, 0.62)[1])} Q${f(dome(-0.36, 0.98)[0])} ${f(dome(-0.36, 0.98)[1])} ${f(dome(-0.04, 0.98)[0])} ${f(dome(-0.04, 0.98)[1])}`} fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
         </g>
       ) : (
-        <path d="M-30 -99 C-30 -103 30 -103 30 -99 C30 -96 -30 -96 -30 -99 Z" fill="#5a3814" />
+        <path d={`M${-RX + 1} ${RIM - 0.6} C${-RX + 1} ${RIM - 4} ${RX - 1} ${RIM - 4} ${RX - 1} ${RIM - 0.6} C${RX - 1} ${RIM + 3} ${-RX + 1} ${RIM + 3} ${-RX + 1} ${RIM - 0.6} Z`} fill="#5a3814" />
       )}
-      <path d="M-36 -98 C-36 -91 36 -91 36 -98 L31 -98.5 C31 -96 -31 -96 -31 -98.5 Z" fill="#e7a83c" stroke={c.ink} strokeWidth="2" strokeLinejoin="round" />
-      <path d="M-28 -94.6 C-14 -93 12 -93 26 -94.6" fill="none" stroke="#fde49a" strokeWidth="1.6" strokeLinecap="round" />
-      {dark > 0.5 && <circle cx="0" cy="-50" r="58" fill={`url(#${gid}-glow)`} opacity={(dark - 0.5) * 0.22} />}
+      {/* the rim's front half, over the foot of the heap */}
+      <path d={`M${-RO} ${RIM} C${-RO} ${RIM + 10.4} ${RO} ${RIM + 10.4} ${RO} ${RIM} L${RX} ${RIM - 0.4} C${RX} ${RIM + 4.2} ${-RX} ${RIM + 4.2} ${-RX} ${RIM - 0.4} Z`} fill="#e6a23d" stroke={c.ink} strokeWidth="2" strokeLinejoin="round" />
+      <path d={`M-31.6 ${RIM + 4.4} C-16 ${RIM + 6.6} 14 ${RIM + 6.6} 29.6 ${RIM + 4.4}`} fill="none" stroke="#fde49a" strokeWidth="1.6" strokeLinecap="round" />
+      <path d={`M25.4 ${RIM + 6.4} C31 ${RIM + 5.6} 35.4 ${RIM + 4.2} 38 ${RIM + 2}`} fill="none" stroke="#a85c1c" strokeWidth="1.4" strokeLinecap="round" opacity=".55" />
     </g>
   )
 }
@@ -927,15 +990,49 @@ export function CampWorld({ hour, wins, jar = null, onItem, picked = null, child
             <stop offset=".6" stopColor={c.shadow} stopOpacity=".18" />
             <stop offset="1" stopColor={c.shadow} stopOpacity="0" />
           </radialGradient>
-          <radialGradient id={`${gid}-pot`} cx=".36" cy=".34" r=".75">
-            <stop offset="0" stopColor="#ffd775" />
-            <stop offset=".45" stopColor="#efab3e" />
-            <stop offset="1" stopColor="#c27a22" />
+          {/* the pot: golden terracotta, lit from the upper left */}
+          <radialGradient id={`${gid}-pot`} cx=".34" cy=".3" r=".78">
+            <stop offset="0" stopColor="#ffd472" />
+            <stop offset=".42" stopColor="#efa53c" />
+            <stop offset=".8" stopColor="#d4842c" />
+            <stop offset="1" stopColor="#b86a26" />
           </radialGradient>
           <linearGradient id={`${gid}-potshade`} x1="0" y1="0" x2="1" y2="0">
-            <stop offset=".55" stopColor="#7a3f0c" stopOpacity="0" />
-            <stop offset="1" stopColor="#7a3f0c" stopOpacity=".35" />
+            <stop offset=".5" stopColor="#7a3a10" stopOpacity="0" />
+            <stop offset="1" stopColor="#7a3a10" stopOpacity=".34" />
           </linearGradient>
+          <linearGradient id={`${gid}-potfoot`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset=".55" stopColor="#7a3a10" stopOpacity="0" />
+            <stop offset="1" stopColor="#7a3a10" stopOpacity=".3" />
+          </linearGradient>
+          <clipPath id={`${gid}-potclip`}>
+            <path d={POT_BODY} />
+          </clipPath>
+          <radialGradient id={`${gid}-potglow`}>
+            <stop offset="0" stopColor="#ffd27a" stopOpacity=".62" />
+            <stop offset=".5" stopColor="#ffbd5c" stopOpacity=".28" />
+            <stop offset="1" stopColor="#f6a447" stopOpacity="0" />
+          </radialGradient>
+          {/* the fire's light: a wide warm pool on the sand, a bright heart, and light thrown on the things nearby */}
+          <radialGradient id={`${gid}-firepool`}>
+            <stop offset="0" stopColor="#ffc460" stopOpacity=".96" />
+            <stop offset=".4" stopColor="#ffa34a" stopOpacity=".93" />
+            <stop offset=".6" stopColor="#f9963f" stopOpacity=".8" />
+            <stop offset=".76" stopColor="#ef8a3e" stopOpacity=".42" />
+            <stop offset=".89" stopColor="#e4803c" stopOpacity=".12" />
+            <stop offset="1" stopColor="#e4803c" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id={`${gid}-firecore`}>
+            <stop offset="0" stopColor="#fff0b8" stopOpacity=".9" />
+            <stop offset=".45" stopColor="#ffd884" stopOpacity=".5" />
+            <stop offset="1" stopColor="#ffc462" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id={`${gid}-firelight`}>
+            <stop offset="0" stopColor="#ffc060" stopOpacity="1" />
+            <stop offset=".45" stopColor="#f8a24a" stopOpacity=".6" />
+            <stop offset=".8" stopColor="#f08c3c" stopOpacity=".16" />
+            <stop offset="1" stopColor="#f08c3c" stopOpacity="0" />
+          </radialGradient>
           <linearGradient id={`${gid}-night`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#141a3c" stopOpacity="0" />
             <stop offset="1" stopColor="#141a3c" stopOpacity=".35" />
@@ -998,11 +1095,19 @@ export function CampWorld({ hour, wins, jar = null, onItem, picked = null, child
         </g>
         <Tents c={c} dark={dark} gid={gid} />
 
-        {/* warmth around the fire once it's won: faint by day, a pool of light at night */}
+        {/* warmth around the fire once it's won: faint by day; at night a wide warm pool of light on the sand,
+            about a hundred units across each way, brightest at the logs */}
         {has('fire') && (
-          <ellipse className="cw-flicker" cx={CAMP_SLOTS.fire.x} cy={CAMP_SLOTS.fire.y - 6} rx={96} ry={40} fill={`url(#${gid}-fire)`} opacity={0.3 + dark * 0.7} />
+          <g className="cw-flicker" pointerEvents="none">
+            <ellipse cx={CAMP_SLOTS.fire.x} cy={CAMP_SLOTS.fire.y - 2} rx={112} ry={52} fill={`url(#${gid}-firepool)`} opacity={0.1 + dark * 0.9} />
+            {dark > 0.3 && <ellipse cx={CAMP_SLOTS.fire.x} cy={CAMP_SLOTS.fire.y - 6} rx={52} ry={23} fill={`url(#${gid}-firecore)`} opacity={((dark - 0.3) / 0.7) * 0.7} />}
+          </g>
         )}
-        {has('lamp') && dark > 0.3 && <ellipse className="cw-flicker" cx={CAMP_SLOTS.lamp.x + 4} cy={CAMP_SLOTS.lamp.y - 6} rx={30} ry={14} fill={`url(#${gid}-fire)`} opacity={dark * 0.7} />}
+        {has('lamp') && dark > 0.3 && (
+          <g opacity={dark * 0.8} pointerEvents="none">
+            <ellipse className="cw-flicker" cx={CAMP_SLOTS.lamp.x + 4} cy={CAMP_SLOTS.lamp.y - 6} rx={36} ry={16} fill={`url(#${gid}-fire)`} />
+          </g>
+        )}
 
         {/* manna on the ground, in front of the tents */}
         <g className="cw-manna">
@@ -1048,6 +1153,12 @@ export function CampWorld({ hour, wins, jar = null, onItem, picked = null, child
             )
           })}
 
+        {/* at night the fire lights the things round it too: the near sides of the basket, the sheep, the rug */}
+        {has('fire') && dark > 0.3 && (
+          <g opacity={((dark - 0.3) / 0.7) * 0.75} pointerEvents="none" style={{ mixBlendMode: 'soft-light' }}>
+            <ellipse className="cw-flicker" cx={CAMP_SLOTS.fire.x} cy={CAMP_SLOTS.fire.y - 18} rx={118} ry={74} fill={`url(#${gid}-firelight)`} />
+          </g>
+        )}
         <Pot c={c} level={jar ?? 1} gid={gid} dark={dark} />
         {TUFTS.filter(([, y]) => y >= 700).map(([x, y, s], i) => (
           <Tuft key={`tf${i}`} x={x} y={y} s={s} seed={80 + i} c={c} ink />

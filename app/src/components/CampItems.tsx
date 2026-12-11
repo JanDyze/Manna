@@ -691,8 +691,8 @@ function SheepArt(l: Look) {
   const { t, id, url } = kit(l, 'sheep')
   return (
     <g>
-      <g transform="translate(-26 -5.4) scale(.94)">{oneSheep(id, url, t, 'a')}</g>
-      <g transform="translate(26.4 0)">{oneSheep(id, url, t, 'b')}</g>
+      <g transform="translate(-21 -6) scale(.96)">{oneSheep(id, url, t, 'a')}</g>
+      <g transform="translate(21 0)">{oneSheep(id, url, t, 'b')}</g>
     </g>
   )
 }
@@ -1022,7 +1022,7 @@ export const CAMP_ART: Record<string, { draw: (l: Look) => ReactNode; w: number;
   omer: { draw: OmerArt, w: 72, h: 52, cx: 0 },
   fire: { draw: FireArt, w: 72, h: 54, cx: 0 },
   banner: { draw: BannerArt, w: 48, h: 126, cx: 0 },
-  sheep: { draw: SheepArt, w: 120, h: 56, cx: 0.4 },
+  sheep: { draw: SheepArt, w: 110, h: 57, cx: -0.2 },
   tambourine: { draw: TambourineArt, w: 68, h: 54, cx: 0 },
   donkey: { draw: DonkeyArt, w: 82, h: 89, cx: 2 },
   rug: { draw: RugArt, w: 128, h: 46, cx: 0 },
