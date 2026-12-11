@@ -36,19 +36,25 @@ const KEYS: [number, string[]][] = [
   [21, ['#0d162a', '#19253f', '#29365a', '#1d2642', '#242e4b', '#2f3956', '#262f49']],
   [24, ['#0b1324', '#14203a', '#24314f', '#1b2440', '#222c49', '#2c3654', '#232c47']],
 ]
-function palette(hour: number): string[] {
+/**
+ * Colours over the day: keyframes of hex colours by hour (the first at 0, the last at 24), blended smoothly
+ * between the two around `hour`. Gives rgb() strings, in the keyframes' order.
+ */
+export function blendKeys(keys: [number, string[]][], hour: number): string[] {
   const h = ((hour % 24) + 24) % 24
-  let i = KEYS.findIndex(([k]) => k > h)
+  let i = keys.findIndex(([k]) => k > h)
   if (i <= 0) i = 1
-  const [h0, a] = KEYS[i - 1]
-  const [h1, b] = KEYS[i]
+  const [h0, a] = keys[i - 1]
+  const [h1, b] = keys[i]
   const t = (h - h0) / (h1 - h0)
   const ease = t * t * (3 - 2 * t)
   return a.map((c, j) => css(mix(hex(c), hex(b[j]), ease)))
 }
+/** The scene's colours at this hour: sky top, middle, horizon; far hills, near hills, sand light, sand shade. */
+export const palette = (hour: number): string[] => blendKeys(KEYS, hour)
 
 /** How much daylight: 0 at night, 1 at midday. */
-function daylight(hour: number) {
+export function daylight(hour: number) {
   if (hour <= 5 || hour >= 20) return 0
   if (hour < 7.5) return (hour - 5) / 2.5
   if (hour > 17.5) return (20 - hour) / 2.5

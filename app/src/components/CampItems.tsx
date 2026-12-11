@@ -180,6 +180,27 @@ const ITEMS: Record<string, (l: Look) => ReactNode> = {
   lambs: Lambs,
 }
 
+export type CampLook = Look
+
+/**
+ * Each item's drawing for the full-screen camp (CampWorld), with its size in its own units: `w` wide and `h` tall,
+ * its feet at (0 0) and `cx` the middle of it across. CampWorld scales it so it is CAMP_SLOTS[key].w wide.
+ */
+export const CAMP_ART: Record<string, { draw: (l: Look) => ReactNode; w: number; h: number; cx: number }> = {
+  lamp: { draw: Lamp, w: 10.4, h: 6, cx: 1.1 },
+  jar: { draw: Jar, w: 10, h: 10.4, cx: 0 },
+  goat: { draw: Goat, w: 15.6, h: 10.4, cx: 0.6 },
+  omer: { draw: Omer, w: 10, h: 7.6, cx: 0 },
+  fire: { draw: Fire, w: 12, h: 9, cx: 0 },
+  banner: { draw: Banner, w: 8.6, h: 17, cx: 3.8 },
+  sheep: { draw: Sheep, w: 17, h: 6, cx: 0 },
+  tambourine: { draw: Tambourine, w: 9.4, h: 13, cx: 0 },
+  donkey: { draw: Donkey, w: 16.6, h: 14.4, cx: 0.3 },
+  rug: { draw: Rug, w: 22, h: 3, cx: 0 },
+  spring: { draw: Spring, w: 20, h: 6, cx: 0 },
+  lambs: { draw: Lambs, w: 13, h: 4.2, cx: 0 },
+}
+
 /** One item alone in a tiny drawing, for lists. Day colours; every item fits the same box. */
 export function CampItemIcon({ k, size = 40, faint = false }: { k: string; size?: number; faint?: boolean }) {
   const Item = ITEMS[k]
