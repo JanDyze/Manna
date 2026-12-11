@@ -41,8 +41,7 @@ describe('the list', () => {
     expect(new Set(BADGES.map((b) => b.key)).size).toBe(24)
     expect(BADGES.filter((b) => b.secret)).toHaveLength(6)
     for (const b of BADGES) expect(!!b.riddle).toBe(b.secret)
-    // the spec's riddles for loaves and zero repeat the name, word for word
-    for (const b of BADGES.filter((x) => x.secret && x.key !== 'loaves' && x.key !== 'zero')) expect(b.riddle!.toLowerCase().replace(/[.…,]/g, '')).not.toContain(b.name.toLowerCase())
+    for (const b of BADGES.filter((x) => x.secret)) expect(b.riddle!.toLowerCase().replace(/[.…,]/g, '')).not.toContain(b.name.toLowerCase())
   })
   it('earns nothing from nothing', () => {
     expect(earned(data(), NOW).size).toBe(0)

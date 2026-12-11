@@ -51,9 +51,9 @@ export const BADGES: BadgeDef[] = [
   secret('sevens', 'Seven sevens', 'Perfection, three times over.', 'Record an entry of exactly ₱777'),
   secret('night_owl', 'Midnight manna', "The camp sleeps, but you don't.", 'Record an entry between midnight and 4 am'),
   secret('sabbath', 'Sabbath rest', 'On the seventh day…', 'Spend nothing on a Sunday'),
-  secret('loaves', 'Five and two', 'Five and two.', 'Buy bread and fish in one entry'),
+  secret('loaves', 'Loaves and fishes', 'Five and two.', 'Buy bread and fish in one entry'),
   secret('pat_pat', 'Pat pat', 'She likes a little attention.', 'Tap KATY 7 times quickly'),
-  secret('zero', 'Nothing lacking', 'Nothing left, nothing lacking.', 'Check an account that holds exactly ₱0'),
+  secret('zero', 'Content', 'Nothing left, nothing lacking.', 'Check an account that holds exactly ₱0'),
 ]
 
 export type BadgeData = {

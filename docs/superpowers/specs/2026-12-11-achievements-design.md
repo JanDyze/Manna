@@ -42,9 +42,9 @@ Secret (6), shown as ??? with the riddle until found:
 | sevens | Seven sevens | Perfection, three times over. | an entry of exactly ₱777 |
 | night_owl | Midnight manna | The camp sleeps, but you don't. | an entry created between 00:00 and 03:59 local time (`created_at`) |
 | sabbath | Sabbath rest | On the seventh day… | a past Sunday with no expense entries, after the first entry ever |
-| loaves | Five and two | Five and two. | one entry whose items (or note) mention both bread (bread, tinapay, pandesal, loaf) and fish (fish, isda, tuna, bangus, tilapia, sardines) |
+| loaves | Loaves and fishes | Five and two. | one entry whose items (or note) mention both bread (bread, tinapay, pandesal, loaf) and fish (fish, isda, tuna, bangus, tilapia, sardines) |
 | pat_pat | Pat pat | She likes a little attention. | tapping KATY 7 times within 3 seconds (anywhere she's drawn large: Today's banner, the camp) |
-| zero | Nothing lacking | Nothing left, nothing lacking. | a balance check where actual is exactly ₱0 |
+| zero | Content | Nothing left, nothing lacking. | a balance check where actual is exactly ₱0 |
 
 ## How it works
 
